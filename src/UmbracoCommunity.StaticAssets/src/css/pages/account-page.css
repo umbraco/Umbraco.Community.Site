@@ -777,6 +777,58 @@ main:has(.account-page) {
   outline-offset: var(--focus-outline-offset);
 }
 
+/* Profile address field inside the details editor: the profile URL with the member's own last part as a text field. */
+.dc-profile-address-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--unit-sm);
+  min-width: 0;
+}
+
+.dc-profile-address-editor__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit-xxs);
+}
+
+/* The fixed start of the URL, so the member sees the whole link they are choosing. */
+.dc-profile-address-editor__prefix {
+  font-size: var(--font-size-sm);
+  color: var(--color-dark-grey);
+  overflow-wrap: anywhere;
+}
+
+.dc-profile-address-editor__label {
+  display: block;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-identity-blue);
+}
+
+.dc-profile-address-editor__current {
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.dc-profile-address-editor__row input {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.dc-profile-address-editor [aria-invalid="true"] {
+  border-color: var(--color-red);
+}
+
+/* Shown when the member's GitHub name was already someone else's address: they're asked to choose their own. */
+.dc-profile-address-editor__notice {
+  margin: 0;
+  padding: var(--unit-sm);
+  border-radius: var(--border-radius-md);
+  background: var(--color-identity-yellow);
+  color: var(--color-identity-dark);
+  font-size: var(--font-size-sm);
+}
+
 /* Profile display editor: the pinned items (sortable, see elements/sortable.css), the section switches,
    then the member's activity drawn as the profile's timeline (elements/profile-timeline.css) with actions per entry. */
 .dc-profile-display-editor__heading {

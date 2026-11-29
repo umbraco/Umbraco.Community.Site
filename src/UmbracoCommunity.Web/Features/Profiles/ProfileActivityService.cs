@@ -56,7 +56,7 @@ public sealed class ProfileActivityService
 
     public async Task<CommunityProfile> EnrichAsync(CommunityProfile profile, CancellationToken cancellationToken = default)
     {
-        var activity = await GetActivityAsync(profile.Slug, cancellationToken);
+        var activity = await GetActivityAsync(profile.Handle, cancellationToken);
         var identity = ProfileMvp.Apply(profile.Identity, activity?.MvpYears, _mvpDataService.GetAll());
         var enriched = ReferenceEquals(identity, profile.Identity) ? profile : profile with { Identity = identity };
 
@@ -75,10 +75,10 @@ public sealed class ProfileActivityService
                 JudgingProgress = activity.JudgingProgress,
                 Meetups = activity.Meetups,
             };
-            enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Slug, cancellationToken));
+            enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
 
-        return AddVerifiedActivity(enriched, await GetVerifiedActivityAsync(profile.Slug, cancellationToken), _activityEntryService.ImageUrl);
+        return AddVerifiedActivity(enriched, await GetVerifiedActivityAsync(profile.Handle, cancellationToken), _activityEntryService.ImageUrl);
     }
 
     /// <summary>

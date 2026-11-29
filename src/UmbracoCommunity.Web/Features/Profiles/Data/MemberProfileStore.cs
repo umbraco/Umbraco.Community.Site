@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.Profiles.Slugs;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Data;
 
@@ -41,17 +42,104 @@ public class MemberProfileStore
             .FirstOrDefaultAsync(p => p.GitHubHandle.ToLower() == handle.ToLower(), ct);
     }
 
-    /// <summary>The handle and last change of every profile that finished onboarding and is shown, by handle.</summary>
-    public async Task<IReadOnlyList<(string Handle, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
+    /// <summary>The address and last change of every profile that finished onboarding and is shown, by address.</summary>
+    public async Task<IReadOnlyList<(string Slug, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
         var rows = await context.MemberProfiles
             .AsNoTracking()
             .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed)
-            .OrderBy(p => p.GitHubHandle)
-            .Select(p => new { p.GitHubHandle, p.UpdatedUtc })
+            .OrderBy(p => p.Slug)
+            .Select(p => new { p.Slug, p.UpdatedUtc })
             .ToListAsync(ct);
-        return [.. rows.Select(r => (r.GitHubHandle, r.UpdatedUtc))];
+        return [.. rows.Select(r => (r.Slug, r.UpdatedUtc))];
+    }
+
+    /// <summary>
+    /// Finds whose profile an address belongs to: a profile's current address first, then a GitHub handle whose profile
+    /// has another address now (the one redirect there is). Null when it is neither, which the profile page treats like a
+    /// handle without a profile. An address a member chose and later left is nobody's until someone takes it.
+    /// </summary>
+    public async Task<ProfileSlugMatch?> ResolveSlugAsync(string slug, CancellationToken ct = default)
+    {
+        var lower = slug.ToLower();
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+
+        var current = await context.MemberProfiles
+            .AsNoTracking()
+            .Where(p => p.Slug.ToLower() == lower)
+            .Select(p => new { p.GitHubHandle, p.Slug, IsVisible = p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed })
+            .FirstOrDefaultAsync(ct);
+        if (current != null)
+        {
+            return new ProfileSlugMatch(current.GitHubHandle, current.Slug, IsCurrent: true, current.IsVisible);
+        }
+
+        var byHandle = await context.MemberProfiles
+            .AsNoTracking()
+            .Where(p => p.GitHubHandle.ToLower() == lower)
+            .Select(p => new { p.GitHubHandle, p.Slug, IsVisible = p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed })
+            .FirstOrDefaultAsync(ct);
+        return byHandle != null ? new ProfileSlugMatch(byHandle.GitHubHandle, byHandle.Slug, IsCurrent: false, byHandle.IsVisible) : null;
+    }
+
+    /// <summary>True when an address is used by a member other than the one with <paramref name="memberKey"/>.</summary>
+    public async Task<bool> IsSlugTakenAsync(string slug, Guid memberKey, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var profileId = await context.MemberProfiles
+            .Where(p => p.MemberKey == memberKey)
+            .Select(p => (int?)p.Id)
+            .FirstOrDefaultAsync(ct);
+        return await IsSlugTakenAsync(context, slug, profileId, ct);
+    }
+
+    /// <summary>
+    /// Gives the member's profile a new address. The address it leaves is free for anyone to take straight away and
+    /// stops leading here; the GitHub handle always keeps redirecting to the current address. An address is taken when
+    /// another member has it as their address or as their GitHub handle; the member's own handle is always theirs.
+    /// </summary>
+    public async Task<(ProfileSlugChange Result, MemberProfileEntity? Profile)> ChangeSlugAsync(Guid memberKey, string slug, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null)
+        {
+            return (ProfileSlugChange.NoProfile, null);
+        }
+
+        // Going back to the handle keeps the handle's own case; any other address is stored as given (lower-case).
+        var newSlug = ProfileSlug.AreSame(slug, entity.GitHubHandle) ? entity.GitHubHandle : slug;
+
+        if (newSlug == entity.Slug)
+        {
+            if (entity.SlugNeedsChoosing)
+            {
+                entity.SlugNeedsChoosing = false;
+                await context.SaveChangesAsync(ct);
+            }
+
+            return (ProfileSlugChange.Unchanged, entity);
+        }
+
+        if (await IsSlugTakenAsync(context, newSlug, entity.Id, ct))
+        {
+            return (ProfileSlugChange.Taken, entity);
+        }
+
+        entity.Slug = newSlug;
+        entity.SlugNeedsChoosing = false;
+        entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return (ProfileSlugChange.Changed, entity);
+    }
+
+    private static async Task<bool> IsSlugTakenAsync(MemberProfilesDbContext context, string slug, int? exceptProfileId, CancellationToken ct)
+    {
+        var lower = slug.ToLower();
+        return await context.MemberProfiles
+            .Where(p => exceptProfileId == null || p.Id != exceptProfileId)
+            .AnyAsync(p => p.Slug.ToLower() == lower || p.GitHubHandle.ToLower() == lower, ct);
     }
 
     /// <summary>Idempotently creates (on first call) or fetches the member's profile row, marking onboarding in progress.</summary>
@@ -63,10 +151,29 @@ public class MemberProfileStore
 
         if (entity == null)
         {
+            // The profile's address starts as the GitHub handle. When another member already has it as their address,
+            // this member gets a stand-in and is asked to choose their own.
+            var slug = gitHubHandle;
+            var needsChoosing = false;
+            if (await IsSlugTakenAsync(context, gitHubHandle, exceptProfileId: null, ct))
+            {
+                needsChoosing = true;
+                foreach (var alternative in ProfileSlug.Alternatives(gitHubHandle))
+                {
+                    if (!await IsSlugTakenAsync(context, alternative, exceptProfileId: null, ct))
+                    {
+                        slug = alternative;
+                        break;
+                    }
+                }
+            }
+
             entity = new MemberProfileEntity
             {
                 MemberKey = memberKey,
                 GitHubHandle = gitHubHandle,
+                Slug = slug,
+                SlugNeedsChoosing = needsChoosing,
                 DisplayName = displayName,
                 OnboardingStatus = OnboardingStatus.InProgress,
                 // New profiles start hidden until the member chooses to show them.

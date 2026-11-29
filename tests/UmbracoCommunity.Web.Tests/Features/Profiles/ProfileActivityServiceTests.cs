@@ -19,7 +19,7 @@ public class ProfileActivityServiceTests
     private const string Handle = "octocat";
 
     private static readonly CommunityProfile Profile = new(
-        Slug: Handle,
+        Handle: Handle,
         PlatformId: null,
         Identity: new ProfileIdentity("The Octocat", null, null, null, null, null, false, [], Handle, null, [], false),
         BlogPosts: [], Videos: [], ForumPosts: [], Packages: [], Talks: [], Badges: [], SocialPosts: [], Meetups: []);
@@ -464,7 +464,7 @@ public class ProfileActivityServiceTests
         var service = CreateService(client);
 
         await service.EnrichAsync(Profile);
-        await service.EnrichAsync(Profile with { Slug = "OctoCat" });
+        await service.EnrichAsync(Profile with { Handle = "OctoCat" });
 
         client.LookupCount.Should().Be(1);
     }

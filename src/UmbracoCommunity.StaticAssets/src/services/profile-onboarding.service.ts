@@ -39,6 +39,36 @@ function notifyAvatarChanged(avatarUrl: string): void {
  */
 export const PROFILE_DETAILS_CHANGED_EVENT = "dc-profile-details-changed";
 
+// Keep in sync with ProfileSlug.MaxLength.
+export const MAX_SLUG_LENGTH = 39;
+
+// Keep in sync with ProfileSlug's pattern (GitHub's username rules).
+const SLUG_PATTERN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/;
+
+// Keep in sync with the invalid-address message in ProfileApiController.UpdateSlug.
+export const INVALID_SLUG_MESSAGE = `Use letters, numbers and single hyphens, up to ${MAX_SLUG_LENGTH} characters, not starting or ending with a hyphen.`;
+
+/** A profile address as the member typed it, trimmed and lower-cased (as the server stores it). */
+export function normalizeSlug(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+/** True when a normalised address follows the rules, so it is worth sending. */
+export function isValidSlug(slug: string): boolean {
+  return SLUG_PATTERN.test(slug);
+}
+
+/**
+ * Dispatched on window after the member changes their profile address, with the new address and full URL, so every
+ * link to the profile on the page can follow.
+ */
+export const PROFILE_ADDRESS_CHANGED_EVENT = "dc-profile-address-changed";
+
+export interface ProfileAddressChangedDetail {
+  slug: string;
+  url: string;
+}
+
 /** Dispatched on window after the member shows or hides their profile. */
 export const PROFILE_VISIBILITY_CHANGED_EVENT = "dc-profile-visibility-changed";
 
@@ -93,6 +123,19 @@ export class ProfileOnboardingService extends ServiceBase {
     const details: ProfileDetails = await response.json();
     notifyDetailsChanged(details);
     return details;
+  }
+
+  /**
+   * Changes the address of the member's public profile and returns it as stored. An address that breaks the rules is
+   * refused here, without a request, and by the server; one another member uses is refused by the server.
+   */
+  static async updateSlug(slug: string): Promise<string> {
+    const normalized = normalizeSlug(slug);
+    if (!isValidSlug(normalized)) throw new Error(INVALID_SLUG_MESSAGE);
+    const response = await ServiceBase.put(`${this.BASE_URL}/slug`, { slug: normalized });
+    if (!response.ok) throw new Error(await this.#errorMessage(response));
+    const result: { slug: string } = await response.json();
+    return result.slug;
   }
 
   /** Shows or hides the current member's profile. */

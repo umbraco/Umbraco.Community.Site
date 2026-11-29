@@ -48,7 +48,7 @@
             @if (!string.IsNullOrEmpty(Model.ProfileUrl))
             {
                 <p class="account-page__hero-actions">
-                    <a class="btn is-transparent" href="@Model.ProfileUrl" target="_blank" rel="noopener">
+                    <a class="btn is-transparent" href="@Model.ProfileUrl" target="_blank" rel="noopener" data-profile-hero="profile-link">
                         View public profile
                         <partial name="~/Views/Partials/Icons/ExternalLink.cshtml" />
                         <span class="sr-only">(opens in a new tab)</span>
@@ -103,12 +103,15 @@
 
                         <section class="account-page__section">
                             <h3 class="account-page__section-title">Your profile details</h3>
-                            <p class="account-page__section-hint">Your photo, name, headline and bio as they appear on your public profile. Leave the headline or bio empty to show none.</p>
+                            <p class="account-page__section-hint">Your photo, profile address, name, headline and bio as they appear on your public profile. Leave the headline or bio empty to show none.</p>
                             <dc-profile-details-editor avatar-url="@Model.AvatarUrl"
                                                        has-custom-avatar="@Model.HasCustomAvatar"
                                                        display-name="@Model.DisplayName"
                                                        headline="@Model.Headline"
                                                        bio="@Model.Bio"
+                                                       address-base-url="@(string.IsNullOrEmpty(Model.ProfileSlug) ? "" : Model.ProfileBaseUrl)"
+                                                       address-slug="@Model.ProfileSlug"
+                                                       address-needs-choosing="@Model.ProfileSlugNeedsChoosing"
                                                        profile-url="@Model.ProfileUrl"></dc-profile-details-editor>
                         </section>
                     }

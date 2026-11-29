@@ -46,6 +46,18 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
     /// <summary>The member's public profile URL, once claimed.</summary>
     public string? ProfileUrl { get; set; }
 
+    /// <summary>The public profile URL without the member's address, ending in a slash, once onboarding is done.</summary>
+    public string? ProfileBaseUrl { get; set; }
+
+    /// <summary>The last part of <see cref="ProfileUrl"/>, which the member can change.</summary>
+    public string? ProfileSlug { get; set; }
+
+    /// <summary>
+    /// True when the member's GitHub handle was already another member's profile address when they joined, so they
+    /// have a stand-in address and are asked to choose their own.
+    /// </summary>
+    public bool ProfileSlugNeedsChoosing { get; set; }
+
     /// <summary>
     /// The Umbraco MVP badges the member can download, newest first: one per MVP year that can be issued. Empty hides
     /// the badge section.

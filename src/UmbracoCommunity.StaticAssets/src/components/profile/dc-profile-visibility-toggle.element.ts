@@ -1,6 +1,10 @@
 import { LitElement, html, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ProfileOnboardingService } from "../../services/profile-onboarding.service.js";
+import {
+  ProfileOnboardingService,
+  PROFILE_ADDRESS_CHANGED_EVENT,
+  type ProfileAddressChangedDetail,
+} from "../../services/profile-onboarding.service.js";
 
 const elementName = "dc-profile-visibility-toggle";
 
@@ -42,10 +46,21 @@ export class ProfileVisibilityToggleElement extends LitElement {
     return this;
   }
 
+  // The member changed their profile address (the address field in dc-profile-details-editor): link to the new one.
+  readonly #onAddressChanged = (event: Event) => {
+    this.profileUrl = (event as CustomEvent<ProfileAddressChangedDetail>).detail.url;
+  };
+
   connectedCallback() {
     super.connectedCallback();
+    window.addEventListener(PROFILE_ADDRESS_CHANGED_EVENT, this.#onAddressChanged);
     this._visible = this.profileVisible;
   }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    window.removeEventListener(PROFILE_ADDRESS_CHANGED_EVENT, this.#onAddressChanged);
+  }
+
 
   async #onChange(event: Event) {
     const input = event.target as HTMLInputElement;

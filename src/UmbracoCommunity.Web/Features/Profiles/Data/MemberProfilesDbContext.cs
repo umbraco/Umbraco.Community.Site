@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
+using UmbracoCommunity.Web.Features.Profiles.Slugs;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Data;
 
@@ -26,6 +27,7 @@ public class MemberProfilesDbContext : DbContext
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Slug).IsRequired().HasMaxLength(ProfileSlug.ColumnLength);
             entity.Property(e => e.DisplayName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.DisplayNameOverride).HasMaxLength(200);
             entity.Property(e => e.Headline).HasMaxLength(200);
@@ -36,6 +38,7 @@ public class MemberProfilesDbContext : DbContext
 
             entity.HasIndex(e => e.MemberKey).IsUnique();
             entity.HasIndex(e => e.GitHubHandle);
+            entity.HasIndex(e => e.Slug);
 
             entity.HasMany(e => e.Feeds)
                 .WithOne(f => f.MemberProfile!)
@@ -47,6 +50,7 @@ public class MemberProfilesDbContext : DbContext
                 .HasForeignKey(p => p.MemberProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
 
         modelBuilder.Entity<MemberPinnedItemEntity>(entity =>
         {

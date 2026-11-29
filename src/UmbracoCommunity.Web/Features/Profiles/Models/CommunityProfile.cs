@@ -6,7 +6,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Models;
 /// the later platform-backed provider, so the view never changes between phases.
 /// </summary>
 /// <remarks>
-/// <para><see cref="Slug"/> is the member's GitHub handle (the public URL token).
+/// <para><see cref="Handle"/> is the member's GitHub handle, the key activity, matches and MVP years are found by. The
+/// profile's address can differ (see <c>MemberProfileEntity.Slug</c>); it is resolved to the handle before this is loaded.
 /// <see cref="PlatformId"/> is the external platform's internal GUID, kept for linking back and
 /// the later claim flow.</para>
 /// <para>All collections are non-null (empty when absent) so the view can render
@@ -15,7 +16,7 @@ namespace UmbracoCommunity.Web.Features.Profiles.Models;
 /// (<c>ActivityId</c>), which is what a member's hidden and pinned items refer to.</para>
 /// </remarks>
 public sealed record CommunityProfile(
-    string Slug,
+    string Handle,
     string? PlatformId,
     ProfileIdentity Identity,
     IReadOnlyList<ProfileBlogPost> BlogPosts,

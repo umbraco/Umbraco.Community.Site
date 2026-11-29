@@ -102,12 +102,15 @@ public class AccountPageController : RenderController
             CanMatchLinks = onboardingCompleted && await _profileAccessService.CanMatchLinksAsync(),
         };
 
-        if (onboardingCompleted && handle != null
+        if (onboardingCompleted && profile != null
             && currentPage.GetSingletonPage<CommunityProfilePage>() is { } profilePage)
         {
             // Absolute so the account page can show/copy the real link (scheme + host
             // included) rather than a relative path.
-            viewModel.ProfileUrl = $"{profilePage.Url(_publishedUrlProvider, mode: UrlMode.Absolute).TrimEnd('/')}/{handle}";
+            viewModel.ProfileBaseUrl = $"{profilePage.Url(_publishedUrlProvider, mode: UrlMode.Absolute).TrimEnd('/')}/";
+            viewModel.ProfileSlug = profile.Slug;
+            viewModel.ProfileSlugNeedsChoosing = profile.SlugNeedsChoosing;
+            viewModel.ProfileUrl = viewModel.ProfileBaseUrl + Uri.EscapeDataString(profile.Slug);
         }
 
         viewModel.LastSyncedAt = lastSyncedTask.Result;
