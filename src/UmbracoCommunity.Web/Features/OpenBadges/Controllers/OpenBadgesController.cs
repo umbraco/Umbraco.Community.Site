@@ -62,7 +62,7 @@ public class OpenBadgesController(MvpBadgeService badges, IMemberManager memberM
             return Unauthorized();
         }
 
-        var baked = await badges.BakeAsync(BaseUri, member.UserName, year, cancellationToken);
+        var baked = await badges.BakeAsync(BaseUri, member.UserName, member.Email, year, cancellationToken);
         return baked is null
             ? NotFound()
             : File(baked, PngContentType, OpenBadgesRoutes.MvpDownloadFileName(year));

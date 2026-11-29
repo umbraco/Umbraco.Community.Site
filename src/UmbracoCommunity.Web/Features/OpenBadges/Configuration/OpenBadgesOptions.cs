@@ -53,6 +53,13 @@ public sealed class OpenBadgesOptions
     /// </summary>
     public bool BakeAssertionUrl { get; set; }
 
+    /// <summary>
+    /// Email addresses that can always download the current MVP year's badge, without being an MVP (for testing the
+    /// badge end to end, e.g. with Sessionize). Compared without regard to case with the signed-in member's email.
+    /// Keep this to a handful of staff addresses: everyone else gets a badge only as a verified MVP.
+    /// </summary>
+    public string[] AlwaysEligibleEmails { get; set; } = [];
+
     /// <summary>Width and height, in pixels, of the badge images (the artwork is square). 0 keeps the artwork's own size.</summary>
     public int ImageSize { get; set; } = 400;
 }

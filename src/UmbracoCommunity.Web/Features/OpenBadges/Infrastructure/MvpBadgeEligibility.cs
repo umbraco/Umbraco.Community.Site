@@ -23,4 +23,10 @@ internal sealed class MvpBadgeEligibility(ProfileActivityService profileActivity
         var (years, isCurrent) = ProfileMvp.Resolve(handle, platformYears, mvpDataService.GetAll());
         return years.Count == 0 ? MvpStatus.None : new MvpStatus(years, isCurrent);
     }
+
+    public int? GetCurrentMvpYear()
+    {
+        var listed = mvpDataService.GetAll();
+        return listed.Count > 0 ? listed.Max(y => y.Year) : null;
+    }
 }
