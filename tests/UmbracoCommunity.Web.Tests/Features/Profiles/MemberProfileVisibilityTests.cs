@@ -65,7 +65,7 @@ public class MemberProfileVisibilityTests : IDisposable
 
         var profile = await _provider.GetProfileAsync(Handle, includeHidden: true);
         profile.Should().NotBeNull();
-        profile!.Slug.Should().Be(Handle);
+        profile!.Handle.Should().Be(Handle);
     }
 
     [Fact]

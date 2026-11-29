@@ -18,7 +18,7 @@ public class ProfileTimelineTests
         IReadOnlyList<ProfileSocialPost>? socialPosts = null,
         IReadOnlyList<ProfileOtherActivity>? other = null) =>
         new(
-            Slug: "octocat",
+            Handle: "octocat",
             PlatformId: null,
             Identity: new ProfileIdentity("The Octocat", null, null, null, null, null, false, [], "octocat", null, [], false),
             BlogPosts: blogPosts ?? [],

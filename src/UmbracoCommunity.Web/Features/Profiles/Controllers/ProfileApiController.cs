@@ -4,11 +4,12 @@ using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.Profiles.Slugs;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
 /// <summary>
-/// Profile-editing API behind the Account page (avatar, name, headline, bio, visibility) —
+/// Profile-editing API behind the Account page (avatar, name, headline, bio, address, visibility) —
 /// always scoped to the current signed-in member, never trusting an id from the caller.
 /// Every POST, PUT and DELETE must carry the antiforgery request token from
 /// <c>api/antiforgery/token</c> in the <c>RequestVerificationToken</c> header.
@@ -111,6 +112,38 @@ public class ProfileApiController : ControllerBase
         }
 
         return Ok(ToDetailsResponse(entity));
+    }
+
+    /// <summary>
+    /// Changes the address of the member's public profile. Letters, digits and single hyphens (GitHub's username
+    /// rules), stored lower-case. 409 when another member has it as their address or GitHub handle. The address left
+    /// behind is free for others; the member's GitHub handle keeps redirecting to the new one.
+    /// </summary>
+    [HttpPut("slug")]
+    public async Task<IActionResult> UpdateSlug([FromBody] UpdateProfileSlugRequest request, CancellationToken cancellationToken)
+    {
+        var member = await _memberManager.GetCurrentMemberAsync();
+        if (member == null)
+        {
+            return Unauthorized();
+        }
+
+        var slug = ProfileSlug.Normalize(request.Slug);
+        if (slug == null)
+        {
+            return BadRequest(new
+            {
+                error = $"Use letters, numbers and single hyphens, up to {ProfileSlug.MaxLength} characters, not starting or ending with a hyphen.",
+            });
+        }
+
+        var (result, entity) = await _store.ChangeSlugAsync(member.Key, slug, cancellationToken);
+        return result switch
+        {
+            ProfileSlugChange.NoProfile => BadRequest(new { error = "Onboarding hasn't been started yet." }),
+            ProfileSlugChange.Taken => Conflict(new { error = $"\"{slug}\" is already someone else's address. Please choose another one." }),
+            _ => Ok(new ProfileSlugResponse(entity!.Slug)),
+        };
     }
 
     /// <summary>

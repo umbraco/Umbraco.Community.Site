@@ -15,6 +15,12 @@ public sealed record UpdateDisplayNameRequest(string? DisplayName);
 /// </summary>
 public sealed record ProfileDetailsResponse(string DisplayName, string? Headline, string? Bio);
 
+/// <summary>The address the member wants for their public profile (the last part of its URL).</summary>
+public sealed record UpdateProfileSlugRequest(string? Slug);
+
+/// <summary>The profile's address after a change.</summary>
+public sealed record ProfileSlugResponse(string Slug);
+
 public sealed record UpdateProfileVisibilityRequest(bool Visible);
 
 public sealed record UpdateAvatarResponse(string AvatarUrl, bool HasCustomAvatar);

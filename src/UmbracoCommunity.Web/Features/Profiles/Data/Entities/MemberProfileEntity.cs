@@ -1,3 +1,5 @@
+using UmbracoCommunity.Web.Features.Profiles.Slugs;
+
 namespace UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 
 public enum OnboardingStatus
@@ -25,6 +27,19 @@ public class MemberProfileEntity
     /// member-manager round trip. Not re-synced on every login.
     /// </summary>
     public string GitHubHandle { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The last part of the member's public profile address. Starts as <see cref="GitHubHandle"/> and is the member's
+    /// to change (rules in <see cref="ProfileSlug"/>, changed by <c>MemberProfileStore.ChangeSlugAsync</c>). Unique across members, compared case-insensitively.
+    /// <see cref="GitHubHandle"/> stays the internal key: activity, matches, MVP years and badges never use the slug.
+    /// </summary>
+    public string Slug { get; set; } = string.Empty;
+
+    /// <summary>
+    /// True when the member's GitHub handle was already someone else's profile address when they joined, so
+    /// <see cref="Slug"/> is a stand-in and the account page asks them to choose their own. Cleared once they do.
+    /// </summary>
+    public bool SlugNeedsChoosing { get; set; }
 
     /// <summary>
     /// Denormalized cache of the member's display name from GitHub, synced when onboarding starts.

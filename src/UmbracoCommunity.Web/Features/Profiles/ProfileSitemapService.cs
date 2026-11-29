@@ -38,7 +38,7 @@ public sealed class ProfileSitemapService(
         var profiles = await store.ListVisibleAsync(cancellationToken);
         return [.. profiles.Select(p => new SitemapElement
         {
-            Url = new Uri(baseUri, Uri.EscapeDataString(p.Handle) + "/"),
+            Url = new Uri(baseUri, Uri.EscapeDataString(p.Slug) + "/"),
             LastModified = p.UpdatedUtc,
         })];
     }

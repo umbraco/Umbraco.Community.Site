@@ -71,7 +71,7 @@ public class ProfileFeaturedTests : IDisposable
         IReadOnlyList<ProfileFeaturedItem>? featured = null,
         IReadOnlyDictionary<string, string>? activityImages = null) =>
         new(
-            Slug: "octocat",
+            Handle: "octocat",
             PlatformId: null,
             Identity: new ProfileIdentity("The Octocat", null, null, null, null, null, false, [], "octocat", null, [], false),
             BlogPosts: blogPosts ?? [],

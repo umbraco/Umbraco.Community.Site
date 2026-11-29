@@ -13,7 +13,7 @@ public class ProfileAccessServiceTests
     private const string Handle = "octocat";
 
     private static readonly CommunityProfile HiddenProfile = new(
-        Slug: Handle,
+        Handle: Handle,
         PlatformId: null,
         Identity: new ProfileIdentity(
             DisplayName: "The Octocat",

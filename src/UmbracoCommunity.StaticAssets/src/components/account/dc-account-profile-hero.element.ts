@@ -2,8 +2,10 @@ import { render } from "lit";
 import { customElement } from "lit/decorators.js";
 import { MEMBER_FEEDS_CHANGED_EVENT, MemberFeedsService, type MemberFeed } from "../../services/member-feeds.service.js";
 import {
+  PROFILE_ADDRESS_CHANGED_EVENT,
   PROFILE_DETAILS_CHANGED_EVENT,
   PROFILE_VISIBILITY_CHANGED_EVENT,
+  type ProfileAddressChangedDetail,
   type ProfileDetails,
   type ProfileVisibilityChangedDetail,
 } from "../../services/profile-onboarding.service.js";
@@ -19,7 +21,7 @@ import { watchFavicon } from "../../util/favicon.js";
 const elementName = "dc-account-profile-hero";
 
 /** The parts of the server-rendered hero (Views/Partials/Profiles/_ProfileHero.cshtml, with Live set) this element updates. */
-type HeroSlot = "name" | "headline" | "bio" | "links" | "badges" | "hidden-note";
+type HeroSlot = "name" | "headline" | "bio" | "links" | "badges" | "hidden-note" | "profile-link";
 
 /**
  * The account page's header: a preview of the member's public profile hero, server rendered. Once upgraded it follows
@@ -71,8 +73,16 @@ export class AccountProfileHeroElement extends HTMLElement {
     if (note && detail) note.hidden = detail.visible;
   };
 
+  // The member changed their profile address: the "View public profile" button follows.
+  readonly #onAddressChanged = (event: Event) => {
+    const detail = (event as CustomEvent<ProfileAddressChangedDetail>).detail;
+    const link = this.#slot("profile-link");
+    if (link && detail) link.setAttribute("href", detail.url);
+  };
+
   connectedCallback() {
     window.addEventListener(MEMBER_FEEDS_CHANGED_EVENT, this.#onFeedsChanged);
+    window.addEventListener(PROFILE_ADDRESS_CHANGED_EVENT, this.#onAddressChanged);
     window.addEventListener(PROFILE_DETAILS_CHANGED_EVENT, this.#onDetailsChanged);
     window.addEventListener(PROFILE_VISIBILITY_CHANGED_EVENT, this.#onVisibilityChanged);
     window.addEventListener(PROFILE_BADGES_CHANGED_EVENT, this.#onBadgesChanged);
@@ -92,6 +102,7 @@ export class AccountProfileHeroElement extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener(MEMBER_FEEDS_CHANGED_EVENT, this.#onFeedsChanged);
+    window.removeEventListener(PROFILE_ADDRESS_CHANGED_EVENT, this.#onAddressChanged);
     window.removeEventListener(PROFILE_DETAILS_CHANGED_EVENT, this.#onDetailsChanged);
     window.removeEventListener(PROFILE_VISIBILITY_CHANGED_EVENT, this.#onVisibilityChanged);
     window.removeEventListener(PROFILE_BADGES_CHANGED_EVENT, this.#onBadgesChanged);

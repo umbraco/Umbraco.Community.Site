@@ -85,4 +85,35 @@ public class MemberProfilesMigrationsTests
         nothing.Bio.Should().BeNull();
         nothing.DisplayNameOverride.Should().Be("GitHub Name");
     }
+
+    /// <summary>The <c>AddProfileSlugs</c> migration gives every existing profile its GitHub handle as its address.</summary>
+    [Fact]
+    public async Task Existing_profiles_keep_their_handle_as_their_address()
+    {
+        using var database = new MemberProfilesTestDatabase();
+        await using (var context = database.CreateDbContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("CopyGitHubTextIntoOwnProfileText");
+        }
+
+        await using (var command = database.Connection.CreateCommand())
+        {
+            command.CommandText = """
+                INSERT INTO MemberProfiles (MemberKey, GitHubHandle, DisplayName, OnboardingStatus, IsProfileVisible, HiddenSections,
+                    HiddenActivityIds, ShownForumBadgeIds, HideActivityGraph, HideTimelineCards, NoCardActivityIds, CreatedUtc, UpdatedUtc)
+                VALUES ('00000000-0000-0000-0000-000000000001', 'OctoCat', 'Octo', 2, 1, '[]', '[]', '[]', 0, 0, '[]', '2026-01-01', '2026-01-01');
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await using (var context = database.CreateDbContext())
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        var store = new UmbracoCommunity.Web.Features.Profiles.Data.MemberProfileStore(database);
+        var profile = (await store.GetByHandleAsync("octocat"))!;
+        profile.Slug.Should().Be("OctoCat");
+        profile.SlugNeedsChoosing.Should().BeFalse();
+    }
 }

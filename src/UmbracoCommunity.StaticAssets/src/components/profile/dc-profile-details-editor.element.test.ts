@@ -3,6 +3,7 @@ import { ProfileDetailsEditorElement } from "./dc-profile-details-editor.element
 import {
   ProfileOnboardingService,
   EMPTY_NAME_MESSAGE,
+  INVALID_SLUG_MESSAGE,
   MAX_AVATAR_BYTES,
   type ProfileDetails,
 } from "../../services/profile-onboarding.service";
@@ -378,6 +379,108 @@ describe("ProfileDetailsEditorElement", () => {
 
       expect(status(element)).toBe("Saved.");
       expect(profileLink(element)).toBeNull();
+    });
+  });
+
+  describe("profile address", () => {
+    async function mountWithAddress(slug = "octocat", needsChoosing = false) {
+      const element = new ProfileDetailsEditorElement();
+      element.displayName = "The Octocat";
+      element.addressBaseUrl = "https://community.umbraco.com/p/";
+      element.addressSlug = slug;
+      element.addressNeedsChoosing = needsChoosing;
+      document.body.appendChild(element);
+      await element.updateComplete;
+      return element;
+    }
+
+    function addressInput(element: ProfileDetailsEditorElement) {
+      return element.querySelector<HTMLInputElement>('input[id$="-address"]')!;
+    }
+
+    async function openAddress(element: ProfileDetailsEditorElement) {
+      element.querySelector<HTMLButtonElement>('button[id$="-change-address"]')!.click();
+      await element.updateComplete;
+      await element.updateComplete;
+    }
+
+    async function typeAddress(element: ProfileDetailsEditorElement, value: string) {
+      const field = addressInput(element);
+      field.value = value;
+      field.dispatchEvent(new Event("input"));
+      await element.updateComplete;
+    }
+
+    async function submitForm(element: ProfileDetailsEditorElement) {
+      element.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await element.updateComplete;
+    }
+
+    it("only shows the address until the member chooses to change it", async () => {
+      const update = vi.spyOn(ProfileOnboardingService, "updateSlug");
+      const element = await mountWithAddress();
+
+      expect(element.querySelector('input[id$="-address"]')).toBeNull();
+      expect(element.textContent).toContain("https://community.umbraco.com/p/octocat");
+      await submitForm(element);
+      expect(update).not.toHaveBeenCalled();
+
+      await openAddress(element);
+      expect(addressInput(element).value).toBe("octocat");
+
+      element.querySelector<HTMLButtonElement>(".dc-profile-address-editor__row ~ button.link-action")!.click();
+      await element.updateComplete;
+      expect(element.querySelector('input[id$="-address"]')).toBeNull();
+    });
+
+    it("has a single Save button that saves the address too", async () => {
+      const update = vi.spyOn(ProfileOnboardingService, "updateSlug").mockResolvedValue("seb");
+      const element = await mountWithAddress();
+      await openAddress(element);
+
+      expect(element.querySelectorAll('button[type="submit"]').length).toBe(1);
+      await typeAddress(element, " Seb ");
+      await submitForm(element);
+
+      expect(update).toHaveBeenCalledWith("seb");
+      // Back to the read-only view, now showing the new address.
+      expect(element.querySelector('input[id$="-address"]')).toBeNull();
+      expect(element.textContent).toContain("https://community.umbraco.com/p/seb");
+    });
+
+    it("doesn't send an unchanged address", async () => {
+      const update = vi.spyOn(ProfileOnboardingService, "updateSlug");
+      const element = await mountWithAddress();
+      await openAddress(element);
+
+      await submitForm(element);
+
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("blocks saving an invalid address", async () => {
+      const update = vi.spyOn(ProfileOnboardingService, "updateSlug");
+      const element = await mountWithAddress();
+      await openAddress(element);
+
+      await typeAddress(element, "-seb");
+
+      expect(element.textContent).toContain(INVALID_SLUG_MESSAGE);
+      expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+      await submitForm(element);
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("keeps a stand-in address when saved as it is", async () => {
+      const update = vi.spyOn(ProfileOnboardingService, "updateSlug").mockResolvedValue("seb-2");
+      const element = await mountWithAddress("seb-2", true);
+
+      expect(element.querySelector(".dc-profile-address-editor__notice")).not.toBeNull();
+      await submitForm(element);
+
+      expect(update).toHaveBeenCalledWith("seb-2");
+      expect(element.querySelector(".dc-profile-address-editor__notice")).toBeNull();
     });
   });
 });
