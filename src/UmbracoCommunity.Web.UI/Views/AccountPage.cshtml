@@ -173,10 +173,13 @@
                     <section id="mvp-badge" class="account-page__panel account-page__mvp-badge" data-account-panel aria-labelledby="account-panel-mvp-badge-title">
                         <h2 id="account-panel-mvp-badge-title" class="account-page__panel-title" tabindex="-1">@mvpBadgeTitle</h2>
                         <p class="account-page__section-hint">
-                            A verifiable Open Badge for each year you were an Umbraco MVP. The image carries the badge details, so sites that support Open Badges can check it was issued to you. A badge shows as expired once its MVP year is over.
+                            A verifiable Open Badge for each year you were an Umbraco MVP. The image carries the badge details, so sites that support Open Badges can check it was issued to you.
                         </p>
                         <p class="account-page__section-hint">
                             To show one on Sessionize, open your profile, choose Edit, go to Badges and upload the PNG.
+                        </p>
+                        <p class="account-page__section-hint">
+                            Your badges are issued to the primary email address of your GitHub account@(string.IsNullOrEmpty(Model.Email) ? "" : $" ({Model.Email})"). If your Sessionize account uses a different address, Sessionize shows "Badge email address doesn't match your account email": choose Fix and confirm the address from your inbox, and the badge is added.
                         </p>
                         <ul class="account-page__mvp-badges" role="list">
                             @foreach (var badge in Model.MvpBadges)
