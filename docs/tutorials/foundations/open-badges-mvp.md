@@ -8,7 +8,7 @@ Umbraco MVPs, current and past, can download an "Umbraco MVP {year}" badge for e
 
 ## Why you might want this
 
-An image of a badge proves nothing: anyone can copy it. An Open Badge carries an *assertion* (who got which badge, when, and until when) and points at a copy of that assertion hosted by the issuer. A verifier fetches the hosted copy, checks it came from the issuer's site, and shows the badge as valid, expired or revoked. If you already know who has earned something (here: the MVP list and the profile data), you can issue badges for it without building a badge database.
+An image of a badge proves nothing: anyone can copy it. An Open Badge carries an *assertion* (who got which badge, and when) and points at a copy of that assertion hosted by the issuer. A verifier fetches the hosted copy, checks it came from the issuer's site, and shows the badge as valid, expired or revoked. If you already know who has earned something (here: the MVP list and the profile data), you can issue badges for it without building a badge database.
 
 ## What we're building
 
@@ -33,7 +33,7 @@ Every `id` is the absolute URL the document is served from, built from the reque
 [`MvpBadgeEligibility`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeEligibility.cs) uses `ProfileMvp.Resolve`, the same rule the public profile uses for its MVP pill: the MVP years the external content platform reports for the GitHub handle (from `ProfileActivityService`'s per-handle cache), otherwise the years in `Features/Mvp/Data/mvp.json`, matched on handle without regard to case. A member is a *current* MVP when their newest year is the newest year known anywhere.
 
 - A member can download a badge for **every year they were an MVP** that has artwork, current and past (newest first on the account page).
-- A **past** year's badge resolves and verifies, but its `expires` is in the past, so verifiers show it as expired. That includes backdated badges downloaded today for, say, 2015.
+- A **past** year's badge resolves and verifies like the current one: MVP badges don't expire (see *Dates and expiry*).
 - An id whose handle was not an MVP in that year returns 404.
 - The one exception is `OpenBadges:AlwaysEligibleEmails`: a member signed in with one of those addresses can always download the current MVP year (the newest year in `mvp.json`), and its hosted assertion resolves.
 
@@ -53,7 +53,7 @@ A bad id is rejected before anything is looked up.
 
 - **Issuer**: `id`, `type: Issuer`, `name` (`OpenBadges:IssuerName`), `url` (`OpenBadges:IssuerUrl`, or the site itself), and `email` only when `OpenBadges:IssuerEmail` is set.
 - **BadgeClass**: `id`, `name`, `description`, `image`, `criteria` (a narrative, plus `OpenBadges:CriteriaUrl` as its `id` when set), `issuer`, `tags`.
-- **Assertion**: `id`, `recipient` (`type: email`, `hashed: true`, `salt`, `identity`), `badge`, `verification: { type: HostedBadge }`, `issuedOn`, `expires`, and `evidence` = the member's public profile URL.
+- **Assertion**: `id`, `recipient` (`type: email`, `hashed: true`, `salt`, `identity`), `badge`, `verification: { type: HostedBadge }`, `issuedOn`, and `evidence` = the member's public profile URL.
 
 ### The recipient
 
@@ -67,10 +67,9 @@ An assertion has exactly one recipient, so the profile page goes in `evidence` i
 
 ### Dates and expiry
 
-Nothing is stored, so the dates are derived from the year and never change between requests:
+Nothing is stored, so the date is derived from the year and never changes between requests: the MVP year runs **June to June**, and `issuedOn` is the start of it, `{year}-06-01T00:00:00Z`.
 
-- The MVP year runs **June to June**. `issuedOn` is the start of it: `{year}-06-01T00:00:00Z`.
-- `expires` is the end of it, `{year+1}-06-01T00:00:00Z`, moved on by `OpenBadges:ExpiryGraceMonths` months (default 1, so a 2026 badge expires on `2027-07-01T00:00:00Z`). The buffer stops badges lapsing in the weeks between the year turning over and the next MVPs being announced; set 0 to expire exactly on 1 June.
+There is deliberately **no `expires`**. In Open Badges 2.0 it is optional and meant for achievements that lapse ("If the achievement has some notion of expiry"); an "Umbraco MVP 2015" badge names its year and stays true, so it shouldn't. In practice it also matters: Sessionize shows "Badge has expired" and doesn't display an expired badge on the speaker profile, so backdated badges would be useless. Microsoft's per-year MVP badges on Credly don't state an expiry either. That a year is over is shown by the year on the badge, and the account page marks the current one.
 
 ### Baking the PNG
 
@@ -100,7 +99,6 @@ The template and digits were made once with Pillow from the 2026 artwork; to cha
 | `OpenBadges:IssuerUrl` | the site | |
 | `OpenBadges:IssuerEmail` | `community@umbraco.com` (set in appsettings.json) | Public contact address shown in the issuer profile. |
 | `OpenBadges:CriteriaUrl` | *(none)* | A page explaining the MVP programme. |
-| `OpenBadges:ExpiryGraceMonths` | `1` | See *Dates and expiry*. |
 | `OpenBadges:ImageSize` | `400` | 0 keeps the artwork's own size. |
 | `OpenBadges:BakeAssertionUrl` | `false` | Bake the URL instead of the JSON. |
 | `OpenBadges:FirstMvpYear` | `2007` | The first year a badge is issued for. |
@@ -114,11 +112,11 @@ Nothing to do for the artwork: from 1 June the new year's badge is composed auto
 
 1. Add the year's MVPs to `mvp.json` (or let the platform report them).
 2. Optional: for designed artwork instead of the composed one, add `src/UmbracoCommunity.Web/Features/OpenBadges/Assets/mvp-{year}.png` (square; the glob in the csproj picks it up).
-3. Deploy (only needed for step 1 or 2). Members who were an MVP in the new year now see its download at the top of their badges; last year's badges start showing as expired once their `expires` passes.
+3. Deploy (only needed for step 1 or 2). Members who were an MVP in the new year now see its download at the top of their badges.
 
 ## How a member uploads it to Sessionize
 
-On their account page, an MVP sees "Your Umbraco MVP badges": a preview and download button for each of their MVP years (or "Your Umbraco MVP {year} badge" when they have only one). In Sessionize they open their profile, choose Edit, go to Badges and upload the PNG. Sessionize reads the baked assertion and fetches the hosted copy from this site, so the site must be reachable on the same host the badge was downloaded from.
+On their account page, an MVP sees "Your Umbraco MVP badges": a preview and download button for each of their MVP years (or "Your Umbraco MVP {year} badge" when they have only one). In Sessionize they open their profile, choose Edit, go to Badges and upload the PNG. Sessionize reads the baked assertion and fetches the hosted copy from this site, so the site must be reachable on the same host the badge was downloaded from. The badge is issued to the member's GitHub primary email; when their Sessionize account uses another address, Sessionize warns "Badge email address doesn't match your account email" and offers *Fix*, which confirms the badge's address from their inbox. The account page says so.
 
 ## Trade-offs and known limits
 

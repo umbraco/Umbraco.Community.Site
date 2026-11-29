@@ -68,5 +68,5 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
 /// <param name="Year">The MVP year of the badge.</param>
 /// <param name="DownloadUrl">Where the member downloads it with the Open Badges data baked in.</param>
 /// <param name="ImageUrl">The plain badge image, shown as a preview next to the download link.</param>
-/// <param name="IsCurrent">Whether it is the badge of the current MVP year (the others have expired).</param>
+/// <param name="IsCurrent">Whether it is the badge of the current MVP year (the others are past years).</param>
 public sealed record MvpBadgeDownload(int Year, string DownloadUrl, string ImageUrl, bool IsCurrent);

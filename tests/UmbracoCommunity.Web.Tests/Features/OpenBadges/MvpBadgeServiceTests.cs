@@ -51,14 +51,14 @@ public class MvpBadgeServiceTests
     }
 
     [Fact]
-    public async Task A_past_years_badge_resolves_as_expired()
+    public async Task A_past_years_badge_resolves_and_never_expires()
     {
         GivenStatus(Handle, new MvpStatus([2019], IsCurrent: false));
 
         var assertion = await Service().GetAssertionAsync(BaseUri, Id(Handle, 2019));
 
         assertion.Should().NotBeNull();
-        assertion!["expires"]!.GetValue<string>().Should().Be("2020-07-01T00:00:00Z");
+        assertion!.ContainsKey("expires").Should().BeFalse("an MVP year stays true, and Sessionize hides expired badges");
         assertion["badge"]!.GetValue<string>().Should().Be("https://community.example/badges/mvp/2019.json");
     }
 
@@ -101,18 +101,6 @@ public class MvpBadgeServiceTests
         var id = Id("someone", 2026);
 
         (await Service().GetAssertionAsync(BaseUri, id)).Should().BeNull();
-    }
-
-    [Fact]
-    public async Task A_past_year_still_resolves_but_has_expired()
-    {
-        GivenStatus(Handle, new MvpStatus([2027, 2026], IsCurrent: true));
-        var id = Id(Handle, 2026);
-
-        var assertion = await Service().GetAssertionAsync(BaseUri, id);
-
-        assertion.Should().NotBeNull();
-        DateTimeOffset.Parse(assertion!["expires"]!.GetValue<string>()).Should().BeBefore(new DateTimeOffset(2027, 7, 2, 0, 0, 0, TimeSpan.Zero));
     }
 
     [Fact]

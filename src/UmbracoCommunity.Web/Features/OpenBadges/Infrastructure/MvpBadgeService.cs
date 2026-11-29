@@ -8,7 +8,7 @@ namespace UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 /// Issues the Open Badges 2.0 "Umbraco MVP" badges: one BadgeClass per MVP year that has artwork, and per member a
 /// hosted Assertion, issued to their hashed email address and linking their profile page as evidence, whose id (see <see cref="MvpBadgeTokenService"/>) resolves
 /// back to their handle, year and email hash. A member with an email address can download a baked badge for every year
-/// they were an MVP that has artwork, past years included (those have expired). The one exception to the MVP rule is
+/// they were an MVP that is issued, past years included. Badges don't expire: "Umbraco MVP 2015" stays true. The one exception to the MVP rule is
 /// <see cref="OpenBadgesOptions.AlwaysEligibleEmails"/>: those addresses always get the current MVP year's badge too.
 /// Everything returns null when the feature is off (no signing key) or the badge isn't issuable.
 /// </summary>
@@ -72,7 +72,7 @@ public sealed class MvpBadgeService(
 
     /// <summary>
     /// The hosted assertion for <paramref name="id"/>, or null when the id is not one we made, or its handle was not an
-    /// MVP in its year. A past year resolves (with <c>expires</c> in the past) so verifiers show it as expired.
+    /// MVP in its year. Past years resolve too: MVP badges have no <c>expires</c>.
     /// The recipient comes from the id, so the assertion never changes, even if the member later changes their email.
     /// </summary>
     public async Task<JsonObject?> GetAssertionAsync(Uri baseUri, string id, CancellationToken cancellationToken = default)

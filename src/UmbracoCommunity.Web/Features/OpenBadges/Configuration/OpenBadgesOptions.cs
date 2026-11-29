@@ -40,13 +40,6 @@ public sealed class OpenBadgesOptions
     public string? CriteriaUrl { get; set; }
 
     /// <summary>
-    /// How many months after the end of the MVP year (1 June of the next year, 00:00 UTC) a badge expires. The default
-    /// of 1 gives a buffer until 1 July, for when the next MVPs are announced a little after the year turns over;
-    /// 0 expires it exactly at the end of the MVP year.
-    /// </summary>
-    public int ExpiryGraceMonths { get; set; } = 1;
-
-    /// <summary>
     /// What goes in the PNG's <c>openbadges</c> chunk. False (the default) bakes the assertion JSON, as the Open Badges
     /// 2.0 Baking Specification describes; true bakes only the hosted assertion URL, the older style some
     /// consumers still read. Either way verifiers re-fetch the hosted assertion.
