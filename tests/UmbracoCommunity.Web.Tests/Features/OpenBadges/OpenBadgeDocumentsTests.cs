@@ -10,6 +10,10 @@ namespace UmbracoCommunity.Web.Tests.Features.OpenBadges;
 public class OpenBadgeDocumentsTests
 {
     private static readonly Uri BaseUri = OpenBadgesTestData.BaseUri;
+    private const string ProfileUrl = "https://community.example/profile/octocat";
+
+    /// <summary>Sessionize's own example: <c>support@sessionize.com</c> with the salt <c>abc123</c>.</summary>
+    private const string SessionizeExampleIdentity = "sha256$f15790e1153887b8387a10d8b4f84897a82da00247ea23fb6c6b47056c3f7d2f";
 
     [Fact]
     public void The_issuer_has_the_required_properties()
@@ -49,9 +53,9 @@ public class OpenBadgeDocumentsTests
     }
 
     [Fact]
-    public void The_assertion_is_hosted_and_issued_to_the_profile_url()
+    public void The_assertion_is_hosted_and_issued_to_a_hashed_email()
     {
-        var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, "https://community.example/profile/octocat", new OpenBadgesOptions());
+        var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), ProfileUrl, new OpenBadgesOptions());
 
         Text(assertion, "@context").Should().Be("https://w3id.org/openbadges/v2");
         Text(assertion, "type").Should().Be("Assertion");
@@ -59,19 +63,35 @@ public class OpenBadgeDocumentsTests
         Text(assertion, "badge").Should().Be("https://community.example/badges/mvp/2026.json");
 
         var recipient = assertion["recipient"]!.AsObject();
-        Text(recipient, "type").Should().Be("url");
-        recipient["hashed"]!.GetValue<bool>().Should().BeFalse();
-        Text(recipient, "identity").Should().Be("https://community.example/profile/octocat");
+        Text(recipient, "type").Should().Be("email");
+        recipient["hashed"]!.GetValue<bool>().Should().BeTrue();
+        Text(recipient, "salt").Should().Be("abc123");
+        Text(recipient, "identity").Should().Be(SessionizeExampleIdentity);
 
+        Text(assertion, "evidence").Should().Be(ProfileUrl);
         Text(assertion["verification"]!.AsObject(), "type").Should().Be("HostedBadge");
         Text(assertion, "issuedOn").Should().Be("2026-06-01T00:00:00Z");
         Text(assertion, "expires").Should().Be("2027-07-01T00:00:00Z");
     }
 
+    [Theory]
+    [InlineData("support@sessionize.com")]
+    [InlineData("  Support@Sessionize.COM ")]
+    public void The_email_hash_matches_sessionizes_example_whatever_the_case(string email) =>
+        OpenBadgeRecipient.ForEmail(email, "abc123").Identity.Should().Be(SessionizeExampleIdentity);
+
+    [Fact]
+    public void Without_a_profile_page_the_assertion_has_no_evidence()
+    {
+        var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), null, new OpenBadgesOptions());
+
+        assertion.ContainsKey("evidence").Should().BeFalse();
+    }
+
     [Fact]
     public void The_assertion_id_shares_the_issuer_origin_so_hosted_verification_passes()
     {
-        var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, "https://community.example/profile/octocat", new OpenBadgesOptions());
+        var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), ProfileUrl, new OpenBadgesOptions());
         var issuer = OpenBadgeDocuments.Issuer(BaseUri, new OpenBadgesOptions());
 
         new Uri(Text(assertion, "id")!).GetLeftPart(UriPartial.Authority)

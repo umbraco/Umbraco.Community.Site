@@ -35,13 +35,14 @@ Every `id` is the absolute URL the document is served from, built from the reque
 - Only a **current** MVP can download a badge, and only for their current year.
 - The hosted assertion of a **past** year still resolves, so a badge downloaded last year keeps verifying, but its `expires` is in the past and verifiers show it as expired.
 - An id whose handle was not an MVP in that year returns 404.
+- The one exception is `OpenBadges:AlwaysEligibleEmails`: a member signed in with one of those addresses can always download the current MVP year (the newest year in `mvp.json`), and its hosted assertion resolves.
 
 ### The assertion id
 
-[`MvpBadgeTokenService`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeTokenService.cs) makes the id as `base64url(utf8("{handle}:{year}") + mac)`, where `mac` is the first 16 bytes of an HMAC-SHA256 (with `OpenBadges:SigningKey`) over the same text. So the id:
+[`MvpBadgeTokenService`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeTokenService.cs) makes the id as `base64url(utf8("{handle}:{year}") + emailHash + mac)`, where `emailHash` is the 32-byte salted SHA-256 of the member's email (see *The recipient*) and `mac` is the first 16 bytes of an HMAC-SHA256 (with `OpenBadges:SigningKey`) over everything before it. So the id:
 
-- is stable: the same member and year always give the same id, so a re-download bakes the same URL;
-- resolves back to handle and year without a lookup table;
+- is stable: the same member, year and email always give the same id, so a re-download bakes the same URL;
+- resolves back to handle, year and recipient without a lookup table, so the hosted assertion never has to look up an email, and never changes even if the member later changes theirs;
 - can't be made up for someone else without the key (only the canonical base64url spelling is accepted, and the MAC is compared in constant time).
 
 A bad id is rejected before anything is looked up.
@@ -52,9 +53,17 @@ A bad id is rejected before anything is looked up.
 
 - **Issuer**: `id`, `type: Issuer`, `name` (`OpenBadges:IssuerName`), `url` (`OpenBadges:IssuerUrl`, or the site itself), and `email` only when `OpenBadges:IssuerEmail` is set.
 - **BadgeClass**: `id`, `name`, `description`, `image`, `criteria` (a narrative, plus `OpenBadges:CriteriaUrl` as its `id` when set), `issuer`, `tags`.
-- **Assertion**: `id`, `recipient` (`type: url`, `hashed: false`, `identity` = the member's public profile URL), `badge`, `verification: { type: HostedBadge }`, `issuedOn`, `expires`.
+- **Assertion**: `id`, `recipient` (`type: email`, `hashed: true`, `salt`, `identity`), `badge`, `verification: { type: HostedBadge }`, `issuedOn`, `expires`, and `evidence` = the member's public profile URL.
 
-The recipient is the profile page URL rather than a hashed email: it is public anyway, and it lets anyone looking at the badge find the person. [`CommunityProfileRecipientResolver`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/CommunityProfileRecipientResolver.cs) finds the `CommunityProfilePage` of the tenant whose domain matches the request (as `RobotsController` does) and appends the handle. A site without a profile page issues no badges.
+### The recipient
+
+Sessionize connects a badge to a speaker by email address, so the badge is issued to the member's email: the primary, verified address of their GitHub account, which sign-in stores on the member and refreshes on every sign-in. It is never sent in plain text. [`OpenBadgeRecipient`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/OpenBadgeRecipient.cs) makes the `identity` as `sha256$` followed by the hex SHA-256 of the address in lowercase with the salt added straight after it. Sessionize's own example to check against: `support@sessionize.com` with the salt `abc123` gives `sha256$f15790e1153887b8387a10d8b4f84897a82da00247ea23fb6c6b47056c3f7d2f`.
+
+The salt is 16 hex characters of an HMAC (with the signing key) over the handle and year, so it differs per member and year, and the hosted assertion can be rebuilt without storing it. A member without an email gets no badge.
+
+Sessionize prefers the address the MVP uses for their Sessionize account. If that's a different address, the MVP can still add the badge by confirming the badge's address from their inbox in Sessionize.
+
+An assertion has exactly one recipient, so the profile page goes in `evidence` instead, which lets anyone looking at the badge find the person. [`CommunityProfileRecipientResolver`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/CommunityProfileRecipientResolver.cs) finds the `CommunityProfilePage` of the tenant whose domain matches the request (as `RobotsController` does) and appends the handle. On a site without a profile page the assertion has no `evidence`.
 
 ### Dates and expiry
 
@@ -85,6 +94,7 @@ The baked text is the assertion JSON, as the 2.0 Baking Specification describes 
 | `OpenBadges:ExpiryGraceMonths` | `1` | See *Dates and expiry*. |
 | `OpenBadges:ImageSize` | `400` | 0 keeps the artwork's own size. |
 | `OpenBadges:BakeAssertionUrl` | `false` | Bake the URL instead of the JSON. |
+| `OpenBadges:AlwaysEligibleEmails` | *(none)* | Staff addresses that can always download the current MVP year's badge without being an MVP, for testing end to end with Sessionize. Matched without regard to case against the signed-in member's email; the hosted assertion recognises them by the email hash in the id. Everyone else needs to be a verified MVP. |
 
 Generate a key with, for example, `openssl rand -base64 48`.
 
@@ -102,5 +112,6 @@ On their account page, a current MVP sees "Your Umbraco MVP {year} badge" with a
 
 - **No revocation.** Without a table there is no revocation list; removing someone from the MVP data makes their assertion 404, which verifiers treat as invalid.
 - **The host is part of the badge.** Ids are built from the request host, so a badge downloaded on a staging host only verifies there. Download production badges from production.
+- **A new email means a new badge.** The email hash is part of the id, so after a member changes their GitHub primary email a re-download gives a new assertion; the old one keeps verifying for the old address.
 - **Key rotation breaks badges.** The signing key is part of every id; rotating it means members download their badge again.
 - **Sessionize's own checks are untested here.** The documents follow the 2.0 spec and the tests check the PNG structure, but whether Sessionize accepts a given file can only be confirmed with a real upload.
