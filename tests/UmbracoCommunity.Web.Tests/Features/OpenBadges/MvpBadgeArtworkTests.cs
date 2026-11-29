@@ -24,6 +24,14 @@ public class MvpBadgeArtworkTests
         info.Height.Should().Be(400);
     }
 
+    [Theory]
+    [InlineData(2007)]
+    [InlineData(2011)]
+    [InlineData(2013)]
+    [InlineData(2025)]
+    public void Every_past_mvp_year_has_artwork(int year) =>
+        new MvpBadgeArtwork(Options.Create(new OpenBadgesOptions())).Exists(year).Should().BeTrue();
+
     [Fact]
     public void A_year_without_artwork_has_no_badge()
     {

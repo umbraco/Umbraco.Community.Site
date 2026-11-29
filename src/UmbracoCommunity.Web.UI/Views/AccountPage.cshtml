@@ -9,7 +9,7 @@
     // Only the panels this member is offered are listed, on the same conditions as before.
     var showTimeline = Model.OnboardingCompleted && Model.CanChooseProfileDisplay;
     var showAddActivity = Model.OnboardingCompleted && Model.CanAddActivity;
-    var showMvpBadge = Model.MvpBadgeYear is not null;
+    var showMvpBadge = Model.MvpBadges.Count > 0;
     var showBadges = Model.OnboardingCompleted;
 
     var panels = new List<(string Id, string Label)> { ("profile", "Profile") };
@@ -17,7 +17,7 @@
     if (showAddActivity) { panels.Add(("add-activity", "Add activity")); }
     panels.Add(("feeds", "Feeds & links"));
     if (showBadges) { panels.Add(("badges", "Forum badges")); }
-    if (showMvpBadge) { panels.Add(("mvp-badge", "MVP badge")); }
+    if (showMvpBadge) { panels.Add(("mvp-badge", Model.MvpBadges.Count > 1 ? "MVP badges" : "MVP badge")); }
 }
 
 @{
@@ -167,22 +167,27 @@
                     </section>
                 }
 
-                @if (Model.MvpBadgeYear is { } mvpBadgeYear)
+                @if (showMvpBadge)
                 {
+                    var mvpBadgeTitle = Model.MvpBadges.Count > 1 ? "Your Umbraco MVP badges" : $"Your Umbraco MVP {Model.MvpBadges[0].Year} badge";
                     <section id="mvp-badge" class="account-page__panel account-page__mvp-badge" data-account-panel aria-labelledby="account-panel-mvp-badge-title">
-                        <h2 id="account-panel-mvp-badge-title" class="account-page__panel-title" tabindex="-1">Your Umbraco MVP @mvpBadgeYear badge</h2>
-                        <div class="account-page__mvp-badge-body">
-                            <img class="account-page__mvp-badge-image" src="@Model.MvpBadgeImageUrl" alt="" width="120" height="120" loading="lazy" />
-                            <div>
-                                <p class="account-page__section-hint">
-                                    A verifiable Open Badge for your MVP year. The image carries the badge details, so sites that support Open Badges can check it was issued to you. It shows as expired once your @mvpBadgeYear MVP year is over.
-                                </p>
-                                <p class="account-page__section-hint">
-                                    To show it on Sessionize, open your profile, choose Edit, go to Badges and upload the PNG.
-                                </p>
-                                <a class="btn is-blue" href="@Model.MvpBadgeDownloadUrl" download>Download Umbraco MVP @mvpBadgeYear badge (PNG)</a>
-                            </div>
-                        </div>
+                        <h2 id="account-panel-mvp-badge-title" class="account-page__panel-title" tabindex="-1">@mvpBadgeTitle</h2>
+                        <p class="account-page__section-hint">
+                            A verifiable Open Badge for each year you were an Umbraco MVP. The image carries the badge details, so sites that support Open Badges can check it was issued to you. A badge shows as expired once its MVP year is over.
+                        </p>
+                        <p class="account-page__section-hint">
+                            To show one on Sessionize, open your profile, choose Edit, go to Badges and upload the PNG.
+                        </p>
+                        <ul class="account-page__mvp-badges" role="list">
+                            @foreach (var badge in Model.MvpBadges)
+                            {
+                                <li class="account-page__mvp-badge-item">
+                                    <img class="account-page__mvp-badge-image" src="@badge.ImageUrl" alt="" width="120" height="120" loading="lazy" />
+                                    <span class="account-page__mvp-badge-year">MVP @badge.Year@(badge.IsCurrent ? " (current)" : "")</span>
+                                    <a class="btn is-blue" href="@badge.DownloadUrl" download aria-label="Download Umbraco MVP @badge.Year badge (PNG)">Download PNG</a>
+                                </li>
+                            }
+                        </ul>
                     </section>
                 }
             </div>
