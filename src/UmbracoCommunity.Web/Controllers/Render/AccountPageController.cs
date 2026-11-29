@@ -132,7 +132,7 @@ public class AccountPageController : RenderController
             SocialLinks: [],
             HasCustomAvatar: viewModel.HasCustomAvatar);
 
-        if (await _mvpBadgeService.GetDownloadableYearAsync(handle, cancellationToken) is { } mvpBadgeYear)
+        if (await _mvpBadgeService.GetDownloadableYearAsync(handle, member?.Email, cancellationToken) is { } mvpBadgeYear)
         {
             viewModel.MvpBadgeYear = mvpBadgeYear;
             viewModel.MvpBadgeDownloadUrl = OpenBadgesRoutes.MvpDownloadPath(mvpBadgeYear);

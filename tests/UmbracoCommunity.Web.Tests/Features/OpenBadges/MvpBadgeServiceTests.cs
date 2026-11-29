@@ -13,6 +13,7 @@ namespace UmbracoCommunity.Web.Tests.Features.OpenBadges;
 public class MvpBadgeServiceTests
 {
     private const string Handle = "octocat";
+    private const string Email = "octocat@example.com";
     private const string ProfileUrl = "https://community.example/profile/octocat";
     private static readonly Uri BaseUri = OpenBadgesTestData.BaseUri;
 
@@ -30,7 +31,7 @@ public class MvpBadgeServiceTests
     {
         GivenStatus(Handle, new MvpStatus([2026, 2025], IsCurrent: true));
 
-        (await Service().GetDownloadableYearAsync(Handle)).Should().Be(2026);
+        (await Service().GetDownloadableYearAsync(Handle, Email)).Should().Be(2026);
     }
 
     [Fact]
@@ -39,8 +40,8 @@ public class MvpBadgeServiceTests
         GivenStatus(Handle, new MvpStatus([2025], IsCurrent: false));
         var service = Service();
 
-        (await service.GetDownloadableYearAsync(Handle)).Should().BeNull();
-        (await service.BakeAsync(BaseUri, Handle, 2025)).Should().BeNull();
+        (await service.GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
+        (await service.BakeAsync(BaseUri, Handle, Email, 2025)).Should().BeNull();
     }
 
     [Fact]
@@ -48,27 +49,30 @@ public class MvpBadgeServiceTests
     {
         GivenStatus(Handle, new MvpStatus([1999], IsCurrent: true));
 
-        (await Service().GetDownloadableYearAsync(Handle)).Should().BeNull();
+        (await Service().GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
     }
 
     [Fact]
     public async Task The_assertion_of_an_mvp_resolves()
     {
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
-        var id = OpenBadgesTestData.Tokens().Create(Handle, 2026);
+        var id = Id(Handle, 2026);
 
         var assertion = await Service().GetAssertionAsync(BaseUri, id);
 
         assertion.Should().NotBeNull();
         assertion!["id"]!.GetValue<string>().Should().Be($"https://community.example/badges/assertions/{id}.json");
-        assertion["recipient"]!["identity"]!.GetValue<string>().Should().Be(ProfileUrl);
+        assertion["recipient"]!["type"]!.GetValue<string>().Should().Be("email");
+        assertion["recipient"]!["identity"]!.GetValue<string>().Should().Be(Recipient(Handle, 2026).Identity);
+        assertion["recipient"]!["salt"]!.GetValue<string>().Should().Be(Recipient(Handle, 2026).Salt);
+        assertion["evidence"]!.GetValue<string>().Should().Be(ProfileUrl);
     }
 
     [Fact]
     public async Task The_assertion_of_someone_who_was_not_an_mvp_that_year_does_not_resolve()
     {
         GivenStatus(Handle, new MvpStatus([2025], IsCurrent: false));
-        var id = OpenBadgesTestData.Tokens().Create(Handle, 2026);
+        var id = Id(Handle, 2026);
 
         (await Service().GetAssertionAsync(BaseUri, id)).Should().BeNull();
     }
@@ -76,7 +80,7 @@ public class MvpBadgeServiceTests
     [Fact]
     public async Task The_assertion_of_a_non_mvp_does_not_resolve()
     {
-        var id = OpenBadgesTestData.Tokens().Create("someone", 2026);
+        var id = Id("someone", 2026);
 
         (await Service().GetAssertionAsync(BaseUri, id)).Should().BeNull();
     }
@@ -85,7 +89,7 @@ public class MvpBadgeServiceTests
     public async Task A_past_year_still_resolves_but_has_expired()
     {
         GivenStatus(Handle, new MvpStatus([2027, 2026], IsCurrent: true));
-        var id = OpenBadgesTestData.Tokens().Create(Handle, 2026);
+        var id = Id(Handle, 2026);
 
         var assertion = await Service().GetAssertionAsync(BaseUri, id);
 
@@ -102,14 +106,70 @@ public class MvpBadgeServiceTests
     }
 
     [Fact]
-    public async Task Without_a_profile_page_no_badge_is_issued()
+    public async Task Without_a_profile_page_the_badge_is_still_issued_without_evidence()
     {
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
         _recipients.Setup(r => r.GetProfileUrl(BaseUri, Handle)).Returns((string?)null);
         var service = Service();
 
-        (await service.GetAssertionAsync(BaseUri, OpenBadgesTestData.Tokens().Create(Handle, 2026))).Should().BeNull();
-        (await service.BakeAsync(BaseUri, Handle, 2026)).Should().BeNull();
+        var assertion = await service.GetAssertionAsync(BaseUri, Id(Handle, 2026));
+        assertion.Should().NotBeNull();
+        assertion!.ContainsKey("evidence").Should().BeFalse();
+        (await service.BakeAsync(BaseUri, Handle, Email, 2026)).Should().NotBeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task Without_an_email_no_badge_is_offered(string? email)
+    {
+        GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
+        var service = Service();
+
+        (await service.GetDownloadableYearAsync(Handle, email)).Should().BeNull();
+        (await service.BakeAsync(BaseUri, Handle, email, 2026)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task The_baked_badge_is_issued_to_the_members_hashed_email()
+    {
+        GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
+
+        var baked = await Service().BakeAsync(BaseUri, Handle, "OctoCat@Example.com", 2026);
+
+        var recipient = JsonNode.Parse(BakedText(baked!))!["recipient"]!.AsObject();
+        recipient["hashed"]!.GetValue<bool>().Should().BeTrue();
+        recipient["identity"]!.GetValue<string>().Should().Be(Recipient(Handle, 2026).Identity);
+        BakedText(baked!).Should().NotContain("octocat@example.com", "the address itself is never baked in");
+    }
+
+    [Fact]
+    public async Task An_always_eligible_email_gets_the_current_years_badge_without_being_an_mvp()
+    {
+        _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(2026);
+        var service = Service(AlwaysEligible(" Staff@Example.com "));
+
+        (await service.GetDownloadableYearAsync("staffer", "staff@example.com")).Should().Be(2026);
+        var baked = await service.BakeAsync(BaseUri, "staffer", "STAFF@example.com", 2026);
+
+        baked.Should().NotBeNull();
+        var id = JsonNode.Parse(BakedText(baked!))!["id"]!.GetValue<string>();
+        var token = id["https://community.example/badges/assertions/".Length..^".json".Length];
+        (await service.GetAssertionAsync(BaseUri, token)).Should().NotBeNull("the hosted copy must verify too");
+    }
+
+    [Fact]
+    public async Task The_exception_does_not_extend_to_other_emails_or_years_without_artwork()
+    {
+        _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(2026);
+        var service = Service(AlwaysEligible("staff@example.com"));
+
+        (await service.GetDownloadableYearAsync("staffer", "someone-else@example.com")).Should().BeNull();
+        (await service.GetAssertionAsync(BaseUri, Id("staffer", 2026))).Should().BeNull("Id() issues to another email");
+
+        _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(1999);
+        (await service.GetDownloadableYearAsync("staffer", "staff@example.com")).Should().BeNull();
     }
 
     [Fact]
@@ -118,7 +178,7 @@ public class MvpBadgeServiceTests
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
         var service = Service();
 
-        var baked = await service.BakeAsync(BaseUri, Handle, 2026);
+        var baked = await service.BakeAsync(BaseUri, Handle, Email, 2026);
 
         baked.Should().NotBeNull();
         var bakedAssertion = JsonNode.Parse(BakedText(baked!))!.AsObject();
@@ -134,7 +194,7 @@ public class MvpBadgeServiceTests
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
 
         var baked = await Service(new OpenBadgesOptions { SigningKey = OpenBadgesTestData.SigningKey, BakeAssertionUrl = true })
-            .BakeAsync(BaseUri, Handle, 2026);
+            .BakeAsync(BaseUri, Handle, Email, 2026);
 
         BakedText(baked!).Should().StartWith("https://community.example/badges/assertions/").And.EndWith(".json");
     }
@@ -144,7 +204,7 @@ public class MvpBadgeServiceTests
     {
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
 
-        (await Service().BakeAsync(BaseUri, Handle, 2025)).Should().BeNull();
+        (await Service().BakeAsync(BaseUri, Handle, Email, 2025)).Should().BeNull();
     }
 
     [Fact]
@@ -157,7 +217,7 @@ public class MvpBadgeServiceTests
         service.GetIssuer(BaseUri).Should().BeNull();
         service.GetBadgeClass(BaseUri, 2026).Should().BeNull();
         service.GetImage(2026).Should().BeNull();
-        (await service.GetDownloadableYearAsync(Handle)).Should().BeNull();
+        (await service.GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
     }
 
     [Fact]
@@ -168,6 +228,21 @@ public class MvpBadgeServiceTests
         service.GetBadgeClass(BaseUri, 2026).Should().NotBeNull();
         service.GetBadgeClass(BaseUri, 1999).Should().BeNull();
         service.GetImage(1999).Should().BeNull();
+    }
+
+    private static OpenBadgesOptions AlwaysEligible(params string[] emails) =>
+        new() { SigningKey = OpenBadgesTestData.SigningKey, AlwaysEligibleEmails = emails };
+
+    private static OpenBadgeRecipient Recipient(string handle, int year)
+    {
+        var salt = OpenBadgesTestData.Tokens().Salt(handle, year);
+        return OpenBadgeRecipient.ForEmail(Email, salt);
+    }
+
+    private static string Id(string handle, int year)
+    {
+        var tokens = OpenBadgesTestData.Tokens();
+        return tokens.Create(handle, year, OpenBadgeRecipient.HashEmail(Email, tokens.Salt(handle, year)));
     }
 
     private void GivenStatus(string handle, MvpStatus status) =>

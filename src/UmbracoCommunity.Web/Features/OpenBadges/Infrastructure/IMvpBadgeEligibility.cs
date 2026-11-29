@@ -6,4 +6,7 @@ namespace UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 public interface IMvpBadgeEligibility
 {
     Task<MvpStatus> GetStatusAsync(string handle, CancellationToken cancellationToken = default);
+
+    /// <summary>The current MVP year: the newest year in the MVP list, or null when the list is empty.</summary>
+    int? GetCurrentMvpYear();
 }

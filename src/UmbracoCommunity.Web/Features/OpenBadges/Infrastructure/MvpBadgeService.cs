@@ -6,15 +6,17 @@ namespace UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 
 /// <summary>
 /// Issues the Open Badges 2.0 "Umbraco MVP" badges: one BadgeClass per MVP year that has artwork, and per member a
-/// hosted Assertion whose id (see <see cref="MvpBadgeTokenService"/>) resolves back to their handle and year. Only a
-/// current MVP can download a baked badge; the assertion of a past year still resolves, but has expired.
+/// hosted Assertion, issued to their hashed email address and linking their profile page as evidence, whose id (see <see cref="MvpBadgeTokenService"/>) resolves
+/// back to their handle, year and email hash. Only a current MVP with an email address can download a baked badge; the
+/// assertion of a past year still resolves, but has expired. The one exception is
+/// <see cref="OpenBadgesOptions.AlwaysEligibleEmails"/>: those addresses always get the current MVP year's badge.
 /// Everything returns null when the feature is off (no signing key) or the badge isn't issuable.
 /// </summary>
 public sealed class MvpBadgeService(
     MvpBadgeTokenService tokens,
     MvpBadgeArtwork artwork,
     IMvpBadgeEligibility eligibility,
-    IOpenBadgeRecipientResolver recipients,
+    IOpenBadgeRecipientResolver profiles,
     IOptions<OpenBadgesOptions> options)
 {
     private readonly OpenBadgesOptions _options = options.Value;
@@ -30,60 +32,79 @@ public sealed class MvpBadgeService(
 
     public byte[]? GetImage(int year) => IsIssuable(year) ? artwork.GetPng(year) : null;
 
-    /// <summary>The year whose badge <paramref name="handle"/> can download: their current MVP year, when it has artwork.</summary>
-    public async Task<int?> GetDownloadableYearAsync(string? handle, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// The year whose badge <paramref name="handle"/> can download: their current MVP year (or, for an
+    /// <see cref="OpenBadgesOptions.AlwaysEligibleEmails"/> address, the current MVP year), when it has artwork. Null
+    /// without an <paramref name="email"/>, since the badge is issued to it.
+    /// </summary>
+    public async Task<int?> GetDownloadableYearAsync(string? handle, string? email, CancellationToken cancellationToken = default)
     {
-        if (!IsEnabled || string.IsNullOrWhiteSpace(handle))
+        if (!IsEnabled || string.IsNullOrWhiteSpace(handle) || string.IsNullOrWhiteSpace(email))
         {
             return null;
         }
 
-        var year = (await eligibility.GetStatusAsync(handle, cancellationToken)).CurrentYear;
+        var year = IsAlwaysEligible(email)
+            ? eligibility.GetCurrentMvpYear()
+            : (await eligibility.GetStatusAsync(handle, cancellationToken)).CurrentYear;
         return year is { } y && IsIssuable(y) ? y : null;
     }
 
     /// <summary>
     /// The hosted assertion for <paramref name="id"/>, or null when the id is not one we made, or its handle was not an
     /// MVP in its year. A past year resolves (with <c>expires</c> in the past) so verifiers show it as expired.
+    /// The recipient comes from the id, so the assertion never changes, even if the member later changes their email.
     /// </summary>
     public async Task<JsonObject?> GetAssertionAsync(Uri baseUri, string id, CancellationToken cancellationToken = default)
     {
-        if (!tokens.TryRead(id, out var handle, out var year) || !IsIssuable(year))
+        if (!tokens.TryRead(id, out var handle, out var year, out var emailHash) || !IsIssuable(year))
         {
             return null;
         }
 
-        var status = await eligibility.GetStatusAsync(handle, cancellationToken);
-        if (!status.Years.Contains(year))
+        var salt = tokens.Salt(handle, year);
+        if (!IsAlwaysEligible(emailHash, salt) && !(await eligibility.GetStatusAsync(handle, cancellationToken)).Years.Contains(year))
         {
             return null;
         }
 
-        var recipientUrl = recipients.GetProfileUrl(baseUri, handle);
-        return recipientUrl is null ? null : OpenBadgeDocuments.MvpAssertion(baseUri, id, year, recipientUrl, _options);
+        var recipient = OpenBadgeRecipient.FromEmailHash(emailHash, salt);
+        return OpenBadgeDocuments.MvpAssertion(baseUri, id, year, recipient, profiles.GetProfileUrl(baseUri, handle), _options);
     }
 
     /// <summary>
-    /// The <paramref name="year"/> badge image of <paramref name="handle"/> with their assertion baked in, or null
-    /// unless that is their current MVP year.
+    /// The <paramref name="year"/> badge image of <paramref name="handle"/>, issued to <paramref name="email"/>, with
+    /// their assertion baked in, or null unless that is their current MVP year.
     /// </summary>
-    public async Task<byte[]?> BakeAsync(Uri baseUri, string? handle, int year, CancellationToken cancellationToken = default)
+    public async Task<byte[]?> BakeAsync(Uri baseUri, string? handle, string? email, int year, CancellationToken cancellationToken = default)
     {
-        if (handle is null || await GetDownloadableYearAsync(handle, cancellationToken) != year)
+        if (handle is null || email is null || await GetDownloadableYearAsync(handle, email, cancellationToken) != year)
         {
             return null;
         }
 
-        var recipientUrl = recipients.GetProfileUrl(baseUri, handle);
         var image = artwork.GetPng(year);
-        if (recipientUrl is null || image is null)
+        if (image is null)
         {
             return null;
         }
+
+        var salt = tokens.Salt(handle, year);
+        var emailHash = OpenBadgeRecipient.HashEmail(email, salt);
+        var recipient = OpenBadgeRecipient.FromEmailHash(emailHash, salt);
 
         // Open Badges 2.0 baking stores the assertion JSON itself; its id is the hosted URL a verifier re-fetches.
-        var assertion = OpenBadgeDocuments.MvpAssertion(baseUri, tokens.Create(handle, year), year, recipientUrl, _options);
+        var assertion = OpenBadgeDocuments.MvpAssertion(baseUri, tokens.Create(handle, year, emailHash), year, recipient, profiles.GetProfileUrl(baseUri, handle), _options);
         var baked = _options.BakeAssertionUrl ? assertion["id"]!.GetValue<string>() : assertion.ToJsonString();
         return PngBadgeBaker.Bake(image, baked);
     }
+
+    private bool IsAlwaysEligible(string email) =>
+        _options.AlwaysEligibleEmails.Any(e => string.Equals(e.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether <paramref name="emailHash"/> is one of the always-eligible addresses, hashed with <paramref name="salt"/>.</summary>
+    private bool IsAlwaysEligible(byte[] emailHash, string salt) =>
+        _options.AlwaysEligibleEmails.Any(e =>
+            !string.IsNullOrWhiteSpace(e)
+            && System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(OpenBadgeRecipient.HashEmail(e, salt), emailHash));
 }
