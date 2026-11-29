@@ -452,23 +452,32 @@ main:has(.account-page) {
   margin-top: 0;
 }
 
-/* MVP badge: preview next to the text, stacked on small screens. */
-.account-page__mvp-badge-body {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+/* MVP badges: one card per year (preview, year, download), as many per row as fit. */
+.account-page__mvp-badges {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   gap: var(--unit-sm);
+  margin: var(--unit-sm) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.account-page__mvp-badge-body > div {
-  flex: 1 1 16rem;
-  min-width: 0;
+.account-page__mvp-badge-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--unit-xs);
+  text-align: center;
 }
 
 .account-page__mvp-badge-image {
-  flex-shrink: 0;
   width: 120px;
   height: 120px;
+}
+
+.account-page__mvp-badge-year {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-identity-blue);
 }
 
 .account-page__profile-url {

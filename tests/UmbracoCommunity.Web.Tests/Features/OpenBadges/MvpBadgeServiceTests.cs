@@ -18,6 +18,12 @@ public class MvpBadgeServiceTests
     private static readonly Uri BaseUri = OpenBadgesTestData.BaseUri;
 
     private readonly Mock<IMvpBadgeEligibility> _eligibility = new();
+    private DateTimeOffset _now = new(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
     private readonly Mock<IOpenBadgeRecipientResolver> _recipients = new();
 
     public MvpBadgeServiceTests()
@@ -27,29 +33,41 @@ public class MvpBadgeServiceTests
     }
 
     [Fact]
-    public async Task A_current_mvp_can_download_the_badge_of_their_current_year()
+    public async Task An_mvp_can_download_a_badge_for_every_mvp_year_newest_first()
     {
-        GivenStatus(Handle, new MvpStatus([2026, 2025], IsCurrent: true));
+        GivenStatus(Handle, new MvpStatus([2024, 2026, 2011], IsCurrent: true));
 
-        (await Service().GetDownloadableYearAsync(Handle, Email)).Should().Be(2026);
+        (await Service().GetDownloadableYearsAsync(Handle, Email)).Should().Equal(2026, 2024, 2011);
     }
 
     [Fact]
-    public async Task A_past_mvp_cannot_download_a_badge()
+    public async Task A_past_mvp_can_download_their_past_badges()
     {
-        GivenStatus(Handle, new MvpStatus([2025], IsCurrent: false));
+        GivenStatus(Handle, new MvpStatus([2025, 2019], IsCurrent: false));
         var service = Service();
 
-        (await service.GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
-        (await service.BakeAsync(BaseUri, Handle, Email, 2025)).Should().BeNull();
+        (await service.GetDownloadableYearsAsync(Handle, Email)).Should().Equal(2025, 2019);
+        (await service.BakeAsync(BaseUri, Handle, Email, 2019)).Should().NotBeNull();
     }
 
     [Fact]
-    public async Task No_badge_is_offered_for_a_year_without_artwork()
+    public async Task A_past_years_badge_resolves_as_expired()
     {
-        GivenStatus(Handle, new MvpStatus([1999], IsCurrent: true));
+        GivenStatus(Handle, new MvpStatus([2019], IsCurrent: false));
 
-        (await Service().GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
+        var assertion = await Service().GetAssertionAsync(BaseUri, Id(Handle, 2019));
+
+        assertion.Should().NotBeNull();
+        assertion!["expires"]!.GetValue<string>().Should().Be("2020-07-01T00:00:00Z");
+        assertion["badge"]!.GetValue<string>().Should().Be("https://community.example/badges/mvp/2019.json");
+    }
+
+    [Fact]
+    public async Task No_badge_is_offered_before_the_first_mvp_year()
+    {
+        GivenStatus(Handle, new MvpStatus([2026, 1999], IsCurrent: true));
+
+        (await Service().GetDownloadableYearsAsync(Handle, Email)).Should().Equal(2026);
     }
 
     [Fact]
@@ -127,7 +145,7 @@ public class MvpBadgeServiceTests
         GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
         var service = Service();
 
-        (await service.GetDownloadableYearAsync(Handle, email)).Should().BeNull();
+        (await service.GetDownloadableYearsAsync(Handle, email)).Should().BeEmpty();
         (await service.BakeAsync(BaseUri, Handle, email, 2026)).Should().BeNull();
     }
 
@@ -149,8 +167,9 @@ public class MvpBadgeServiceTests
     {
         _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(2026);
         var service = Service(AlwaysEligible(" Staff@Example.com "));
+        GivenStatus("staffer", new MvpStatus([2019], IsCurrent: false));
 
-        (await service.GetDownloadableYearAsync("staffer", "staff@example.com")).Should().Be(2026);
+        (await service.GetDownloadableYearsAsync("staffer", "staff@example.com")).Should().Equal(2026, 2019);
         var baked = await service.BakeAsync(BaseUri, "staffer", "STAFF@example.com", 2026);
 
         baked.Should().NotBeNull();
@@ -160,16 +179,15 @@ public class MvpBadgeServiceTests
     }
 
     [Fact]
-    public async Task The_exception_does_not_extend_to_other_emails_or_years_without_artwork()
+    public async Task The_exception_does_not_extend_to_other_emails()
     {
         _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(2026);
         var service = Service(AlwaysEligible("staff@example.com"));
 
-        (await service.GetDownloadableYearAsync("staffer", "someone-else@example.com")).Should().BeNull();
+        (await service.GetDownloadableYearsAsync("staffer", "someone-else@example.com")).Should().BeEmpty();
         (await service.GetAssertionAsync(BaseUri, Id("staffer", 2026))).Should().BeNull("Id() issues to another email");
 
-        _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(1999);
-        (await service.GetDownloadableYearAsync("staffer", "staff@example.com")).Should().BeNull();
+        (await service.GetDownloadableYearsAsync("staffer", "staff@example.com")).Should().Equal([2026], "the calendar is in the 2026 MVP year");
     }
 
     [Fact]
@@ -200,9 +218,9 @@ public class MvpBadgeServiceTests
     }
 
     [Fact]
-    public async Task Only_the_current_year_can_be_downloaded()
+    public async Task Only_the_members_own_mvp_years_can_be_downloaded()
     {
-        GivenStatus(Handle, new MvpStatus([2026], IsCurrent: true));
+        GivenStatus(Handle, new MvpStatus([2026, 2019], IsCurrent: true));
 
         (await Service().BakeAsync(BaseUri, Handle, Email, 2025)).Should().BeNull();
     }
@@ -217,11 +235,32 @@ public class MvpBadgeServiceTests
         service.GetIssuer(BaseUri).Should().BeNull();
         service.GetBadgeClass(BaseUri, 2026).Should().BeNull();
         service.GetImage(2026).Should().BeNull();
-        (await service.GetDownloadableYearAsync(Handle, Email)).Should().BeNull();
+        (await service.GetDownloadableYearsAsync(Handle, Email)).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(2006, false)]
+    [InlineData(2007, true)]
+    [InlineData(2026, true)]
+    [InlineData(2027, false)]
+    public void Badges_are_issued_from_the_first_mvp_year_to_the_current_one(int year, bool issued) =>
+        Service().IsIssuable(year).Should().Be(issued);
+
+    [Fact]
+    public void A_new_mvp_year_is_issued_from_1_june_even_before_the_mvp_list_has_it()
+    {
+        _eligibility.Setup(e => e.GetCurrentMvpYear()).Returns(2026);
+
+        _now = new DateTimeOffset(2027, 5, 31, 23, 0, 0, TimeSpan.Zero);
+        Service().IsIssuable(2027).Should().BeFalse();
+
+        _now = new DateTimeOffset(2027, 6, 1, 0, 0, 0, TimeSpan.Zero);
+        Service().GetCurrentMvpYear().Should().Be(2027);
+        Service().IsIssuable(2027).Should().BeTrue();
     }
 
     [Fact]
-    public void Badge_classes_exist_only_for_years_with_artwork()
+    public void Badge_classes_exist_only_for_issued_years()
     {
         var service = Service();
 
@@ -256,6 +295,7 @@ public class MvpBadgeServiceTests
             new MvpBadgeArtwork(Options.Create(options)),
             _eligibility.Object,
             _recipients.Object,
+            new FixedTime(_now),
             Options.Create(options));
     }
 
