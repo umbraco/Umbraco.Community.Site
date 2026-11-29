@@ -11,7 +11,7 @@ public class ProfileSeoTests
         string? headline = "Umbraco developer",
         string? bio = "Writes about Umbraco.",
         params ProfileSocialLink[] links) => new(
-        Slug: "octocat",
+        Handle: "octocat",
         PlatformId: null,
         Identity: new ProfileIdentity("The Octocat", headline, bio, "https://github.com/octocat.png", null, "they/them",
             false, [], "octocat", null, links, false),

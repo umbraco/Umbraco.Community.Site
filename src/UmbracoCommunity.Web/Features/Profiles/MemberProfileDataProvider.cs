@@ -43,9 +43,9 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
         _forumBadges = forumBadges;
     }
 
-    public async Task<CommunityProfile?> GetProfileAsync(string slug, bool includeHidden = false, CancellationToken cancellationToken = default)
+    public async Task<CommunityProfile?> GetProfileAsync(string handle, bool includeHidden = false, CancellationToken cancellationToken = default)
     {
-        var entity = await _store.GetByHandleAsync(slug, cancellationToken);
+        var entity = await _store.GetByHandleAsync(handle, cancellationToken);
         if (entity == null
             || entity.OnboardingStatus != OnboardingStatus.Completed
             || (!entity.IsProfileVisible && !includeHidden))
@@ -66,7 +66,7 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
             : [];
 
         return new CommunityProfile(
-            Slug: entity.GitHubHandle,
+            Handle: entity.GitHubHandle,
             PlatformId: entity.PlatformProfileId,
             Identity: new ProfileIdentity(
                 DisplayName: entity.EffectiveDisplayName,

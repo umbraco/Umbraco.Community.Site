@@ -177,6 +177,12 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.PrimitiveCollection<string>("ShownForumBadgeIds")
                         .IsRequired();
 
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<bool>("SlugNeedsChoosing");
+
                     b.Property<DateTime>("UpdatedUtc");
 
                     b.HasKey("Id");
@@ -185,6 +191,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.HasIndex("MemberKey")
                         .IsUnique();
+
+                    b.HasIndex("Slug");
 
                     b.ToTable("MemberProfiles", (string)null);
                 });

@@ -11,7 +11,7 @@ public class ProfileDisplayTests
     private static readonly DateTimeOffset Now = new(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
 
     private static readonly CommunityProfile Profile = new(
-        Slug: "octocat",
+        Handle: "octocat",
         PlatformId: null,
         Identity: new ProfileIdentity("The Octocat", null, null, null, null, null, false, [], "octocat", null, [], false),
         BlogPosts:
