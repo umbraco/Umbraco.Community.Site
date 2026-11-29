@@ -80,9 +80,16 @@ The baked text is the assertion JSON, as the 2.0 Baking Specification describes 
 
 ### The artwork
 
-[`MvpBadgeArtwork`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeArtwork.cs) reads `Features/OpenBadges/Assets/mvp-{year}.png`, shipped as embedded resources (`<EmbeddedResource Include="Features\OpenBadges\Assets\mvp-*.png" />` in `UmbracoCommunity.Web.csproj`). It resizes the image once to `OpenBadges:ImageSize` (default 400×400, Sessionize's recommendation) with ImageSharp, which comes with Umbraco, and keeps the result in memory. **A year without artwork has no badge**: its BadgeClass and image return 404 and the account page shows no download.
+[`MvpBadgeArtwork`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeArtwork.cs) works from embedded resources in `Features/OpenBadges/Assets/` (`<EmbeddedResource Include="Features\OpenBadges\Assets\mvp-*.png" />` in `UmbracoCommunity.Web.csproj`):
 
-Only the 2026 artwork was designed as such. The files for 2007–2025 (every year in `mvp.json`; there were no MVPs in 2012) were made from it by covering its year with the badge's grey (`#F3F3F3`) and drawing the other year in the same place, in Lato Bold at 51 px in `#283A87` on the 738×738 original. Redrawing "2026" that way matches the original to within the edge anti-aliasing.
+- **Designed artwork wins.** A year with its own `mvp-{year}.png` uses it. Only 2026 has one.
+- **Every other year is composed.** `mvp-template.png` is the 2026 artwork with its year covered in the badge's grey (`#F3F3F3`); `mvp-digits.png` holds the digits 0–9 in the badge's font, Lato Bold at 51 px in `#283A87`, one 40 px cell each. Lato's digits are all the same width (29.578 px) and digit pairs have no kerning, so the year is laid out digit by digit, centred on its ink like the designed year, with ImageSharp's `DrawImage`. No font is loaded and no drawing package is needed. A test composes 2026 and compares it with the designed file.
+
+Either way the image is resized once to `OpenBadges:ImageSize` (default 400×400, Sessionize's recommendation) and kept in memory.
+
+Which years exist is up to `MvpBadgeService.IsIssuable`: a year with designed artwork, or any year from `OpenBadges:FirstMvpYear` (2007) to the **current MVP year**. That is the newest year in `mvp.json`, or the MVP year the calendar is in when that is newer (they run June to June), so a new year's badge appears on 1 June without anyone adding files. Other years return 404 for their BadgeClass and image.
+
+The template and digits were made once with Pillow from the 2026 artwork; to change the font or colour, remake both.
 
 ## Configuration
 
@@ -96,15 +103,18 @@ Only the 2026 artwork was designed as such. The files for 2007–2025 (every yea
 | `OpenBadges:ExpiryGraceMonths` | `1` | See *Dates and expiry*. |
 | `OpenBadges:ImageSize` | `400` | 0 keeps the artwork's own size. |
 | `OpenBadges:BakeAssertionUrl` | `false` | Bake the URL instead of the JSON. |
+| `OpenBadges:FirstMvpYear` | `2007` | The first year a badge is issued for. |
 | `OpenBadges:AlwaysEligibleEmails` | *(none)* | Staff addresses that can always download the current MVP year's badge without being an MVP, for testing end to end with Sessionize. Matched without regard to case against the signed-in member's email; the hosted assertion recognises them by the email hash in the id. Everyone else needs to be a verified MVP. |
 
 Generate a key with, for example, `openssl rand -base64 48`.
 
 ## Adding a new year
 
-1. Put the square PNG artwork at `src/UmbracoCommunity.Web/Features/OpenBadges/Assets/mvp-{year}.png` (the glob in the csproj picks it up).
-2. Add the year's MVPs to `mvp.json` (or let the platform report them).
-3. Deploy. Members who were an MVP in the new year now see its download at the top of their badges; last year's badges start showing as expired once their `expires` passes.
+Nothing to do for the artwork: from 1 June the new year's badge is composed automatically.
+
+1. Add the year's MVPs to `mvp.json` (or let the platform report them).
+2. Optional: for designed artwork instead of the composed one, add `src/UmbracoCommunity.Web/Features/OpenBadges/Assets/mvp-{year}.png` (square; the glob in the csproj picks it up).
+3. Deploy (only needed for step 1 or 2). Members who were an MVP in the new year now see its download at the top of their badges; last year's badges start showing as expired once their `expires` passes.
 
 ## How a member uploads it to Sessionize
 

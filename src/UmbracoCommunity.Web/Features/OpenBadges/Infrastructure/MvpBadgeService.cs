@@ -17,16 +17,30 @@ public sealed class MvpBadgeService(
     MvpBadgeArtwork artwork,
     IMvpBadgeEligibility eligibility,
     IOpenBadgeRecipientResolver profiles,
+    TimeProvider timeProvider,
     IOptions<OpenBadgesOptions> options)
 {
     private readonly OpenBadgesOptions _options = options.Value;
 
     public bool IsEnabled => tokens.IsConfigured;
 
-    public bool IsIssuable(int year) => IsEnabled && artwork.Exists(year);
+    /// <summary>
+    /// Whether <paramref name="year"/>'s badge is issued: it has designed artwork, or it lies between
+    /// <see cref="OpenBadgesOptions.FirstMvpYear"/> and the current MVP year (its artwork is then composed).
+    /// </summary>
+    public bool IsIssuable(int year) =>
+        IsEnabled && (artwork.HasDesign(year) || (year >= _options.FirstMvpYear && year <= GetCurrentMvpYear()));
 
-    /// <summary>The current MVP year (the newest in the MVP list), or null when there is none.</summary>
-    public int? GetCurrentMvpYear() => eligibility.GetCurrentMvpYear();
+    /// <summary>
+    /// The current MVP year: the newest year in the MVP list, or the MVP year the calendar is in (they run June to June)
+    /// when that is newer, so a new year's badge is there from 1 June even before the list has it.
+    /// </summary>
+    public int GetCurrentMvpYear()
+    {
+        var now = timeProvider.GetUtcNow();
+        var calendarYear = now.Month >= 6 ? now.Year : now.Year - 1;
+        return Math.Max(eligibility.GetCurrentMvpYear() ?? calendarYear, calendarYear);
+    }
 
     public JsonObject? GetIssuer(Uri baseUri) => IsEnabled ? OpenBadgeDocuments.Issuer(baseUri, _options) : null;
 
@@ -48,9 +62,9 @@ public sealed class MvpBadgeService(
         }
 
         IEnumerable<int> years = (await eligibility.GetStatusAsync(handle, cancellationToken)).Years;
-        if (IsAlwaysEligible(email) && eligibility.GetCurrentMvpYear() is { } currentYear)
+        if (IsAlwaysEligible(email))
         {
-            years = years.Append(currentYear);
+            years = years.Append(GetCurrentMvpYear());
         }
 
         return years.Where(IsIssuable).Distinct().OrderByDescending(y => y).ToList();

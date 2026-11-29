@@ -60,6 +60,12 @@ public sealed class OpenBadgesOptions
     /// </summary>
     public string[] AlwaysEligibleEmails { get; set; } = [];
 
+    /// <summary>
+    /// The first MVP year a badge can be issued for. Badges from this year up to the current MVP year are issued, with
+    /// artwork composed for any year without designed artwork.
+    /// </summary>
+    public int FirstMvpYear { get; set; } = 2007;
+
     /// <summary>Width and height, in pixels, of the badge images (the artwork is square). 0 keeps the artwork's own size.</summary>
     public int ImageSize { get; set; } = 400;
 }
