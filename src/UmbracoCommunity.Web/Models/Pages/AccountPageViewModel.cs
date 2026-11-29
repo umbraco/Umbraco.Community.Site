@@ -47,16 +47,10 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
     public string? ProfileUrl { get; set; }
 
     /// <summary>
-    /// The year of the Umbraco MVP badge the member can download, when they are a current MVP and that year's badge
-    /// can be issued. Null hides the badge section.
+    /// The Umbraco MVP badges the member can download, newest first: one per MVP year that can be issued. Empty hides
+    /// the badge section.
     /// </summary>
-    public int? MvpBadgeYear { get; set; }
-
-    /// <summary>Where the member downloads their badge with the Open Badges data baked in.</summary>
-    public string? MvpBadgeDownloadUrl { get; set; }
-
-    /// <summary>The plain badge image, shown as a preview next to the download link.</summary>
-    public string? MvpBadgeImageUrl { get; set; }
+    public IReadOnlyList<MvpBadgeDownload> MvpBadges { get; set; } = [];
 
     /// <summary>
     /// What the member's public profile shows in its header (name, headline, bio, photo, links, MVP), for the account
@@ -70,3 +64,9 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
     /// <summary>When the external platform last synced this member's profile data, if known.</summary>
     public DateTimeOffset? LastSyncedAt { get; set; }
 }
+
+/// <param name="Year">The MVP year of the badge.</param>
+/// <param name="DownloadUrl">Where the member downloads it with the Open Badges data baked in.</param>
+/// <param name="ImageUrl">The plain badge image, shown as a preview next to the download link.</param>
+/// <param name="IsCurrent">Whether it is the badge of the current MVP year (the others have expired).</param>
+public sealed record MvpBadgeDownload(int Year, string DownloadUrl, string ImageUrl, bool IsCurrent);

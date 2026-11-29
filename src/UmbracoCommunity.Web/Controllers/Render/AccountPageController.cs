@@ -132,12 +132,15 @@ public class AccountPageController : RenderController
             SocialLinks: [],
             HasCustomAvatar: viewModel.HasCustomAvatar);
 
-        if (await _mvpBadgeService.GetDownloadableYearAsync(handle, member?.Email, cancellationToken) is { } mvpBadgeYear)
-        {
-            viewModel.MvpBadgeYear = mvpBadgeYear;
-            viewModel.MvpBadgeDownloadUrl = OpenBadgesRoutes.MvpDownloadPath(mvpBadgeYear);
-            viewModel.MvpBadgeImageUrl = OpenBadgesRoutes.MvpImagePath(mvpBadgeYear);
-        }
+        var mvpBadgeYears = await _mvpBadgeService.GetDownloadableYearsAsync(handle, member?.Email, cancellationToken);
+        var currentMvpYear = _mvpBadgeService.GetCurrentMvpYear();
+        viewModel.MvpBadges = mvpBadgeYears
+            .Select(year => new MvpBadgeDownload(
+                year,
+                OpenBadgesRoutes.MvpDownloadPath(year),
+                OpenBadgesRoutes.MvpImagePath(year),
+                IsCurrent: year == currentMvpYear))
+            .ToList();
 
         return CurrentTemplate(viewModel);
     }

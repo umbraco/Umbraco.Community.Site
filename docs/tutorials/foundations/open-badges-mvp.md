@@ -4,7 +4,7 @@ tags: [open-badges, members, mvp, png, hmac]
 
 # How to issue verifiable Open Badges 2.0 without a database table
 
-Current Umbraco MVPs can download an "Umbraco MVP {year}" badge from their account page and upload it to their Sessionize speaker profile, where it shows as a verified badge. Sessionize only accepts Open Badges 2.0 images: a PNG with the badge assertion baked into it, which a verifier checks against a URL we host. This tutorial walks through how the site issues those badges with no new storage: every document is rebuilt on request from the MVP data we already have, and the assertion id is a signed token that resolves back to the member and year.
+Umbraco MVPs, current and past, can download an "Umbraco MVP {year}" badge for each year they were an MVP from their account page and upload it to their Sessionize speaker profile, where it shows as a verified badge. Sessionize only accepts Open Badges 2.0 images: a PNG with the badge assertion baked into it, which a verifier checks against a URL we host. This tutorial walks through how the site issues those badges with no new storage: every document is rebuilt on request from the MVP data we already have, and the assertion id is a signed token that resolves back to the member and year.
 
 ## Why you might want this
 
@@ -32,8 +32,8 @@ Every `id` is the absolute URL the document is served from, built from the reque
 
 [`MvpBadgeEligibility`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeEligibility.cs) uses `ProfileMvp.Resolve`, the same rule the public profile uses for its MVP pill: the MVP years the external content platform reports for the GitHub handle (from `ProfileActivityService`'s per-handle cache), otherwise the years in `Features/Mvp/Data/mvp.json`, matched on handle without regard to case. A member is a *current* MVP when their newest year is the newest year known anywhere.
 
-- Only a **current** MVP can download a badge, and only for their current year.
-- The hosted assertion of a **past** year still resolves, so a badge downloaded last year keeps verifying, but its `expires` is in the past and verifiers show it as expired.
+- A member can download a badge for **every year they were an MVP** that has artwork, current and past (newest first on the account page).
+- A **past** year's badge resolves and verifies, but its `expires` is in the past, so verifiers show it as expired. That includes backdated badges downloaded today for, say, 2015.
 - An id whose handle was not an MVP in that year returns 404.
 - The one exception is `OpenBadges:AlwaysEligibleEmails`: a member signed in with one of those addresses can always download the current MVP year (the newest year in `mvp.json`), and its hosted assertion resolves.
 
@@ -80,7 +80,16 @@ The baked text is the assertion JSON, as the 2.0 Baking Specification describes 
 
 ### The artwork
 
-[`MvpBadgeArtwork`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeArtwork.cs) reads `Features/OpenBadges/Assets/mvp-{year}.png`, shipped as embedded resources (`<EmbeddedResource Include="Features\OpenBadges\Assets\mvp-*.png" />` in `UmbracoCommunity.Web.csproj`). It resizes the image once to `OpenBadges:ImageSize` (default 400×400, Sessionize's recommendation) with ImageSharp, which comes with Umbraco, and keeps the result in memory. **A year without artwork has no badge**: its BadgeClass and image return 404 and the account page shows no download.
+[`MvpBadgeArtwork`](../../../src/UmbracoCommunity.Web/Features/OpenBadges/Infrastructure/MvpBadgeArtwork.cs) works from embedded resources in `Features/OpenBadges/Assets/` (`<EmbeddedResource Include="Features\OpenBadges\Assets\mvp-*.png" />` in `UmbracoCommunity.Web.csproj`):
+
+- **Designed artwork wins.** A year with its own `mvp-{year}.png` uses it. Only 2026 has one.
+- **Every other year is composed.** `mvp-template.png` is the 2026 artwork with its year covered in the badge's grey (`#F3F3F3`); `mvp-digits.png` holds the digits 0–9 in the badge's font, Lato Bold at 51 px in `#283A87`, one 40 px cell each. Lato's digits are all the same width (29.578 px) and digit pairs have no kerning, so the year is laid out digit by digit, centred on its ink like the designed year, with ImageSharp's `DrawImage`. No font is loaded and no drawing package is needed. A test composes 2026 and compares it with the designed file.
+
+Either way the image is resized once to `OpenBadges:ImageSize` (default 400×400, Sessionize's recommendation) and kept in memory.
+
+Which years exist is up to `MvpBadgeService.IsIssuable`: a year with designed artwork, or any year from `OpenBadges:FirstMvpYear` (2007) to the **current MVP year**. That is the newest year in `mvp.json`, or the MVP year the calendar is in when that is newer (they run June to June), so a new year's badge appears on 1 June without anyone adding files. Other years return 404 for their BadgeClass and image.
+
+The template and digits were made once with Pillow from the 2026 artwork; to change the font or colour, remake both.
 
 ## Configuration
 
@@ -94,19 +103,22 @@ The baked text is the assertion JSON, as the 2.0 Baking Specification describes 
 | `OpenBadges:ExpiryGraceMonths` | `1` | See *Dates and expiry*. |
 | `OpenBadges:ImageSize` | `400` | 0 keeps the artwork's own size. |
 | `OpenBadges:BakeAssertionUrl` | `false` | Bake the URL instead of the JSON. |
+| `OpenBadges:FirstMvpYear` | `2007` | The first year a badge is issued for. |
 | `OpenBadges:AlwaysEligibleEmails` | *(none)* | Staff addresses that can always download the current MVP year's badge without being an MVP, for testing end to end with Sessionize. Matched without regard to case against the signed-in member's email; the hosted assertion recognises them by the email hash in the id. Everyone else needs to be a verified MVP. |
 
 Generate a key with, for example, `openssl rand -base64 48`.
 
 ## Adding a new year
 
-1. Put the square PNG artwork at `src/UmbracoCommunity.Web/Features/OpenBadges/Assets/mvp-{year}.png` (the glob in the csproj picks it up).
-2. Add the year's MVPs to `mvp.json` (or let the platform report them).
-3. Deploy. Members whose newest MVP year is the new year now see the download; last year's badges start showing as expired once their `expires` passes.
+Nothing to do for the artwork: from 1 June the new year's badge is composed automatically.
+
+1. Add the year's MVPs to `mvp.json` (or let the platform report them).
+2. Optional: for designed artwork instead of the composed one, add `src/UmbracoCommunity.Web/Features/OpenBadges/Assets/mvp-{year}.png` (square; the glob in the csproj picks it up).
+3. Deploy (only needed for step 1 or 2). Members who were an MVP in the new year now see its download at the top of their badges; last year's badges start showing as expired once their `expires` passes.
 
 ## How a member uploads it to Sessionize
 
-On their account page, a current MVP sees "Your Umbraco MVP {year} badge" with a download button. In Sessionize they open their profile, choose Edit, go to Badges and upload the PNG. Sessionize reads the baked assertion and fetches the hosted copy from this site, so the site must be reachable on the same host the badge was downloaded from.
+On their account page, an MVP sees "Your Umbraco MVP badges": a preview and download button for each of their MVP years (or "Your Umbraco MVP {year} badge" when they have only one). In Sessionize they open their profile, choose Edit, go to Badges and upload the PNG. Sessionize reads the baked assertion and fetches the hosted copy from this site, so the site must be reachable on the same host the badge was downloaded from.
 
 ## Trade-offs and known limits
 
