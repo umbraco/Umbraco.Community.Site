@@ -82,7 +82,6 @@ public static class OpenBadgeDocuments
             ["badge"] = OpenBadgesRoutes.MvpBadgeClassUrl(baseUri, year),
             ["verification"] = new JsonObject { ["type"] = "HostedBadge" },
             ["issuedOn"] = FormatDate(IssuedOn(year)),
-            ["expires"] = FormatDate(Expires(year, options.ExpiryGraceMonths)),
         };
 
         if (!string.IsNullOrWhiteSpace(profileUrl))
@@ -98,13 +97,6 @@ public static class OpenBadgeDocuments
     /// the hosted assertion (built again on every request, with no database behind it) never changes.
     /// </summary>
     public static DateTimeOffset IssuedOn(int year) => new(year, 6, 1, 0, 0, 0, TimeSpan.Zero);
-
-    /// <summary>
-    /// When an MVP badge expires: the MVP year runs June to June, so the end of the year is 1 June of the next year
-    /// (00:00 UTC), moved on by <paramref name="graceMonths"/> months as a buffer (one month by default: 1 July).
-    /// </summary>
-    public static DateTimeOffset Expires(int year, int graceMonths) =>
-        new DateTimeOffset(year + 1, 6, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(Math.Max(0, graceMonths));
 
     /// <summary>ISO 8601 with a time zone indicator, as Open Badges 2.0 requires.</summary>
     public static string FormatDate(DateTimeOffset value) =>
