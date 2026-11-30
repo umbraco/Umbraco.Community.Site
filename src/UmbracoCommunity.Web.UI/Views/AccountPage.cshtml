@@ -19,7 +19,6 @@
     panels.Add(("feeds", "Feeds & links"));
     if (showBadges) { panels.Add(("badges", "Forum badges")); }
     if (showMvpBadge) { panels.Add(("mvp-badge", Model.MvpBadges.Count > 1 ? "MVP badges" : "MVP badge")); }
-    panels.Add(("delete-account", "Delete account"));
 }
 
 @{
@@ -117,14 +116,6 @@
                                                        profile-url="@Model.ProfileUrl"></dc-profile-details-editor>
                         </section>
                     }
-
-                    @if (Model.PrivacyPolicyAcceptedUtc is { } privacyPolicyAcceptedUtc)
-                    {
-                        <p class="account-page__section-hint">
-                            Agreed to the <a href="@OnboardingPageController.PrivacyPolicyUrl(Model.HomeUrl)" target="_blank" rel="noopener">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>
-                            on <time datetime="@privacyPolicyAcceptedUtc.ToString("yyyy-MM-dd")">@privacyPolicyAcceptedUtc.ToString("dd-MM-yyyy")</time>.
-                        </p>
-                    }
                     else
                     {
                         @* Profile setup runs automatically on sign-in; it failed this time and is retried on the next page load. *@
@@ -132,6 +123,38 @@
                             We couldn't finish setting up your profile. Reload this page in a moment to try again.
                         </p>
                     }
+
+                    @* The panel's footer: the privacy policy agreement and, kept out of the way, deleting the account.
+                       /account#delete-account opens the Profile panel with this open (dc-account-nav). *@
+                    <div class="account-page__panel-footer">
+                        <hr class="account-page__divider" />
+                        @if (Model.PrivacyPolicyAcceptedUtc is { } privacyPolicyAcceptedUtc)
+                        {
+                            <p class="account-page__section-hint">
+                                Agreed to the <a href="@OnboardingPageController.PrivacyPolicyUrl(Model.HomeUrl)" target="_blank" rel="noopener">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>
+                                on <time datetime="@privacyPolicyAcceptedUtc.ToString("yyyy-MM-dd")">@privacyPolicyAcceptedUtc.ToString("dd-MM-yyyy")</time>.
+                            </p>
+                        }
+                        <p class="account-page__section-hint">You can delete your account and everything on it.</p>
+                        <details id="delete-account" class="account-page__delete">
+                            <summary class="link-action account-page__delete-summary">Delete my account</summary>
+                            <div class="account-page__delete-body">
+                                <p class="account-page__section-hint">Deleting your account removes your profile and your sign-in from this site:</p>
+                                <ul class="account-page__delete-list">
+                                    <li>your public profile, which stops working straight away</li>
+                                    <li>your name, headline, bio and photo</li>
+                                    <li>your feeds and links</li>
+                                    <li>your timeline choices and the activity you added</li>
+                                    <li>your sign-in: you're signed out, and this site forgets your GitHub account</li>
+                                </ul>
+                                <p class="account-page__delete-warning"><strong>This can't be undone.</strong> If you sign in with GitHub again later, you start over with a new, empty account.</p>
+                                <dc-account-delete handle="@Model.GitHubHandle" home-url="@Model.HomeUrl"></dc-account-delete>
+                                <noscript>
+                                    <p class="account-page__section-hint">Deleting your account needs JavaScript. Turn it on and reload this page.</p>
+                                </noscript>
+                            </div>
+                        </details>
+                    </div>
                 </section>
 
                 @if (showTimeline)
@@ -206,23 +229,6 @@
                         </ul>
                     </section>
                 }
-
-                <section id="delete-account" class="account-page__panel account-page__delete" data-account-panel aria-labelledby="account-panel-delete-account-title">
-                    <h2 id="account-panel-delete-account-title" class="account-page__panel-title" tabindex="-1">Delete account</h2>
-                    <p class="account-page__section-hint">Deleting your account removes your profile and your sign-in from this site:</p>
-                    <ul class="account-page__delete-list">
-                        <li>your public profile, which stops working straight away</li>
-                        <li>your name, headline, bio and photo</li>
-                        <li>your feeds and links</li>
-                        <li>your timeline choices and the activity you added</li>
-                        <li>your sign-in: you're signed out, and this site forgets your GitHub account</li>
-                    </ul>
-                    <p class="account-page__delete-warning"><strong>This can't be undone.</strong> If you sign in with GitHub again later, you start over with a new, empty account.</p>
-                    <dc-account-delete handle="@Model.GitHubHandle" home-url="@Model.HomeUrl"></dc-account-delete>
-                    <noscript>
-                        <p class="account-page__section-hint">Deleting your account needs JavaScript. Turn it on and reload this page.</p>
-                    </noscript>
-                </section>
             </div>
         </dc-account-nav>
     </article>

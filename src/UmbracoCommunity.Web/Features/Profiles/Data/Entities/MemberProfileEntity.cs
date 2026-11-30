@@ -140,6 +140,15 @@ public class MemberProfileEntity
     /// </summary>
     public string? PrivacyPolicyVersion { get; set; }
 
+    /// <summary>
+    /// True for a member who deleted their account and signed up again (their handle was still in
+    /// <see cref="DeletedAccountEntity"/> when this profile was created): the external content platform is not asked
+    /// about them (see <see cref="PausableProfileSyncClient"/>), so the old platform profile doesn't refill their new,
+    /// empty account. Cleared once they add a link or activity themselves (see
+    /// <see cref="MemberProfileStore.ResumePlatformLookupAsync"/>); from then on it is as for anyone else.
+    /// </summary>
+    public bool PlatformLookupPaused { get; set; }
+
     public DateTime CreatedUtc { get; set; }
 
     public DateTime UpdatedUtc { get; set; }

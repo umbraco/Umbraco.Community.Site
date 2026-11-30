@@ -50,6 +50,12 @@ public enum ActivityEntryChangeOutcome
 public sealed record ActivityEntryChange(ActivityEntryChangeOutcome Outcome, ActivityEntryRecord? Entry = null)
 {
     public bool Saved => Outcome == ActivityEntryChangeOutcome.Saved && Entry != null;
+
+    /// <summary>
+    /// True when adding the entry ended a pause on platform lookups for the member (see
+    /// <see cref="Data.Entities.MemberProfileEntity.PlatformLookupPaused"/>).
+    /// </summary>
+    public bool ResumedPlatformLookup { get; init; }
 }
 
 /// <summary>

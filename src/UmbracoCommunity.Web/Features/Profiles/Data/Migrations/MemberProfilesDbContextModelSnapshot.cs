@@ -192,6 +192,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.Property<int>("OnboardingStatus");
 
+                    b.Property<bool>("PlatformLookupPaused");
+
                     b.Property<string>("PlatformProfileId")
                         .HasMaxLength(100);
 

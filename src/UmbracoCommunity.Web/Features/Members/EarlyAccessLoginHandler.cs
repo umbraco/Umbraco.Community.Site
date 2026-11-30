@@ -13,7 +13,8 @@ namespace UmbracoCommunity.Web.Features.Members;
 /// A current MVP is listed in the latest year of <c>mvp.json</c>; a teammate is marked as one on the external
 /// content platform. Both are matched on GitHub handle (the member's <c>UserName</c>). Only ever adds the group:
 /// editors can also grant it by hand from the "Groups" tab, so a member who is no longer an MVP or a teammate
-/// keeps it until an editor removes it.
+/// keeps it until an editor removes it. The teammate check is skipped (counts as "no") for a member who started over
+/// after deleting their account, like every other platform call (see <see cref="PausableProfileSyncClient"/>).
 /// </summary>
 internal sealed class EarlyAccessLoginHandler : INotificationAsyncHandler<MemberLoginSuccessNotification>
 {

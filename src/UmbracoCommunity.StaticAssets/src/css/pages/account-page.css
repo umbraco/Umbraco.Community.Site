@@ -1310,6 +1310,50 @@ main:has(.account-page) {
   color: var(--color-red);
 }
 
+/* The Profile panel's footer, set apart by a divider like the panels' own: the privacy policy agreement, then deleting
+   the account, kept quiet (a <details> whose summary looks like the other secondary actions). */
+.account-page__panel-footer {
+  margin-top: var(--unit-md);
+}
+
+.account-page__divider {
+  margin: 0 0 var(--unit-sm);
+  border: 0;
+  border-top: 1px solid var(--color-light-grey);
+}
+
+.account-page__panel-footer .account-page__section-hint {
+  margin-bottom: var(--unit-xs);
+}
+
+.account-page__delete-summary {
+  min-height: 44px;
+  list-style: none;
+}
+
+.account-page__delete-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that turns when it's open, since the browser's own marker is hidden. */
+.account-page__delete-summary::after {
+  content: "";
+  width: 0.45em;
+  height: 0.45em;
+  margin-left: var(--unit-xxs);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-25%);
+}
+
+.account-page__delete[open] > .account-page__delete-summary::after {
+  transform: rotate(-135deg) translateX(-25%);
+}
+
+.account-page__delete-body {
+  padding-top: var(--unit-sm);
+}
+
 /* Delete account: what goes, the warning, then the confirmation form (dc-account-delete). */
 .account-page__delete-list {
   margin: 0 0 var(--unit-sm);
