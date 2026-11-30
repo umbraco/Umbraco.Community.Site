@@ -108,6 +108,15 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
             viewModel.SearchPageUrl = searchPage.Url(_publishedUrlProvider);
         }
 
+        if (signInEnabled && !viewModel.IsSignedIn)
+        {
+            var onboardingPage = currentPage.GetSingletonPage<OnboardingPage>();
+            if (onboardingPage != null)
+            {
+                viewModel.OnboardingPageUrl = onboardingPage.Url(_publishedUrlProvider);
+            }
+        }
+
         if (viewModel.IsSignedIn)
         {
             var accountPage = currentPage.GetSingletonPage<AccountPage>();

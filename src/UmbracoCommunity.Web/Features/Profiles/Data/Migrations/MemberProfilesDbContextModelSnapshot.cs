@@ -17,6 +17,27 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.DeletedAccountEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<DateTime>("DeletedUtc");
+
+                    b.Property<string>("GitHubHandle")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<string>("PlatformProfileId")
+                        .HasMaxLength(100);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GitHubHandle");
+
+                    b.ToTable("DeletedAccounts", (string)null);
+                });
+
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -173,6 +194,11 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.Property<string>("PlatformProfileId")
                         .HasMaxLength(100);
+
+                    b.Property<DateTime?>("PrivacyPolicyAcceptedUtc");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .HasMaxLength(50);
 
                     b.PrimitiveCollection<string>("ShownForumBadgeIds")
                         .IsRequired();

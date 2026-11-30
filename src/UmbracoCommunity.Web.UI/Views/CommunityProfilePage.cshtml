@@ -1,5 +1,5 @@
 @inherits UmbracoViewPage<CommunityProfilePageViewModel>
-@using UmbracoCommunity.Web.Features.Members
+@using UmbracoCommunity.Web.Features.Members.SignUp
 @using UmbracoCommunity.Web.Features.Profiles
 @using UmbracoCommunity.Web.Features.Profiles.Models
 @using UmbracoCommunity.Web.Models.Pages
@@ -46,14 +46,13 @@
                             This profile is still waiting for @@@Model.Handle to move in — headline, bio,
                             talks, packages, and more will all show up here once it's claimed.
                         </p>
-                        @using (Html.BeginUmbracoForm("ExternalLogin", "UmbExternalLogin"))
+                        @if (!string.IsNullOrEmpty(Model.OnboardingPageUrl))
                         {
-                            <input type="hidden" name="provider" value="@GitHubExternalLoginProviderOptions.SchemeName" />
-                            <input type="hidden" name="returnUrl" value="@returnUrl" />
-                            <button type="submit" class="btn is-white member-signin__btn">
+                            @* Every GitHub sign-in starts on the onboarding page, which brings the visitor back here. *@
+                            <a href="@SignInLinks.ToOnboarding(Model.OnboardingPageUrl, returnUrl)" class="btn is-white member-signin__btn">
                                 <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
                                 Sign in with GitHub to claim this profile
-                            </button>
+                            </a>
                         }
                     </div>
                 </div>

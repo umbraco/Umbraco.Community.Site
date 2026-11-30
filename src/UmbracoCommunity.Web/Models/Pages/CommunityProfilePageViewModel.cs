@@ -35,6 +35,12 @@ public class CommunityProfilePageViewModel(IPublishedContent currentPage) : Page
     /// </summary>
     public string? AccountPageUrl { get; init; }
 
+    /// <summary>
+    /// The tenant's onboarding page, linked from the "claim this profile" prompt when there is no profile to show. Null
+    /// for signed-in visitors, or when the tenant has no onboarding page: then the prompt has no sign-in link.
+    /// </summary>
+    public string? OnboardingPageUrl { get; init; }
+
     /// <summary>True when the current request may see the profile's enriched sections (see <c>ProfileAccessService</c>).</summary>
     public bool ShowEnrichedSections { get; init; }
 

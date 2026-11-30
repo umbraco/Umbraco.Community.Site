@@ -72,6 +72,33 @@
     font-size: 1rem;
     line-height: 1.6;
   }
+
+  /* Rich text tables. Borders follow the text colour, so they also work on dark backgrounds. */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-block: var(--unit-sm);
+  }
+
+  th,
+  td {
+    text-align: left;
+    vertical-align: top;
+    padding: var(--unit-xs) var(--unit-sm);
+    border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  }
+
+  th {
+    font-weight: var(--font-weight-bold);
+  }
+
+  :is(th, td) > * {
+    margin-block: 0;
+  }
+
+  :is(th, td) > * + * {
+    margin-block-start: var(--unit-xs);
+  }
 }
 
 @media (--sm) {

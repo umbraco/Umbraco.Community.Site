@@ -126,6 +126,20 @@ public class MemberProfileEntity
     // Unused since the per-item "plain line" choice was removed; drop with the next migration.
     public List<string> NoCardActivityIds { get; set; } = [];
 
+    /// <summary>
+    /// When the member last agreed to the privacy policy: ticked the box and chose "Sign up with GitHub" on the onboarding
+    /// page (see <c>PrivacyConsentLoginHandler</c>). Null for members who signed up before it was
+    /// asked; they are never asked again.
+    /// </summary>
+    public DateTime? PrivacyPolicyAcceptedUtc { get; set; }
+
+    /// <summary>
+    /// The version of the privacy policy the member agreed to: the privacy policy page's last update (ISO 8601, UTC)
+    /// at the time, or null when the tenant had no privacy policy page. Kept so members can be asked again when the
+    /// policy changes, should we decide to.
+    /// </summary>
+    public string? PrivacyPolicyVersion { get; set; }
+
     public DateTime CreatedUtc { get; set; }
 
     public DateTime UpdatedUtc { get; set; }

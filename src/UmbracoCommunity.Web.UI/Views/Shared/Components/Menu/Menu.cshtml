@@ -1,4 +1,4 @@
-@using UmbracoCommunity.Web.Features.Members
+@using UmbracoCommunity.Web.Features.Members.SignUp
 @using UmbracoCommunity.Web.Models.ViewModels.Components
 @using UmbracoCommunity.Web.Models.ViewModels.Components.Navigation
 @model MenuViewModel
@@ -142,19 +142,16 @@
                 </div>
             </div>
         }
-        else
+        else if (!string.IsNullOrEmpty(Model.OnboardingPageUrl))
         {
-            var returnUrl = (Context.Request.Path + Context.Request.QueryString).ToString();
+            @* Every GitHub sign-in starts on the onboarding page (sign up with the privacy policy box, or sign in),
+               which brings the visitor back here afterwards. No onboarding page, no sign-in button. *@
+            var signInUrl = SignInLinks.ToOnboarding(Model.OnboardingPageUrl, (Context.Request.Path + Context.Request.QueryString).ToString());
             <div class="nav-end__item member-btn">
-                @using (Html.BeginUmbracoForm("ExternalLogin", "UmbExternalLogin"))
-                {
-                    <input type="hidden" name="provider" value="@GitHubExternalLoginProviderOptions.SchemeName" />
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button type="submit" class="btn is-white member-signin__btn">
-                        <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
-                        Sign in
-                    </button>
-                }
+                <a href="@signInUrl" class="btn is-white member-signin__btn">
+                    <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
+                    Sign in
+                </a>
             </div>
         }
     }

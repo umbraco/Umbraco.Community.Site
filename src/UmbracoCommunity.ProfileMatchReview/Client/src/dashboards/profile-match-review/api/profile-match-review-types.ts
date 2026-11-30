@@ -53,3 +53,11 @@ export interface ActivityEntryList {
   items: ActivityEntry[];
   total: number;
 }
+
+/** A member who deleted their account, still to be removed from the external content platform by hand. */
+export interface DeletedAccount {
+  id: number;
+  handle: string;
+  platformProfileId: string | null;
+  deletedUtc: string;
+}

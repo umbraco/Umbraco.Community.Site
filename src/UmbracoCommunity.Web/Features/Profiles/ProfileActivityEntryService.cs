@@ -145,7 +145,7 @@ public sealed class ProfileActivityEntryService
     /// <summary>The entries shown on the profile with the given handle, newest first.</summary>
     public async Task<IReadOnlyList<ActivityEntryRecord>> GetVerifiedAsync(string handle, CancellationToken ct = default)
     {
-        var key = CacheKeyPrefix + handle.ToLowerInvariant();
+        var key = CacheKey(handle);
         if (_appCaches.RuntimeCache.Get(key) is CachedEntries cached)
         {
             return cached.Entries;
@@ -219,7 +219,10 @@ public sealed class ProfileActivityEntryService
     }
 
     private void Forget(string handle) =>
-        _appCaches.RuntimeCache.Clear(CacheKeyPrefix + handle.ToLowerInvariant());
+        _appCaches.RuntimeCache.Clear(CacheKey(handle));
+
+    /// <summary>The runtime cache key of the shown entries of the profile with this handle (cleared when an account is deleted).</summary>
+    internal static string CacheKey(string handle) => CacheKeyPrefix + handle.ToLowerInvariant();
 
     private async Task NotifyAsync(Func<Task> notify, string handle)
     {
