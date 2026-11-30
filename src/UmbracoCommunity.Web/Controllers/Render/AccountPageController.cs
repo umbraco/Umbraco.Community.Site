@@ -94,12 +94,14 @@ public class AccountPageController : RenderController
             AvatarUrl = handle != null ? _avatarUrlResolver.Resolve(profile?.AvatarMediaKey, handle) : null,
             OnboardingCompleted = onboardingCompleted,
             IsProfileVisible = profile?.IsProfileVisible ?? false,
+            PrivacyPolicyAcceptedUtc = profile?.PrivacyPolicyAcceptedUtc,
             HasCustomAvatar = profile?.AvatarMediaKey.HasValue ?? false,
             Headline = profile?.Headline,
             Bio = profile?.Bio,
             CanChooseProfileDisplay = onboardingCompleted && await _profileAccessService.CanChooseProfileDisplayAsync(),
             CanAddActivity = onboardingCompleted && await _profileAccessService.CanAddActivityAsync(),
             CanMatchLinks = onboardingCompleted && await _profileAccessService.CanMatchLinksAsync(),
+            HomeUrl = currentPage.Root().Url(_publishedUrlProvider),
         };
 
         if (onboardingCompleted && profile != null

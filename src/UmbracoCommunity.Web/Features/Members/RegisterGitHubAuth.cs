@@ -3,10 +3,14 @@ using System.Security.Claims;
 using System.Text.Json;
 using AspNet.Security.OAuth.GitHub;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Web.Common.Security;
+using UmbracoCommunity.Web.Features.Members.SignUp;
 
 namespace UmbracoCommunity.Web.Features.Members;
 
@@ -14,6 +18,11 @@ public class RegisterGitHubAuth : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
+        // Used by the onboarding page's sign-in endpoint (GitHubSignInController) even without GitHub configured.
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<PrivacyConsentCookie>();
+        builder.Services.AddSingleton<IPrivacyPolicyVersionProvider, PrivacyPolicyVersionProvider>();
+
         var clientId = builder.Config["GitHub:ClientId"] ?? string.Empty;
         var clientSecret = builder.Config["GitHub:ClientSecret"] ?? string.Empty;
 
@@ -21,6 +30,16 @@ public class RegisterGitHubAuth : IComposer
             return;
 
         builder.AddNotificationAsyncHandler<MemberLoginSuccessNotification, EarlyAccessLoginHandler>();
+        builder.AddNotificationAsyncHandler<MemberLoginSuccessNotification, PrivacyConsentLoginHandler>();
+
+        // No member is created without agreeing to the privacy policy (see SignUpGate): the GitHub handler's
+        // OnTicketReceived below refuses it with a friendly redirect, and this refuses it in Umbraco's auto-linking too.
+        builder.Services.AddScoped<SignUpGate>();
+        builder.Services.AddOptions<MemberExternalLoginProviderOptions>(GitHubExternalLoginProviderOptions.SchemeName)
+            .PostConfigure<IHttpContextAccessor, PrivacyConsentCookie>((options, httpContextAccessor, consentCookie) =>
+                SignUpGate.RequireConsentForNewMembers(
+                    options,
+                    () => httpContextAccessor.HttpContext is { } httpContext && consentCookie.Read(httpContext.Request) != null));
 
         builder.AddMemberExternalLogins(logins =>
         {
@@ -55,6 +74,9 @@ public class RegisterGitHubAuth : IComposer
                             context.Identity?.TryRemoveClaim(context.Identity.FindFirst(ClaimTypes.Email));
                             context.Identity?.AddClaim(new Claim(ClaimTypes.Email, primary.Email));
                         };
+
+                        options.Events.OnTicketReceived = context =>
+                            context.HttpContext.RequestServices.GetRequiredService<SignUpGate>().HandleTicketReceivedAsync(context);
                     }),
                 GitHubExternalLoginProviderOptions.Configure);
         });

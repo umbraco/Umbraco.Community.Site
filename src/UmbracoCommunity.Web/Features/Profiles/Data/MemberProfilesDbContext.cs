@@ -18,6 +18,7 @@ public class MemberProfilesDbContext : DbContext
     public DbSet<MemberActivityEntryEntity> MemberActivityEntries { get; set; } = null!;
     public DbSet<ProfileTimelinePreviewEntity> ProfileTimelinePreviews { get; set; } = null!;
     public DbSet<SocialPostJudgmentEntity> SocialPostJudgments { get; set; } = null!;
+    public DbSet<DeletedAccountEntity> DeletedAccounts { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -35,6 +36,7 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.GitHubBio).HasMaxLength(1000);
             entity.Property(e => e.GitHubCompany).HasMaxLength(200);
             entity.Property(e => e.PlatformProfileId).HasMaxLength(100);
+            entity.Property(e => e.PrivacyPolicyVersion).HasMaxLength(50);
 
             entity.HasIndex(e => e.MemberKey).IsUnique();
             entity.HasIndex(e => e.GitHubHandle);
@@ -111,6 +113,17 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.PairKey).IsRequired().HasMaxLength(SocialPostJudgmentEntity.MaxPairKeyLength);
 
             entity.HasIndex(e => e.PairKey).IsUnique();
+        });
+
+        modelBuilder.Entity<DeletedAccountEntity>(entity =>
+        {
+            entity.ToTable("DeletedAccounts");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(DeletedAccountEntity.MaxGitHubHandleLength);
+            entity.Property(e => e.PlatformProfileId).HasMaxLength(DeletedAccountEntity.MaxPlatformProfileIdLength);
+
+            entity.HasIndex(e => e.GitHubHandle);
         });
 
         modelBuilder.Entity<MemberFeedEntity>(entity =>

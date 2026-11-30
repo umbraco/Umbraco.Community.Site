@@ -6,17 +6,24 @@ import type { UmbNotificationContext } from "@umbraco-cms/backoffice/notificatio
 import { ApiError, ProfileMatchReviewApi, setAuthConfig } from "./api/profile-match-review-api.js";
 import type { MatchState, ProfileMatch } from "./api/profile-match-review-types.js";
 import "./profile-activity-review-panel.element.js";
+import "./deleted-accounts-panel.element.js";
 
 const PAGE_SIZE = 25;
 // The tab that shows the activity members added by hand instead of a match list.
 const ACTIVITY_TAB = "Activity";
-type Tab = MatchState | typeof ACTIVITY_TAB;
+// The tab that lists members who deleted their account, to remove from the external platform by hand.
+const DELETED_ACCOUNTS_TAB = "DeletedAccounts";
+type PanelTab = typeof ACTIVITY_TAB | typeof DELETED_ACCOUNTS_TAB;
+type Tab = MatchState | PanelTab;
 const TABS: Array<{ state: Tab; label: string }> = [
   { state: "Held", label: "Held" },
   { state: "Confirmed", label: "Linked" },
   { state: "Rejected", label: "Rejected" },
   { state: ACTIVITY_TAB, label: "Added activity" },
+  { state: DELETED_ACCOUNTS_TAB, label: "Deleted accounts" },
 ];
+
+const isPanelTab = (tab: Tab): tab is PanelTab => tab === ACTIVITY_TAB || tab === DELETED_ACCOUNTS_TAB;
 
 @customElement("profile-match-review-dashboard")
 export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitElement) {
@@ -54,7 +61,7 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
     this.error = undefined;
     try {
       const skip = reset ? 0 : this.items.length;
-      if (this.activeState === ACTIVITY_TAB) return;
+      if (isPanelTab(this.activeState)) return;
       const page = await ProfileMatchReviewApi.list(this.activeState, skip, PAGE_SIZE);
       this.items = reset ? page.items : [...this.items, ...page.items];
       this.total = page.total;
@@ -75,7 +82,7 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
     this.activeState = next;
     this.items = [];
     this.total = 0;
-    if (next !== ACTIVITY_TAB) {
+    if (!isPanelTab(next)) {
       void this.#load(true);
     }
   }
@@ -196,7 +203,11 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
           ></uui-tab>`,
         )}
       </uui-tab-group>
-      ${this.activeState === ACTIVITY_TAB ? html`<profile-activity-review-panel></profile-activity-review-panel>` : this.#renderMatches()}
+      ${this.activeState === ACTIVITY_TAB
+        ? html`<profile-activity-review-panel></profile-activity-review-panel>`
+        : this.activeState === DELETED_ACCOUNTS_TAB
+          ? html`<profile-deleted-accounts-panel></profile-deleted-accounts-panel>`
+          : this.#renderMatches()}
     `;
   }
 

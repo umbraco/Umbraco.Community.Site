@@ -113,7 +113,8 @@ else if (Model.Robots == "noindex, nofollow")
    host to exfiltrate to. The better fix is container-side: a GTM Custom JavaScript variable returning
    document.getElementById("gtmScript").nonce reads the IDL property, which is neither blanked nor reachable
    from CSS, and would let this attribute and this paragraph go away. *@
+@* Google Tag Manager is switched off for now: the site loads no tags. Remove this comment to turn it back on.
 @if (webHostEnvironment.IsProduction())
 {
     <script id="gtmScript" data-nonce="@nonceService.GetNonce()" asp-add-nonce="true">(function (w, d, s, l, i) { w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' }); var f = d.getElementsByTagName(s)[0], j = d.createElement(s); j.async = true; j.src = "https://load.sst.umbraco.com/1tsxmrrbeo.js?" + i; f.parentNode.insertBefore(j, f); })(window, document, 'script', 'dataLayer', 'evkn1fvu=aWQ9R1RNLVQ2VEtNVDI%3D&apiKey=f8823aac');</script>
-}
+} *@

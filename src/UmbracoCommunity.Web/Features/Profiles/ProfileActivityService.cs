@@ -207,9 +207,12 @@ public sealed class ProfileActivityService
             _ => options.CacheMinutes,
         }));
 
+    /// <summary>The runtime cache key of the activity fetched for the profile with this handle (cleared when an account is deleted).</summary>
+    internal static string CacheKey(string handle) => CacheKeyPrefix + handle.ToLowerInvariant();
+
     private async Task<ProfileActivity?> GetActivityAsync(string handle, CancellationToken cancellationToken)
     {
-        var key = CacheKeyPrefix + handle.ToLowerInvariant();
+        var key = CacheKey(handle);
         if (_appCaches.RuntimeCache.Get(key) is CachedActivity cached)
         {
             if (cached.Activity is not { JudgingProgress: not null } pending)

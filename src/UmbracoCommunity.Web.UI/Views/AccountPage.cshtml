@@ -1,3 +1,4 @@
+@using UmbracoCommunity.Web.Controllers.Render
 @using UmbracoCommunity.Web.Models.Pages
 @using UmbracoCommunity.Web.Utilities
 @inherits UmbracoViewPage<AccountPageViewModel>
@@ -18,6 +19,7 @@
     panels.Add(("feeds", "Feeds & links"));
     if (showBadges) { panels.Add(("badges", "Forum badges")); }
     if (showMvpBadge) { panels.Add(("mvp-badge", Model.MvpBadges.Count > 1 ? "MVP badges" : "MVP badge")); }
+    panels.Add(("delete-account", "Delete account"));
 }
 
 @{
@@ -115,6 +117,14 @@
                                                        profile-url="@Model.ProfileUrl"></dc-profile-details-editor>
                         </section>
                     }
+
+                    @if (Model.PrivacyPolicyAcceptedUtc is { } privacyPolicyAcceptedUtc)
+                    {
+                        <p class="account-page__section-hint">
+                            Agreed to the <a href="@OnboardingPageController.PrivacyPolicyUrl(Model.HomeUrl)" target="_blank" rel="noopener">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>
+                            on <time datetime="@privacyPolicyAcceptedUtc.ToString("yyyy-MM-dd")">@privacyPolicyAcceptedUtc.ToString("dd-MM-yyyy")</time>.
+                        </p>
+                    }
                     else
                     {
                         @* Profile setup runs automatically on sign-in; it failed this time and is retried on the next page load. *@
@@ -196,6 +206,23 @@
                         </ul>
                     </section>
                 }
+
+                <section id="delete-account" class="account-page__panel account-page__delete" data-account-panel aria-labelledby="account-panel-delete-account-title">
+                    <h2 id="account-panel-delete-account-title" class="account-page__panel-title" tabindex="-1">Delete account</h2>
+                    <p class="account-page__section-hint">Deleting your account removes your profile and your sign-in from this site:</p>
+                    <ul class="account-page__delete-list">
+                        <li>your public profile, which stops working straight away</li>
+                        <li>your name, headline, bio and photo</li>
+                        <li>your feeds and links</li>
+                        <li>your timeline choices and the activity you added</li>
+                        <li>your sign-in: you're signed out, and this site forgets your GitHub account</li>
+                    </ul>
+                    <p class="account-page__delete-warning"><strong>This can't be undone.</strong> If you sign in with GitHub again later, you start over with a new, empty account.</p>
+                    <dc-account-delete handle="@Model.GitHubHandle" home-url="@Model.HomeUrl"></dc-account-delete>
+                    <noscript>
+                        <p class="account-page__section-hint">Deleting your account needs JavaScript. Turn it on and reload this page.</p>
+                    </noscript>
+                </section>
             </div>
         </dc-account-nav>
     </article>

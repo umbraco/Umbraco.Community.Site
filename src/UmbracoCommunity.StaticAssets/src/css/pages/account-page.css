@@ -1309,3 +1309,77 @@ main:has(.account-page) {
   font-size: var(--font-size-sm);
   color: var(--color-red);
 }
+
+/* Delete account: what goes, the warning, then the confirmation form (dc-account-delete). */
+.account-page__delete-list {
+  margin: 0 0 var(--unit-sm);
+  padding-left: var(--unit);
+  font-size: var(--font-size-sm);
+  color: var(--color-light-blue);
+}
+
+.account-page__delete-warning {
+  margin: 0 0 var(--unit);
+  font-size: var(--font-size-sm);
+  color: var(--color-dark);
+}
+
+.dc-account-delete {
+  display: flex;
+  flex-direction: column;
+  gap: var(--unit-xs);
+  max-width: 28rem;
+}
+
+.dc-account-delete [aria-invalid="true"] {
+  border-color: var(--color-red);
+}
+
+.dc-account-delete__hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-light-blue);
+}
+
+.dc-account-delete__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit-sm);
+}
+
+/* The one button on the page that can't be undone, in the error colour like the feed manager's confirm-remove. */
+.dc-account-delete__confirm.btn {
+  min-height: 44px;
+  border-color: var(--color-error);
+  background-color: var(--color-error);
+  color: var(--color-white);
+}
+
+.dc-account-delete__confirm.btn:hover {
+  background-color: var(--color-white);
+  color: var(--color-error);
+}
+
+/* Until the username matches (or while deleting) it stays focusable, so it only looks unavailable. */
+.dc-account-delete__confirm.btn[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dc-account-delete__confirm.btn[aria-disabled="true"]:hover {
+  background-color: var(--color-error);
+  color: var(--color-white);
+}
+
+.dc-account-delete__status {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-dark-grey);
+}
+
+.dc-account-delete__error {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-red);
+}
