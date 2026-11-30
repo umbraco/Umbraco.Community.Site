@@ -4,6 +4,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 /// A note that a member deleted their account, kept so an administrator can remove the same person from the external
 /// content platform by hand (it isn't told automatically) and then delete the note. Holds only what that needs: the
 /// GitHub handle, the platform's profile id when known, and when it happened. Nothing else about the member is kept.
+/// While the note is there, a new profile for the same handle starts with <see cref="MemberProfileEntity.PlatformLookupPaused"/>
+/// set, so the person starts over with an empty account.
 /// </summary>
 public class DeletedAccountEntity
 {

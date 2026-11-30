@@ -142,7 +142,11 @@ public class MemberProfileStore
             .AnyAsync(p => p.Slug.ToLower() == lower || p.GitHubHandle.ToLower() == lower, ct);
     }
 
-    /// <summary>Idempotently creates (on first call) or fetches the member's profile row, marking onboarding in progress.</summary>
+    /// <summary>
+    /// Idempotently creates (on first call) or fetches the member's profile row, marking onboarding in progress. A row
+    /// created for a handle that still has a <see cref="DeletedAccountEntity"/> note (a member who deleted their account
+    /// and signed up again) starts with <see cref="MemberProfileEntity.PlatformLookupPaused"/> set.
+    /// </summary>
     public async Task<MemberProfileEntity> GetOrStartOnboardingAsync(Guid memberKey, string gitHubHandle, string displayName, CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
@@ -181,12 +185,55 @@ public class MemberProfileStore
                 OnboardingStartedUtc = now,
                 CreatedUtc = now,
                 UpdatedUtc = now,
+                PlatformLookupPaused = await IsDeletedAccountAsync(context, gitHubHandle, ct),
             };
             context.MemberProfiles.Add(entity);
             await context.SaveChangesAsync(ct);
         }
 
         return entity;
+    }
+
+    /// <summary>
+    /// True when the external content platform must not be asked about <paramref name="handle"/>: their profile has
+    /// <see cref="MemberProfileEntity.PlatformLookupPaused"/> set or, while they have no profile row yet (signing up
+    /// again, before onboarding creates it), the handle still has a <see cref="DeletedAccountEntity"/> note.
+    /// </summary>
+    public async Task<bool> IsPlatformLookupPausedAsync(string handle, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(handle)) return false;
+
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var lower = handle.ToLower();
+        var paused = await context.MemberProfiles
+            .AsNoTracking()
+            .Where(p => p.GitHubHandle.ToLower() == lower)
+            .Select(p => (bool?)p.PlatformLookupPaused)
+            .FirstOrDefaultAsync(ct);
+        return paused ?? await IsDeletedAccountAsync(context, handle, ct);
+    }
+
+    /// <summary>
+    /// Lets the external content platform be asked about the member again (clears
+    /// <see cref="MemberProfileEntity.PlatformLookupPaused"/>): they started adding links or activity themselves. True
+    /// when it was paused, false when it wasn't or the profile doesn't exist.
+    /// </summary>
+    public async Task<bool> ResumePlatformLookupAsync(int memberProfileId, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.Id == memberProfileId, ct);
+        if (entity is not { PlatformLookupPaused: true }) return false;
+
+        // Not a change to what the profile shows, so UpdatedUtc (the sitemap's last change) stays.
+        entity.PlatformLookupPaused = false;
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static Task<bool> IsDeletedAccountAsync(MemberProfilesDbContext context, string gitHubHandle, CancellationToken ct)
+    {
+        var lower = gitHubHandle.ToLower();
+        return context.DeletedAccounts.AnyAsync(d => d.GitHubHandle.ToLower() == lower, ct);
     }
 
     /// <summary>

@@ -6,7 +6,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// Talks to the external content platform about a profile. Reads a member's public activity from it
 /// (<see cref="FindProfileAsync"/>, <see cref="GetActivitiesAsync"/>) and asks it about a member's links
 /// (<see cref="VerifyLinksAsync"/>); the platform has no endpoints
-/// yet for feed and activity notifications, so <see cref="PlatformProfileSyncClient"/> only logs those.
+/// yet for feed and activity notifications, so <see cref="PlatformProfileSyncClient"/> only logs those. The registered
+/// implementation is <see cref="PausableProfileSyncClient"/>, which skips members who started over after deleting their account.
 /// </summary>
 public interface IProfileSyncClient
 {

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
@@ -29,6 +30,7 @@ public class MemberFeedsApiController : ControllerBase
     private readonly FeedSubmissionImageProxyService _imageProxy;
     private readonly ProfileAccessService _profileAccessService;
     private readonly ProfileLinkMatchingService _linkMatching;
+    private readonly AppCaches _appCaches;
 
     public MemberFeedsApiController(
         IMemberManager memberManager,
@@ -37,8 +39,10 @@ public class MemberFeedsApiController : ControllerBase
         LinkPreviewService linkPreviews,
         FeedSubmissionImageProxyService imageProxy,
         ProfileAccessService profileAccessService,
-        ProfileLinkMatchingService linkMatching)
+        ProfileLinkMatchingService linkMatching,
+        AppCaches appCaches)
     {
+        _appCaches = appCaches;
         _memberManager = memberManager;
         _store = store;
         _profileSyncClient = profileSyncClient;
@@ -92,6 +96,13 @@ public class MemberFeedsApiController : ControllerBase
         if (feed == null)
         {
             return BadRequest(new { error = "Start onboarding before adding feeds." });
+        }
+
+        // A member who started over after deleting their account is now adding links again: from here on the platform
+        // is asked about them as usual (see PausableProfileSyncClient), and the empty activity kept for them is dropped.
+        if (await _store.ResumePlatformLookupAsync(feed.MemberProfileId, cancellationToken))
+        {
+            _appCaches.RuntimeCache.Clear(ProfileActivityService.CacheKey(member.UserName ?? string.Empty));
         }
 
         // Adding a link they once said wasn't theirs takes that back, so its activity can show again.

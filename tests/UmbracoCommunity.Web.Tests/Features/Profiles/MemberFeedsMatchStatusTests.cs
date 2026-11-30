@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Controllers;
@@ -73,7 +74,7 @@ public class MemberFeedsMatchStatusTests : IDisposable
             NullLogger<LinkPreviewService>.Instance);
 
         return new MemberFeedsApiController(
-            memberManager.Object, _profileStore, _syncClient.Object, linkPreviews, TestImageProxy.Create(), accessService, matching);
+            memberManager.Object, _profileStore, _syncClient.Object, linkPreviews, TestImageProxy.Create(), accessService, matching, AppCaches.NoCache);
     }
 
     private static MemberFeedResponse Response(IActionResult result) =>

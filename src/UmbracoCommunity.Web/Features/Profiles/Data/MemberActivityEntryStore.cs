@@ -31,7 +31,7 @@ public class MemberActivityEntryStore
         CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
-        var profile = await context.MemberProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.Id == memberProfileId, ct);
+        var profile = await context.MemberProfiles.FirstOrDefaultAsync(p => p.Id == memberProfileId, ct);
         if (profile == null)
         {
             return new ActivityEntryChange(ActivityEntryChangeOutcome.NotFound);
@@ -41,6 +41,11 @@ public class MemberActivityEntryStore
         {
             return new ActivityEntryChange(conflict);
         }
+
+        // A member who started over after deleting their account is adding activity again: the platform may be asked
+        // about them from now on (saved together with the entry).
+        var resumedPlatformLookup = profile.PlatformLookupPaused;
+        profile.PlatformLookupPaused = false;
 
         var entity = new MemberActivityEntryEntity
         {
@@ -56,7 +61,7 @@ public class MemberActivityEntryStore
         };
         context.MemberActivityEntries.Add(entity);
         await context.SaveChangesAsync(ct);
-        return new ActivityEntryChange(ActivityEntryChangeOutcome.Saved, ToRecord(entity, profile));
+        return new ActivityEntryChange(ActivityEntryChangeOutcome.Saved, ToRecord(entity, profile)) { ResumedPlatformLookup = resumedPlatformLookup };
     }
 
     /// <summary>

@@ -72,7 +72,13 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<ProfileAccessService>();
         builder.Services.AddScoped<AccountProfileIdentityService>();
         builder.Services.AddScoped<ProfileSitemapService>();
-        builder.Services.AddScoped<IProfileSyncClient, PlatformProfileSyncClient>();
+        // Everything asks the platform through PausableProfileSyncClient, which skips members who started over after
+        // deleting their account (MemberProfileEntity.PlatformLookupPaused).
+        builder.Services.AddScoped<PlatformProfileSyncClient>();
+        builder.Services.AddScoped<IProfileSyncClient>(sp => new PausableProfileSyncClient(
+            sp.GetRequiredService<PlatformProfileSyncClient>(),
+            sp.GetRequiredService<MemberProfileStore>(),
+            sp.GetRequiredService<ILogger<PausableProfileSyncClient>>()));
         builder.Services.Configure<ProfileActivityOptions>(builder.Config.GetSection(ProfileActivityOptions.SectionName));
         builder.Services.AddScoped<ProfileActivityService>();
         builder.Services.Configure<ProfileMatchingOptions>(builder.Config.GetSection(ProfileMatchingOptions.SectionName));

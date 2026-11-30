@@ -16,7 +16,10 @@ const markup = `
       </ul>
     </nav>
     <div>
-      <section id="profile" data-account-panel><h2 tabindex="-1">Profile</h2></section>
+      <section id="profile" data-account-panel>
+        <h2 tabindex="-1">Profile</h2>
+        <details id="delete-account"><summary>Delete my account</summary><p id="delete-warning">Can't be undone</p></details>
+      </section>
       <section id="timeline" data-account-panel><h2 tabindex="-1">Timeline</h2></section>
       <section id="feeds" data-account-panel>
         <h2 tabindex="-1">Feeds &amp; links</h2>
@@ -78,6 +81,37 @@ describe("dc-account-nav", () => {
     mount("#link-suggestions");
 
     expect(shown()).toEqual(["feeds"]);
+  });
+
+  it("opens the <details> the hash names, in its panel", () => {
+    mount("#delete-account");
+
+    expect(shown()).toEqual(["profile"]);
+    expect(document.querySelector<HTMLDetailsElement>("#delete-account")!.open).toBe(true);
+  });
+
+  it("opens the <details> holding the element the hash names", () => {
+    mount("#delete-warning");
+
+    expect(document.querySelector<HTMLDetailsElement>("#delete-account")!.open).toBe(true);
+  });
+
+  it("leaves <details> closed when the hash names something else", () => {
+    mount("#profile");
+
+    expect(document.querySelector<HTMLDetailsElement>("#delete-account")!.open).toBe(false);
+  });
+
+  it("opens the <details> a later hash change names, switching panels", () => {
+    vi.spyOn(history, "pushState").mockImplementation(() => {});
+    mount("#feeds");
+    expect(shown()).toEqual(["feeds"]);
+
+    setHash("#delete-account");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+
+    expect(shown()).toEqual(["profile"]);
+    expect(document.querySelector<HTMLDetailsElement>("#delete-account")!.open).toBe(true);
   });
 
   it("falls back to the first panel for a hash it doesn't know", () => {
