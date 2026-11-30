@@ -21,7 +21,7 @@
     text-decoration: underline;
 }
 
-/* Latest strip — most recent of each type, above the fold */
+/* Featured strip — the items the member pinned, above the fold */
 
 .community-profile__latest {
     margin-bottom: var(--unit-lg);
@@ -56,6 +56,34 @@
 .community-profile__highlight:hover {
     transform: translateY(-3px);
     box-shadow: var(--box-shadow-blue);
+}
+
+/* Everything under the picture. It fills the rest of the card, so the meta line can sit at its bottom. */
+.community-profile__highlight-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: var(--unit-xxs);
+    min-width: 0;
+}
+
+/* One or two pins: wide rows, one per line, with the picture in a fixed-width column beside the text (as on a
+   timeline card) instead of big cards stretched across the page. Narrow screens keep the stacked card. */
+@media (--sm) {
+    .community-profile__highlights--rows {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .community-profile__highlights--rows .community-profile__highlight {
+        flex-direction: row;
+        gap: var(--unit);
+    }
+
+    .community-profile__highlights--rows .community-profile__highlight-media {
+        flex: 0 0 clamp(12rem, 30%, 18rem);
+        align-self: flex-start;
+        margin-bottom: 0;
+    }
 }
 
 /* The frame sets the size, so a picture and the placeholder below are exactly the same shape. */

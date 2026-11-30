@@ -151,33 +151,26 @@ public class ProfileFeaturedTests : IDisposable
     }
 
     [Fact]
-    public async Task Without_pins_the_latest_of_each_type_is_shown_each_with_its_own_picture_or_none()
+    public void Without_pins_nothing_is_featured_even_when_the_member_has_activity()
     {
-        var (service, _) = Create(Site);
-        var profile = Profile(
-            packages: [new ProfilePackage("A package", $"{Host}/plain/p1", ["2.0.0"], "Does things", "p1", Now)],
-            talks: [new ProfileTalk("A talk", "Codegarden", Now, null)],
-            blogPosts: [new ProfileBlogPost("A post", $"{Host}/with-picture/b1", Now, "blog.example", null, "b1")],
-            videos: [new ProfileVideo("A video", $"{Host}/plain/v1", null, Now, ActivityId: "v1")]);
-
-        var result = await ResolveAsync(service, profile);
-
-        result.Select(h => h.Kind).Should().Equal("Package", "Talk", "Blog post", "Video");
-        result.Select(h => h.ImageUrl != null).Should().Equal(false, false, true, false);
-        result[0].Chips.Should().Equal("2.0.0");
-        result[1].ImageLookup.Should().BeNull("a talk without a page has nothing to take a picture from");
-    }
-
-    [Fact]
-    public void No_highlight_has_a_picture_before_it_is_resolved()
-    {
+        // #361: picking the latest of each type for them looked as if they had pinned things they hadn't.
         var profile = Profile(
             packages: [new ProfilePackage("A package", $"{Host}/p", ["1.0.0"])],
             talks: [new ProfileTalk("A talk", "Codegarden", Now, $"{Host}/t")],
             blogPosts: [new ProfileBlogPost("A post", $"{Host}/b", Now, null)],
             videos: [new ProfileVideo("A video", $"{Host}/v", $"{Host}/thumb.png", Now)]);
 
-        ProfileFeatured.Highlights(profile).Should().OnlyContain(h => h.ImageUrl == null);
+        ProfileFeatured.Highlights(profile).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void No_highlight_has_a_picture_before_it_is_resolved()
+    {
+        var profile = Profile(
+            videos: [new ProfileVideo("A video", $"{Host}/v1", $"{Host}/thumb.png", Now, ActivityId: "v1")],
+            featured: [Pinned(PlatformActivityGroups.Blog, "b1", "/with-picture/b1"), Pinned(PlatformActivityGroups.Videos, "v1", "/v1")]);
+
+        ProfileFeatured.Highlights(profile).Should().HaveCount(2).And.OnlyContain(h => h.ImageUrl == null);
     }
 
     [Theory]
