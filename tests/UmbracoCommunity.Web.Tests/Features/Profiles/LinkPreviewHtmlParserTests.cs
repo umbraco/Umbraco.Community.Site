@@ -67,4 +67,27 @@ public class LinkPreviewHtmlParserTests
 
         LinkPreviewHtmlParser.Parse(html, Page).Description.Should().HaveLength(300);
     }
+
+    [Fact]
+    public void A_feed_is_named_after_its_own_title_even_in_cdata()
+    {
+        const string atom = """
+            <?xml version="1.0"?>
+            <feed xmlns="http://www.w3.org/2005/Atom"><title type="text"><![CDATA[Octo's &amp; blog]]></title>
+            <entry><title>First post</title></entry></feed>
+            """;
+
+        var preview = LinkPreviewHtmlParser.ParseFeed(atom, Page);
+
+        preview.Status.Should().Be(LinkPreviewStatus.Available);
+        preview.Title.Should().Be("Octo's & blog");
+        preview.FaviconUrl.Should().Be("https://example.org/favicon.ico");
+    }
+
+    [Fact]
+    public void A_feed_without_a_title_is_still_available()
+    {
+        LinkPreviewHtmlParser.ParseFeed("<rss><channel></channel></rss>", Page).Should()
+            .Be(new LinkPreview(LinkPreviewStatus.Available, null, null, "https://example.org/favicon.ico"));
+    }
 }

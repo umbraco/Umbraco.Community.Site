@@ -548,6 +548,42 @@ public class MemberProfileStore
         return true;
     }
 
+    /// <summary>
+    /// Active links whose last preview check couldn't load them and that haven't been checked since
+    /// <paramref name="checkedBeforeUtc"/>, longest-unchecked first, for <see cref="LinkPreviewRecheckJob"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<FeedToRecheck>> GetUnreachableFeedsDueAsync(DateTime checkedBeforeUtc, int take, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        return await context.MemberFeeds
+            .AsNoTracking()
+            .Where(f => !f.IsRemoved
+                && f.PreviewStatus == LinkPreviewStatus.Unreachable
+                && (f.PreviewCheckedUtc == null || f.PreviewCheckedUtc < checkedBeforeUtc))
+            .OrderBy(f => f.PreviewCheckedUtc)
+            .ThenBy(f => f.Id)
+            .Take(take)
+            .Select(f => new FeedToRecheck(f.Id, f.Url))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Stores a fresh preview for a link, unless it was removed or its address changed while the page was being read.
+    /// </summary>
+    public async Task<bool> RefreshFeedPreviewAsync(int feedId, string url, LinkPreview preview, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var feed = await context.MemberFeeds.FirstOrDefaultAsync(f => f.Id == feedId && !f.IsRemoved, ct);
+        if (feed == null || !string.Equals(feed.Url, url, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ApplyPreview(feed, preview);
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
     private static void ApplyPreview(MemberFeedEntity feed, LinkPreview? preview)
     {
         feed.PreviewStatus = preview?.Status ?? LinkPreviewStatus.Unchecked;

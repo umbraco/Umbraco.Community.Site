@@ -8,8 +8,9 @@ namespace UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 /// <summary>
 /// Fetches the title, share image and icon of a member-supplied link, always from the server and never from the
 /// visitor's browser. Only https is fetched, every hop of a redirect chain is re-checked, connections are limited
-/// to public addresses by <see cref="PublicNetworkGuard"/>, and the time spent and bytes read are capped. Any
-/// failure yields <see cref="LinkPreview.Unreachable"/> rather than an exception.
+/// to public addresses by <see cref="PublicNetworkGuard"/>, and the time spent and bytes read are capped. An RSS or
+/// Atom feed counts as reachable too (its title, no image). Any failure is logged with its reason (host only) and
+/// yields <see cref="LinkPreview.Unreachable"/> rather than an exception.
 /// </summary>
 public sealed class LinkPreviewService
 {
@@ -30,6 +31,7 @@ public sealed class LinkPreviewService
     {
         if (!ProfileLinkUrl.TryParse(url, out var uri))
         {
+            _logger.LogInformation("Link preview skipped: the address is not a valid https link.");
             return LinkPreview.Unreachable;
         }
 
@@ -42,35 +44,50 @@ public sealed class LinkPreviewService
             {
                 if (await PublicNetworkGuard.ResolvePublicAddressAsync(uri.Host, timeout.Token) is null)
                 {
-                    return LinkPreview.Unreachable;
+                    return Unreachable(uri, "the host did not resolve to a public address");
                 }
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-                request.Headers.Accept.ParseAdd("text/html");
+                request.Headers.Accept.ParseAdd("text/html, application/xhtml+xml, application/rss+xml;q=0.8, application/atom+xml;q=0.8, application/xml;q=0.7, text/xml;q=0.7");
                 using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
 
-                if ((int)response.StatusCode is >= 300 and < 400)
+                var status = (int)response.StatusCode;
+                if (status is >= 300 and < 400)
                 {
-                    if (response.Headers.Location is null
-                        || !ProfileLinkUrl.TryParse(new Uri(uri, response.Headers.Location).ToString(), out uri))
+                    if (response.Headers.Location is null)
                     {
-                        return LinkPreview.Unreachable;
+                        return Unreachable(uri, $"it answered {status} without a Location header");
                     }
 
+                    if (!ProfileLinkUrl.TryParse(new Uri(uri, response.Headers.Location).ToString(), out var next))
+                    {
+                        return Unreachable(uri, $"it redirected ({status}) to an address that is not a valid https link");
+                    }
+
+                    uri = next;
                     continue;
                 }
 
-                if (!response.IsSuccessStatusCode
-                    || response.Content.Headers.ContentType?.MediaType is not ("text/html" or "application/xhtml+xml"))
+                if (!response.IsSuccessStatusCode)
                 {
-                    return LinkPreview.Unreachable;
+                    return Unreachable(uri, $"it answered {status}");
                 }
 
-                var html = await ReadLimitedAsync(response, timeout.Token);
-                return LinkPreviewHtmlParser.Parse(html, uri);
+                var mediaType = response.Content.Headers.ContentType?.MediaType?.ToLowerInvariant();
+                if (mediaType is "text/html" or "application/xhtml+xml")
+                {
+                    return LinkPreviewHtmlParser.Parse(await ReadLimitedAsync(response, timeout.Token), uri);
+                }
+
+                if (IsFeed(mediaType))
+                {
+                    return LinkPreviewHtmlParser.ParseFeed(await ReadLimitedAsync(response, timeout.Token), uri);
+                }
+
+                return Unreachable(uri, $"it answered with {mediaType ?? "no content type"}, not a web page or feed");
             }
 
-            return LinkPreview.Unreachable;
+            return Unreachable(uri, $"it redirected more than {MaxRedirects} times");
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or UriFormatException or RegexMatchTimeoutException)
         {
@@ -79,9 +96,23 @@ public sealed class LinkPreviewService
                 throw;
             }
 
-            _logger.LogDebug(ex, "Link preview fetch failed for {Host}.", uri.Host);
-            return LinkPreview.Unreachable;
+            var reason = ex is OperationCanceledException ? $"it took longer than {Timeout.TotalSeconds:0} seconds" : ex.GetType().Name + ": " + ex.Message;
+            return Unreachable(uri, reason);
         }
+    }
+
+    /// <summary>RSS, Atom and plain XML answers: a member's feed link is reachable even though it isn't a web page.</summary>
+    internal static bool IsFeed(string? mediaType) =>
+        mediaType is "application/rss+xml" or "application/atom+xml" or "application/xml" or "text/xml" or "application/rdf+xml";
+
+    /// <summary>
+    /// Logs why a link couldn't be read (host only: the path can name the member) and returns the unreachable preview.
+    /// Information, not Warning: sites blocking servers is routine and not ours to fix.
+    /// </summary>
+    private LinkPreview Unreachable(Uri uri, string reason)
+    {
+        _logger.LogInformation("Link preview for {Host} failed: {Reason}.", uri.Host, reason);
+        return LinkPreview.Unreachable;
     }
 
     private static async Task<string> ReadLimitedAsync(HttpResponseMessage response, CancellationToken cancellationToken)
