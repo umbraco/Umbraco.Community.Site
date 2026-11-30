@@ -1,4 +1,5 @@
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.ForumBadges;
@@ -13,7 +14,9 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// onboarding is never visible. Profiles start hidden (see
 /// <see cref="MemberProfileEntity.IsProfileVisible"/>) and a hidden profile is returned only
 /// when the caller asks for it with <c>includeHidden</c>, which only the owner's own request does.
-/// The links the member hid are never returned.
+/// The links the member hid are never returned. While the member area is closed to the member (see
+/// <see cref="MemberAreaAccess"/>: sign-in off and not in Early access) there is no profile at all, even for its owner,
+/// so its page is the same 404 as a profile that was never set up.
 /// </summary>
 /// <remarks>
 /// The community-activity collections (blog posts, videos, talks, forum posts,
@@ -30,13 +33,16 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
     private readonly ProfileAvatarUrlResolver _avatarUrlResolver;
     private readonly FeedSubmissionImageProxyService _imageProxy;
     private readonly ForumBadgeService? _forumBadges;
+    private readonly MemberAreaAccess? _memberAreaAccess;
 
     public MemberProfileDataProvider(
         MemberProfileStore store,
         ProfileAvatarUrlResolver avatarUrlResolver,
         FeedSubmissionImageProxyService imageProxy,
-        ForumBadgeService? forumBadges = null)
+        ForumBadgeService? forumBadges = null,
+        MemberAreaAccess? memberAreaAccess = null)
     {
+        _memberAreaAccess = memberAreaAccess;
         _store = store;
         _avatarUrlResolver = avatarUrlResolver;
         _imageProxy = imageProxy;
@@ -48,7 +54,8 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
         var entity = await _store.GetByHandleAsync(handle, cancellationToken);
         if (entity == null
             || entity.OnboardingStatus != OnboardingStatus.Completed
-            || (!entity.IsProfileVisible && !includeHidden))
+            || (!entity.IsProfileVisible && !includeHidden)
+            || (_memberAreaAccess != null && !await _memberAreaAccess.IsOpenForMemberAsync(entity.GitHubHandle)))
         {
             return null;
         }

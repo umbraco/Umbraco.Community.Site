@@ -4,6 +4,7 @@ using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Extensions;
 using UmbracoCommunity.Web.Extensions;
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Models.PublishedModels;
 
@@ -22,6 +23,10 @@ namespace UmbracoCommunity.Web.Middleware;
 /// requests are handled, since the account page is resolved from the current content's tenant
 /// (<see cref="PublishedContentExtensions.GetSingletonPage{T}"/>); a request already for the account
 /// page, or a tenant without one, continues without a redirect. Failures never block the request.
+/// <para>
+/// A member who may not use the member area yet (<see cref="MemberAreaAccess"/>: sign-in switched off on the tenant and
+/// not in Early access) stays signed in but isn't set up or redirected; the account page tells them it isn't open yet.
+/// </para>
 /// </remarks>
 public class OnboardingRedirectMiddleware
 {
@@ -50,7 +55,11 @@ public class OnboardingRedirectMiddleware
     // IMemberManager/ProfileAutoOnboardingService are scoped services — they must be resolved per
     // request via InvokeAsync parameters (ASP.NET Core's DI convention for middleware),
     // not the constructor, which only ever runs once against the app's root provider.
-    public async Task InvokeAsync(HttpContext context, IMemberManager memberManager, ProfileAutoOnboardingService autoOnboarding)
+    public async Task InvokeAsync(
+        HttpContext context,
+        IMemberManager memberManager,
+        MemberAreaAccess memberAreaAccess,
+        ProfileAutoOnboardingService autoOnboarding)
     {
         if (!ShouldCheck(context) || !memberManager.IsLoggedIn())
         {
@@ -62,6 +71,12 @@ public class OnboardingRedirectMiddleware
         // requests can be onboarded (and redirected); anything else waits for the next page.
         if (!_umbracoContextAccessor.TryGetUmbracoContext(out var umbracoContext)
             || umbracoContext?.PublishedRequest?.PublishedContent is not { } currentContent)
+        {
+            await _next(context);
+            return;
+        }
+
+        if (!await memberAreaAccess.IsOpenAsync(currentContent))
         {
             await _next(context);
             return;

@@ -5,6 +5,12 @@ namespace UmbracoCommunity.Web.Models.Pages;
 
 public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModelBase(currentPage)
 {
+    /// <summary>
+    /// False when the member signed up but the member area isn't open to them yet (sign-in switched off on this site and
+    /// not in Early access, see <c>MemberAreaAccess</c>): the page then only says so and offers sign-out and deletion.
+    /// </summary>
+    public bool IsMemberAreaOpen { get; set; } = true;
+
     public string? DisplayName { get; set; }
     public string? GitHubHandle { get; set; }
     public string? Email { get; set; }

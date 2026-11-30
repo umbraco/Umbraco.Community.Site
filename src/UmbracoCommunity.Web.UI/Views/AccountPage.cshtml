@@ -7,16 +7,19 @@
     Layout = "Layout.cshtml";
 
     // The side menu's panels, in menu order: each has a stable id, which the address's hash selects (/account#timeline).
-    // Only the panels this member is offered are listed, on the same conditions as before.
-    var showTimeline = Model.OnboardingCompleted && Model.CanChooseProfileDisplay;
-    var showAddActivity = Model.OnboardingCompleted && Model.CanAddActivity;
-    var showMvpBadge = Model.MvpBadges.Count > 0;
-    var showBadges = Model.OnboardingCompleted;
+    // Only the panels this member is offered are listed. While the member area isn't open to them (MemberAreaAccess),
+    // that is only Profile, which then just says so.
+    var isOpen = Model.IsMemberAreaOpen;
+    var showTimeline = isOpen && Model.OnboardingCompleted && Model.CanChooseProfileDisplay;
+    var showAddActivity = isOpen && Model.OnboardingCompleted && Model.CanAddActivity;
+    var showFeeds = isOpen;
+    var showBadges = isOpen && Model.OnboardingCompleted;
+    var showMvpBadge = isOpen && Model.MvpBadges.Count > 0;
 
     var panels = new List<(string Id, string Label)> { ("profile", "Profile") };
     if (showTimeline) { panels.Add(("timeline", "Timeline")); }
     if (showAddActivity) { panels.Add(("add-activity", "Add activity")); }
-    panels.Add(("feeds", "Feeds & links"));
+    if (showFeeds) { panels.Add(("feeds", "Feeds & links")); }
     if (showBadges) { panels.Add(("badges", "Forum badges")); }
     if (showMvpBadge) { panels.Add(("mvp-badge", Model.MvpBadges.Count > 1 ? "MVP badges" : "MVP badge")); }
 }
@@ -40,7 +43,7 @@
             }
         </p>
 
-        @if (Model.OnboardingCompleted)
+        @if (isOpen && Model.OnboardingCompleted)
         {
             <p class="account-page__hero-note">This is the top of your public profile. Changes you make here, such as links you add, show on it straight away.</p>
             <p class="account-page__hero-hidden" data-profile-hero="hidden-note" hidden="@Model.IsProfileVisible">
@@ -94,7 +97,18 @@
                 <section id="profile" class="account-page__panel" data-account-panel aria-labelledby="account-panel-profile-title">
                     <h2 id="account-panel-profile-title" class="account-page__panel-title" tabindex="-1">Profile</h2>
 
-                    @if (Model.OnboardingCompleted)
+                    @if (!isOpen)
+                    {
+                        @* Signed up while community profiles are only open to Early access members (MemberAreaAccess). *@
+                        <section class="account-page__section">
+                            <h3 class="account-page__section-title">Community profiles aren't open yet</h3>
+                            <p class="account-page__section-hint">
+                                Thanks for signing up! Community profiles are only open to a small group of early testers for now.
+                                Once they open up to everyone, you can set up your profile here.
+                            </p>
+                        </section>
+                    }
+                    else if (Model.OnboardingCompleted)
                     {
                         <section class="account-page__section">
                             <h3 class="account-page__section-title">Your public profile</h3>
@@ -175,6 +189,8 @@
                     </section>
                 }
 
+                @if (showFeeds)
+                {
                 <section id="feeds" class="account-page__panel" data-account-panel aria-labelledby="account-panel-feeds-title">
                     <h2 id="account-panel-feeds-title" class="account-page__panel-title" tabindex="-1">Feeds &amp; links</h2>
 
@@ -193,6 +209,7 @@
                         </section>
                     }
                 </section>
+                }
 
                 @if (showBadges)
                 {
