@@ -89,7 +89,9 @@ else
         {
             <section class="community-profile__latest" aria-label="Featured">
                 <h2 class="community-profile__latest-title">Featured</h2>
-                <ul class="community-profile__highlights">
+                @* One or two pins would make big, mostly empty cards stretched across the page, so they show as
+                   wide rows instead (picture beside the text, like a timeline card); three keep the card grid. *@
+                <ul class="community-profile__highlights@(highlights.Count < 3 ? " community-profile__highlights--rows" : "")">
                     @foreach (var highlight in highlights)
                     {
                         <li class="community-profile__highlight">
@@ -114,32 +116,25 @@ else
                                     <img src="/img/community-blogs/placeholder-cover.svg" alt="" loading="lazy" />
                                 </div>
                             }
-                            <span class="community-profile__highlight-kind">
-                                @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", highlight.IconKey)
-                                @highlight.Kind
-                            </span>
-                            <a class="community-profile__highlight-title" href="@highlight.Url" target="_blank" rel="noopener">@highlight.Title</a>
-                            @if (!string.IsNullOrEmpty(highlight.Reason))
-                            {
-                                <p class="community-profile__highlight-reason">@highlight.Reason</p>
-                            }
-                            @if (!string.IsNullOrEmpty(highlight.Description))
-                            {
-                                <p class="community-profile__highlight-desc">@highlight.Description</p>
-                            }
-                            @if (highlight.Chips is { Count: > 0 })
-                            {
-                                <ul class="community-profile__versions" aria-label="Versions">
-                                    @foreach (var chip in highlight.Chips)
-                                    {
-                                        <li class="community-profile__version">v@(chip)</li>
-                                    }
-                                </ul>
-                            }
-                            @if (!string.IsNullOrEmpty(highlight.Meta))
-                            {
-                                <span class="community-profile__highlight-meta">@highlight.Meta</span>
-                            }
+                            <div class="community-profile__highlight-body">
+                                <span class="community-profile__highlight-kind">
+                                    @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", highlight.IconKey)
+                                    @highlight.Kind
+                                </span>
+                                <a class="community-profile__highlight-title" href="@highlight.Url" target="_blank" rel="noopener">@highlight.Title</a>
+                                @if (!string.IsNullOrEmpty(highlight.Reason))
+                                {
+                                    <p class="community-profile__highlight-reason">@highlight.Reason</p>
+                                }
+                                @if (!string.IsNullOrEmpty(highlight.Description))
+                                {
+                                    <p class="community-profile__highlight-desc">@highlight.Description</p>
+                                }
+                                @if (!string.IsNullOrEmpty(highlight.Meta))
+                                {
+                                    <span class="community-profile__highlight-meta">@highlight.Meta</span>
+                                }
+                            </div>
                         </li>
                     }
                 </ul>

@@ -28,20 +28,26 @@ public sealed class PrivacyConsentCookie
     /// <summary>How long a visitor has to finish signing in with GitHub after agreeing.</summary>
     public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(15);
 
-    private const string Purpose = "UmbracoCommunity.Members.SignUp.PrivacyConsent.v1";
+    // v2: the expiry moved into the payload (see Protect). A v1 value no longer reads, which only means ticking the box
+    // again for anyone mid sign-up when this shipped.
+    private const string Purpose = "UmbracoCommunity.Members.SignUp.PrivacyConsent.v2";
 
-    private readonly ITimeLimitedDataProtector _protector;
+    private readonly IDataProtector _protector;
     private readonly TimeProvider _timeProvider;
 
     public PrivacyConsentCookie(IDataProtectionProvider dataProtectionProvider, TimeProvider timeProvider)
     {
-        _protector = dataProtectionProvider.CreateProtector(Purpose).ToTimeLimitedDataProtector();
+        _protector = dataProtectionProvider.CreateProtector(Purpose);
         _timeProvider = timeProvider;
     }
 
-    /// <summary>The protected cookie value, valid for <see cref="Lifetime"/> from now.</summary>
+    /// <summary>
+    /// The protected cookie value, valid for <see cref="Lifetime"/> from now. The expiry travels inside the protected
+    /// payload and is checked against the same <see cref="TimeProvider"/>: a time-limited data protector would check
+    /// it against the real clock instead, so the two halves could disagree.
+    /// </summary>
     public string Protect(PrivacyConsent consent) =>
-        _protector.Protect(JsonSerializer.Serialize(consent), _timeProvider.GetUtcNow() + Lifetime);
+        _protector.Protect(JsonSerializer.Serialize(new Payload(consent, _timeProvider.GetUtcNow() + Lifetime)));
 
     /// <summary>The agreement in a cookie value, or null when it is missing, tampered with, expired or unreadable.</summary>
     public PrivacyConsent? Unprotect(string? value)
@@ -53,7 +59,8 @@ public sealed class PrivacyConsentCookie
 
         try
         {
-            return JsonSerializer.Deserialize<PrivacyConsent>(_protector.Unprotect(value, out _));
+            var payload = JsonSerializer.Deserialize<Payload>(_protector.Unprotect(value));
+            return payload != null && payload.ExpiresUtc > _timeProvider.GetUtcNow() ? payload.Consent : null;
         }
         catch (Exception ex) when (ex is CryptographicException or JsonException or FormatException)
         {
@@ -71,6 +78,8 @@ public sealed class PrivacyConsentCookie
     public static bool IsPresent(HttpRequest request) => request.Cookies.ContainsKey(CookieName);
 
     public void Delete(HttpResponse response) => response.Cookies.Delete(CookieName, CreateOptions(null));
+
+    private sealed record Payload(PrivacyConsent Consent, DateTimeOffset ExpiresUtc);
 
     private static CookieOptions CreateOptions(TimeSpan? maxAge) => new()
     {
