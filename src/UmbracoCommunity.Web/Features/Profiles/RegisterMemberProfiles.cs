@@ -9,6 +9,7 @@ using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Composing;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Extensions;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.ForumBadges;
@@ -131,6 +132,9 @@ public sealed class RegisterMemberProfiles : IComposer
             ConnectCallback = PublicNetworkGuard.ConnectToPublicAddressAsync,
         });
         builder.Services.AddScoped<LinkPreviewService>();
+
+        // A link that couldn't be loaded when it was added gets another try once a day.
+        builder.Services.AddRecurringBackgroundJob<LinkPreviewRecheckJob>();
         builder.Services.AddScoped<ProfileTimelinePreviewStore>();
 
         // Copies of timeline preview pictures live in the media file system, like uploaded avatars.

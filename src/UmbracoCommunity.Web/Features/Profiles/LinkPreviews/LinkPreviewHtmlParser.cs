@@ -87,6 +87,16 @@ public static partial class LinkPreviewHtmlParser
         return new LinkPreview(LinkPreviewStatus.Available, title, image, icon, description ?? metaDescription, published, pageType);
     }
 
+    /// <summary>
+    /// Reads an RSS or Atom feed: its own title (the first <c>&lt;title&gt;</c>, which is the channel's or feed's)
+    /// and the site's root icon. A feed has no share image of its own.
+    /// </summary>
+    public static LinkPreview ParseFeed(string xml, Uri feedUri)
+    {
+        var title = FeedTitlePattern().Match(xml) is { Success: true } m ? Clean(m.Groups[1].Value, 200) : null;
+        return new LinkPreview(LinkPreviewStatus.Available, title, null, DefaultFaviconUrl(feedUri));
+    }
+
     /// <summary>The day a date or date-time says, as written (not moved to UTC), or null when it isn't one.</summary>
     private static DateOnly? ParseDate(string? value)
     {
@@ -132,6 +142,9 @@ public static partial class LinkPreviewHtmlParser
 
         return text.Length <= maxLength ? text : text[..maxLength];
     }
+
+    [GeneratedRegex(@"<title\b[^>]*>\s*(?:<!\[CDATA\[)?(.{0,1000}?)(?:\]\]>)?\s*</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FeedTitlePattern();
 
     [GeneratedRegex(@"<(meta|link)\b[^>]*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TagPattern();
