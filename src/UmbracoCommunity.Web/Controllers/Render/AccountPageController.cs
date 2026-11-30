@@ -8,6 +8,7 @@ using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 using Umbraco.Extensions;
 using UmbracoCommunity.Web.Extensions;
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.OpenBadges;
 using UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 using UmbracoCommunity.Web.Features.Profiles;
@@ -30,6 +31,7 @@ public class AccountPageController : RenderController
     private readonly ProfileAccessService _profileAccessService;
     private readonly MvpBadgeService _mvpBadgeService;
     private readonly AccountProfileIdentityService _profileIdentityService;
+    private readonly MemberAreaAccess _memberAreaAccess;
 
     public AccountPageController(
         ILogger<AccountPageController> logger,
@@ -43,7 +45,8 @@ public class AccountPageController : RenderController
         GitHubProfileDefaultsService gitHubDefaultsService,
         ProfileAccessService profileAccessService,
         MvpBadgeService mvpBadgeService,
-        AccountProfileIdentityService profileIdentityService)
+        AccountProfileIdentityService profileIdentityService,
+        MemberAreaAccess memberAreaAccess)
         : base(logger, compositeViewEngine, umbracoContextAccessor)
     {
         _memberManager = memberManager;
@@ -55,6 +58,7 @@ public class AccountPageController : RenderController
         _profileAccessService = profileAccessService;
         _mvpBadgeService = mvpBadgeService;
         _profileIdentityService = profileIdentityService;
+        _memberAreaAccess = memberAreaAccess;
     }
 
     [NonAction]
@@ -69,6 +73,13 @@ public class AccountPageController : RenderController
         var member = await _memberManager.GetCurrentMemberAsync();
 
         var handle = member?.UserName;
+
+        // Signed up, but the member area isn't open to them yet (sign-in off on this site, not in Early access): show
+        // that, with only signing out and deleting the account, and nothing that reads or builds their profile.
+        if (!await _memberAreaAccess.IsOpenAsync(currentPage))
+        {
+            return CurrentTemplate(await NotOpenYetViewModelAsync(currentPage, member?.Key, handle, member?.Name, member?.Email, cancellationToken));
+        }
 
         // Neither depends on the other's result (both only need handle/member.Key, resolved
         // above), so they run concurrently rather than as two serialized round-trips.
@@ -148,5 +159,37 @@ public class AccountPageController : RenderController
             .ToList();
 
         return CurrentTemplate(viewModel);
+    }
+
+    private async Task<AccountPageViewModel> NotOpenYetViewModelAsync(
+        IPublishedContent currentPage, Guid? memberKey, string? handle, string? name, string? email, CancellationToken cancellationToken)
+    {
+        var profile = memberKey is { } key ? await _store.GetByMemberKeyAsync(key, cancellationToken) : null;
+        var displayName = profile?.EffectiveDisplayName ?? name ?? handle;
+        var avatarUrl = handle != null ? _avatarUrlResolver.Resolve(profile?.AvatarMediaKey, handle) : null;
+
+        return new AccountPageViewModel(currentPage)
+        {
+            IsMemberAreaOpen = false,
+            DisplayName = displayName,
+            GitHubHandle = handle,
+            Email = email,
+            AvatarUrl = avatarUrl,
+            PrivacyPolicyAcceptedUtc = profile?.PrivacyPolicyAcceptedUtc,
+            HomeUrl = currentPage.Root().Url(_publishedUrlProvider),
+            ProfileIdentity = new ProfileIdentity(
+                DisplayName: displayName ?? string.Empty,
+                Headline: null,
+                Bio: null,
+                AvatarUrl: avatarUrl,
+                Location: null,
+                Pronouns: null,
+                IsMvp: false,
+                MvpYears: [],
+                GitHubHandle: handle,
+                YouTubeChannelUrl: null,
+                SocialLinks: [],
+                HasCustomAvatar: profile?.AvatarMediaKey.HasValue ?? false),
+        };
     }
 }

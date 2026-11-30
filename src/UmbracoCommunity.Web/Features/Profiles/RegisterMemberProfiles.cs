@@ -70,6 +70,7 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<AvatarUploadService>();
         builder.Services.AddScoped<IProfileDataProvider, MemberProfileDataProvider>();
         builder.Services.AddScoped<ProfileAccessService>();
+        builder.Services.AddScoped<UmbracoCommunity.Web.Features.Members.MemberAreaAccess>();
         builder.Services.AddScoped<AccountProfileIdentityService>();
         builder.Services.AddScoped<ProfileSitemapService>();
         // Everything asks the platform through PausableProfileSyncClient, which skips members who started over after

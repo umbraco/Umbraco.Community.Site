@@ -53,6 +53,17 @@ public class ProfileAccessServiceTests
             .Should().Be(expected);
     }
 
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public void MemberArea_is_open_with_sign_in_switched_on_or_early_access(
+        bool signInEnabled, bool isInEarlyAccess, bool expected)
+    {
+        UmbracoCommunity.Web.Features.Members.MemberAreaAccess.IsOpen(signInEnabled, isInEarlyAccess).Should().Be(expected);
+    }
+
     [Fact]
     public void Early_access_group_name_matches_the_backoffice_group()
     {

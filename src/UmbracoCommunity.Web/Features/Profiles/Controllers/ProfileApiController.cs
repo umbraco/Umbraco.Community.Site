@@ -5,6 +5,7 @@ using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using UmbracoCommunity.Web.Features.Profiles.Slugs;
+using UmbracoCommunity.Web.Features.Members;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
@@ -16,6 +17,7 @@ namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 /// </summary>
 [ApiController]
 [AutoValidateAntiforgeryToken]
+[RequireMemberArea]
 [Route("api/profile")]
 public class ProfileApiController : ControllerBase
 {
