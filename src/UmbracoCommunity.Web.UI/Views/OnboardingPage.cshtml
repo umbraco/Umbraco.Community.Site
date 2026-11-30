@@ -1,24 +1,91 @@
-@using UmbracoCommunity.Web.Features.Members
+@using UmbracoCommunity.Web.Controllers
+@using UmbracoCommunity.Web.Features.Members.SignUp
 @using UmbracoCommunity.Web.Models.Pages
 @inherits UmbracoViewPage<OnboardingPageViewModel>
 @{
     Layout = "Layout.cshtml";
-    // Only anonymous visitors see this page: OnboardingPageController sends signed-in members to their account page.
-    var returnUrl = (Context.Request.Path + Context.Request.QueryString).ToString();
+    // Only anonymous visitors see this page: OnboardingPageController sends signed-in members on.
+    // Both forms post to GitHubSignInController, which checks the privacy policy box again on the server for a sign-up.
+
+    // Umbraco's own sign-in callback renders this page with its errors when GitHub sign-in failed there.
+    var providerErrors = ViewData.GetExternalSignInProviderErrors()?.Errors?.ToList() ?? [];
+    var signUpError = Model.SignUpError
+        ?? (providerErrors.Any(e => e == new SignUpWithoutConsentException().Message) ? SignUpErrors.NoProfile : null);
+
+    string? signUpMessage = signUpError switch
+    {
+        SignUpErrors.ConsentRequired => "Tick the box to agree to the privacy policy before you sign up.",
+        SignUpErrors.NoProfile => "We couldn't find a profile for this GitHub account. Tick the box to agree to the privacy policy and create one.",
+        _ => null,
+    };
+    string? signInMessage = signUpError == SignUpErrors.Unavailable
+        ? "Signing in with GitHub isn't available right now. Please try again later."
+        : signUpMessage == null && providerErrors.Count > 0
+            ? "Signing in with GitHub didn't work. Please try again."
+            : null;
+
+    var signUpHighlighted = signUpMessage != null;
+    var consentId = "onboarding-privacy-consent";
+    var signUpErrorId = "onboarding-signup-error";
 }
 
 <div class="onboarding-page-wrapper">
-    <section class="onboarding-page__signin">
+    <div class="onboarding-page__signin">
         <h1>Get your community profile</h1>
-        <p>Sign in with GitHub to confirm your handle, avatar, bio, and feeds.</p>
-        @using (Html.BeginUmbracoForm("ExternalLogin", "UmbExternalLogin"))
+
+        @if (signInMessage != null)
         {
-            <input type="hidden" name="provider" value="@GitHubExternalLoginProviderOptions.SchemeName" />
-            <input type="hidden" name="returnUrl" value="@returnUrl" />
-            <button type="submit" class="btn is-white member-signin__btn">
-                <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
-                Sign in with GitHub
-            </button>
+            <p class="onboarding-page__error" role="alert">@signInMessage</p>
         }
-    </section>
+
+        <section id="@SignInLinks.CreateProfileAnchor" class="onboarding-page__option@(signUpHighlighted ? " is-highlighted" : "")" aria-labelledby="onboarding-signup-heading">
+            <h2 id="onboarding-signup-heading">Create your profile</h2>
+            <p>Sign up with GitHub to set up your handle, avatar, bio, and feeds.</p>
+
+            @if (signUpMessage != null)
+            {
+                <p class="onboarding-page__error" id="@signUpErrorId" role="alert">@signUpMessage</p>
+            }
+
+            <form method="post" action="@GitHubSignInController.Route">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="pageKey" value="@Model.Key" />
+                <input type="hidden" name="intent" value="@GitHubSignInController.SignUpIntent" />
+                @if (Model.ReturnUrl != null)
+                {
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                }
+                @* Native "required" stops the form without JavaScript too; the server checks it again. Never pre-ticked. *@
+                <div class="onboarding-page__consent">
+                    <input type="checkbox" id="@consentId" name="privacyConsent" value="true" required
+                           aria-describedby="@(signUpMessage != null ? signUpErrorId : null)"
+                           aria-invalid="@(signUpMessage != null ? "true" : null)"
+                           autofocus="@(signUpHighlighted ? "autofocus" : null)" />
+                    <label for="@consentId">
+                        I have read and agree to the <a href="@Model.PrivacyPolicyUrl" target="_blank" rel="noopener">privacy policy<span class="sr-only"> (opens in a new tab)</span></a>
+                    </label>
+                </div>
+                <button type="submit" class="btn is-blue member-signin__btn">
+                    <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
+                    Sign up with GitHub
+                </button>
+            </form>
+        </section>
+
+        <section class="onboarding-page__option onboarding-page__option--secondary" aria-labelledby="onboarding-signin-heading">
+            <h2 id="onboarding-signin-heading">Already have a profile?</h2>
+            <form method="post" action="@GitHubSignInController.Route">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="pageKey" value="@Model.Key" />
+                @if (Model.ReturnUrl != null)
+                {
+                    <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+                }
+                <button type="submit" class="btn member-signin__btn">
+                    <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
+                    Sign in with GitHub
+                </button>
+            </form>
+        </section>
+    </div>
 </div>

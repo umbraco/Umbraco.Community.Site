@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ViewEngines;
 using Microsoft.Extensions.Logging;
@@ -57,6 +58,13 @@ public class CommunityProfilePageController : RenderController
         var viewable = await _profileAccessService.GetViewableProfileAsync(handle, cancellationToken);
         var isOwnProfile = await _profileAccessService.IsOwnProfileAsync(handle);
 
+        // No profile to show (never set up, hidden from this viewer, or deleted by its member): the page still renders
+        // its "claim this profile" invitation, but answers 404 so the address isn't treated as a real page.
+        if (viewable.Profile == null)
+        {
+            Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+
         // Only an existing profile has sections to show.
         var access = viewable.Profile != null
             ? await _profileAccessService.ResolveAsync(currentPage, handle)
@@ -106,6 +114,11 @@ public class CommunityProfilePageController : RenderController
             IsHiddenPreview = viewable.IsHiddenPreview,
             AccountPageUrl = isOwnProfile
                 ? currentPage.GetSingletonPage<AccountPage>()?.Url(_publishedUrlProvider)
+                : null,
+            // The "claim this profile" link goes to the onboarding page, where every GitHub sign-in starts. Only for
+            // signed-out visitors, and only when the tenant has an onboarding page.
+            OnboardingPageUrl = viewable.Profile == null && User.Identity?.IsAuthenticated != true
+                ? currentPage.GetSingletonPage<OnboardingPage>()?.Url(_publishedUrlProvider)
                 : null,
             ShowEnrichedSections = access.Show,
             Timeline = ProfileTimeline.ByMonth(pageEntries),

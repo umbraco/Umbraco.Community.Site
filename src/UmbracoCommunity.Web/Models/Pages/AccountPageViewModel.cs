@@ -8,6 +8,9 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
     public string? DisplayName { get; set; }
     public string? GitHubHandle { get; set; }
     public string? Email { get; set; }
+
+    /// <summary>The home page of the tenant this account page belongs to: where a member lands after deleting their account.</summary>
+    public string HomeUrl { get; set; } = "/";
     public string? AvatarUrl { get; set; }
 
     /// <summary>True when the member has uploaded their own photo instead of using their GitHub avatar.</summary>
@@ -27,6 +30,9 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
 
     /// <summary>True when the member has chosen to show their profile to everyone. New profiles start hidden.</summary>
     public bool IsProfileVisible { get; set; }
+
+    /// <summary>When the member last agreed to the privacy policy (UTC), or null when they signed up before it was asked.</summary>
+    public DateTime? PrivacyPolicyAcceptedUtc { get; set; }
 
     /// <summary>
     /// True when the member may choose what the activity sections of their profile show (see

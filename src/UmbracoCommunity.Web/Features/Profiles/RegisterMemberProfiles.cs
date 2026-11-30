@@ -109,6 +109,8 @@ public sealed class RegisterMemberProfiles : IComposer
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         builder.Services.AddScoped<ForumBadgeService>();
         builder.Services.AddScoped<ProfileAutoOnboardingService>();
+        builder.Services.AddScoped<DeletedAccountStore>();
+        builder.Services.AddScoped<AccountDeletionService>();
 
         // Fetches member-supplied link pages: no automatic redirects (the service follows them, re-checking each
         // hop) and connections restricted to public addresses.

@@ -28,3 +28,4 @@ export * from "./profile/dc-link-suggestions.element.js";
 export * from "./profile/dc-profile-badges-editor.element.js";
 export * from "./account/dc-account-nav.element.js";
 export * from "./account/dc-account-profile-hero.element.js";
+export * from "./account/dc-account-delete.element.js";

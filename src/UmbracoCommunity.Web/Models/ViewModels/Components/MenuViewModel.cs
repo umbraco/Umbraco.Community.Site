@@ -19,6 +19,12 @@ public class MenuViewModel
 
     public string? AccountPageUrl { get; set; }
 
+    /// <summary>
+    /// The tenant's onboarding page, where the header's "Sign in" goes (every GitHub sign-in starts there). Null when
+    /// the tenant has none: then there is no sign-in button.
+    /// </summary>
+    public string? OnboardingPageUrl { get; set; }
+
     public string? HeroLayout { get; set; }
 
     public MediaWithCrops? Logo { get; set; }

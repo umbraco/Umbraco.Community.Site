@@ -171,6 +171,15 @@ export class ProfileOnboardingService extends ServiceBase {
     return result;
   }
 
+  /**
+   * Deletes the signed-in member's account and signs them out. `confirmation` is the GitHub username they typed; the
+   * server checks it again. Rejects with the server's message when it refuses or fails (nothing is deleted then).
+   */
+  static async deleteAccount(confirmation: string): Promise<void> {
+    const response = await ServiceBase.delete(`${this.BASE_URL}/account`, { confirmation: confirmation.trim() });
+    if (!response.ok) throw new Error(await this.#errorMessage(response));
+  }
+
   static async #errorMessage(response: Response): Promise<string> {
     try {
       const body = await response.json();

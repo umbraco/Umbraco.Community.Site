@@ -152,3 +152,40 @@ describe("ProfileOnboardingService profile details", () => {
     );
   });
 });
+
+describe("ProfileOnboardingService account deletion", () => {
+  beforeEach(() => {
+    resetAntiforgeryToken();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function apiCall(): { url: string; init: RequestInit } {
+    const call = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([input]) => String(input) !== ANTIFORGERY_TOKEN_URL)!;
+    return { url: String(call[0]), init: call[1] as RequestInit };
+  }
+
+  it("sends the trimmed confirmation as a DELETE with the antiforgery token", async () => {
+    mockApi(() => new Response(null, { status: 204 }));
+
+    await ProfileOnboardingService.deleteAccount("  octocat ");
+
+    const { url, init } = apiCall();
+    expect(url).toBe("/api/profile/account");
+    expect(init.method).toBe("delete");
+    expect(JSON.parse(init.body as string)).toEqual({ confirmation: "octocat" });
+    expect(new Headers(init.headers).get("RequestVerificationToken")).toBe("test-token");
+  });
+
+  it("throws the server's error message when it refuses", async () => {
+    mockApi(() => json({ error: "Type your GitHub username exactly as shown to confirm." }, 400));
+
+    await expect(ProfileOnboardingService.deleteAccount("someone")).rejects.toThrow(
+      "Type your GitHub username exactly as shown to confirm."
+    );
+  });
+});

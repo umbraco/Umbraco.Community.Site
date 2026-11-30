@@ -1,4 +1,12 @@
-import type { MatchState, ProfileMatch, ProfileMatchList, ActivityEntry, ActivityEntryList, ActivityEntryState } from "./profile-match-review-types.js";
+import type {
+  MatchState,
+  ProfileMatch,
+  ProfileMatchList,
+  ActivityEntry,
+  ActivityEntryList,
+  ActivityEntryState,
+  DeletedAccount,
+} from "./profile-match-review-types.js";
 
 const BASE = "/umbraco/profilematchreview/api/v1";
 
@@ -36,6 +44,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const text = (await response.text()).slice(0, 200);
     throw new ApiError(response.status, `${response.status} ${response.statusText}: ${text}`);
   }
+  if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
@@ -76,5 +85,13 @@ export const ProfileMatchReviewApi = {
 
   rejectActivity(id: number, reason: string): Promise<ActivityEntry> {
     return request<ActivityEntry>(`/activity/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) });
+  },
+
+  listDeletedAccounts(): Promise<DeletedAccount[]> {
+    return request<DeletedAccount[]>("/deleted-accounts");
+  },
+
+  removeDeletedAccount(id: number): Promise<void> {
+    return request<void>(`/deleted-accounts/${id}`, { method: "DELETE" });
   },
 };

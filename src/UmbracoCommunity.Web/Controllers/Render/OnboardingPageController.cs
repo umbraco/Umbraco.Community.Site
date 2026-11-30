@@ -7,6 +7,7 @@ using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 using Umbraco.Extensions;
 using UmbracoCommunity.Web.Extensions;
+using UmbracoCommunity.Web.Features.Members.SignUp;
 using UmbracoCommunity.Web.Models.Pages;
 using UmbracoCommunity.Web.Models.PublishedModels;
 
@@ -36,18 +37,48 @@ public class OnboardingPageController : RenderController
     {
         var currentPage = CurrentPage ?? throw new InvalidOperationException($"Cannot build view model as {nameof(CurrentPage)} is null.");
 
-        // Members are onboarded automatically (see OnboardingRedirectMiddleware), so a signed-in
-        // member has nothing to do here: send them to their account page instead.
-        if (_memberManager.IsLoggedIn()
-            && currentPage.GetSingletonPage<AccountPage>()?.Url(_publishedUrlProvider) is { Length: > 0 } accountUrl)
+        var pageUrl = currentPage.Url(_publishedUrlProvider);
+        var returnUrl = SignInLinks.LocalReturnUrl(Request.Query[SignInLinks.ReturnUrlParameter]);
+        if (returnUrl != null && SignInLinks.IsSamePage(returnUrl, pageUrl))
         {
-            return Redirect(accountUrl);
+            returnUrl = null;
         }
 
-        // Anonymous visitors can land here directly (e.g. a devrel-shared "get your profile" link):
-        // the view shows them a GitHub sign-in prompt rather than bouncing them away.
-        var viewModel = new OnboardingPageViewModel(currentPage);
+        // Members are onboarded automatically (see OnboardingRedirectMiddleware), so a signed-in member has nothing
+        // to do here: send them on to where they were going, or to their account page.
+        if (_memberManager.IsLoggedIn())
+        {
+            if (returnUrl != null)
+            {
+                return Redirect(returnUrl);
+            }
+
+            if (currentPage.GetSingletonPage<AccountPage>()?.Url(_publishedUrlProvider) is { Length: > 0 } accountUrl)
+            {
+                return Redirect(accountUrl);
+            }
+        }
+
+        // Anonymous visitors: the header's "Sign in", a profile's "claim this profile" and devrel-shared "get your
+        // profile" links all land here. The view offers "Create your profile" and "Already have a profile?".
+        var viewModel = new OnboardingPageViewModel(currentPage)
+        {
+            PrivacyPolicyUrl = PrivacyPolicyUrl(currentPage.Root().Url(_publishedUrlProvider)),
+            ReturnUrl = returnUrl,
+            SignUpError = SignUpError(Request.Query[SignInLinks.SignUpParameter]),
+        };
 
         return CurrentTemplate(viewModel);
+    }
+
+    /// <summary>A known <see cref="SignUpErrors"/> value, or null.</summary>
+    internal static string? SignUpError(string? value) =>
+        value is SignUpErrors.ConsentRequired or SignUpErrors.NoProfile or SignUpErrors.Unavailable ? value : null;
+
+    /// <summary>The privacy policy lives at <c>privacy-policy/</c> under the tenant's root.</summary>
+    public static string PrivacyPolicyUrl(string? rootUrl)
+    {
+        var root = string.IsNullOrEmpty(rootUrl) || rootUrl == "#" ? "/" : rootUrl;
+        return root.TrimEnd('/') + "/privacy-policy/";
     }
 }

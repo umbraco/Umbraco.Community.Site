@@ -1,4 +1,5 @@
-/* Anonymous visitors only: signed-in members are sent to their account page. */
+/* Anonymous visitors only: signed-in members are sent on to their return URL or account page.
+   "Create your profile" (privacy policy box + sign up) first, "Already have a profile?" (plain sign-in) second. */
 .onboarding-page-wrapper {
   padding: var(--unit-lg) var(--unit);
 }
@@ -18,6 +19,57 @@
   color: var(--color-identity-blue);
 }
 
+.onboarding-page__signin h2 {
+  margin: 0 0 var(--unit-xs);
+  font-size: var(--font-size-h4);
+  color: var(--color-identity-blue);
+}
+
+.onboarding-page__signin p {
+  margin: 0;
+}
+
+.onboarding-page__option {
+  margin-top: var(--unit-sm);
+  padding: var(--unit-sm);
+  border: 2px solid transparent;
+  border-radius: var(--border-radius-xl);
+}
+
+/* Sent back to sign up (box not ticked, or no profile for that GitHub account): point at this section. */
+.onboarding-page__option.is-highlighted {
+  border-color: var(--color-identity-blue);
+}
+
+.onboarding-page__option--secondary {
+  padding-top: var(--unit-sm);
+  border-top: 1px solid var(--color-grey);
+  border-radius: 0;
+}
+
 .onboarding-page__signin .member-signin__btn {
   margin-top: var(--unit-sm);
+}
+
+.onboarding-page__error {
+  margin: var(--unit-xs) 0 0;
+  color: var(--color-error);
+  font-weight: var(--font-weight-bold);
+  text-align: start;
+}
+
+.onboarding-page__consent {
+  display: flex;
+  gap: var(--unit-xs);
+  align-items: flex-start;
+  margin-top: var(--unit-sm);
+  text-align: start;
+}
+
+.onboarding-page__consent input {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--color-identity-blue);
 }
