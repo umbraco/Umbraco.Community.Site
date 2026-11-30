@@ -5,6 +5,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 using Moq;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Routing;
+using Microsoft.Extensions.Logging.Abstractions;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.Security;
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
@@ -141,5 +145,31 @@ public class MemberProfileVisibilityTests : IDisposable
         await _store.CompleteOnboardingAsync(newMemberKey);
         (await _store.GetByMemberKeyAsync(newMemberKey))!.IsProfileVisible.Should().BeFalse();
         (await _provider.GetProfileAsync("hubot")).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task While_sign_in_is_off_only_an_early_access_members_profile_exists(bool inEarlyAccess, bool expectProfile)
+    {
+        var memberKey = await CreateCompletedProfileAsync();
+        await _store.SetProfileVisibleAsync(memberKey, true);
+
+        var member = new MemberIdentityUser { UserName = Handle };
+        var memberManager = new Mock<IMemberManager>();
+        memberManager.Setup(m => m.FindByNameAsync(Handle)).ReturnsAsync(member);
+        memberManager.Setup(m => m.GetRolesAsync(member))
+            .ReturnsAsync(inEarlyAccess ? [ProfileAccessService.EarlyAccessGroupName] : ["Community Members"]);
+        var contentQuery = new Mock<IPublishedContentQuery>();
+        contentQuery.Setup(q => q.ContentAtRoot()).Returns([]); // no tenant has member sign-in switched on
+
+        var provider = new MemberProfileDataProvider(
+            _store,
+            new ProfileAvatarUrlResolver(Mock.Of<IPublishedContentQuery>(), Mock.Of<IPublishedUrlProvider>(), Mock.Of<Umbraco.Cms.Core.Media.IImageUrlGenerator>()),
+            TestImageProxy.Create(),
+            memberAreaAccess: new MemberAreaAccess(memberManager.Object, contentQuery.Object, NullLogger<MemberAreaAccess>.Instance));
+
+        (await provider.GetProfileAsync(Handle) != null).Should().Be(expectProfile);
+        (await provider.GetProfileAsync(Handle, includeHidden: true) != null).Should().Be(expectProfile);
     }
 }

@@ -7,6 +7,7 @@ using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 using UmbracoCommunity.Web.Features.Profiles.Matching;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.Members;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
@@ -18,6 +19,7 @@ namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 /// </summary>
 [ApiController]
 [AutoValidateAntiforgeryToken]
+[RequireMemberArea]
 [Route("api/profile/links")]
 public class ProfileLinkMatchingApiController : ControllerBase
 {

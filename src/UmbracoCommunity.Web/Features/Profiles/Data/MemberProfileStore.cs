@@ -43,16 +43,16 @@ public class MemberProfileStore
     }
 
     /// <summary>The address and last change of every profile that finished onboarding and is shown, by address.</summary>
-    public async Task<IReadOnlyList<(string Slug, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<(string Slug, string Handle, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
         var rows = await context.MemberProfiles
             .AsNoTracking()
             .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed)
             .OrderBy(p => p.Slug)
-            .Select(p => new { p.Slug, p.UpdatedUtc })
+            .Select(p => new { p.Slug, p.GitHubHandle, p.UpdatedUtc })
             .ToListAsync(ct);
-        return [.. rows.Select(r => (r.Slug, r.UpdatedUtc))];
+        return [.. rows.Select(r => (r.Slug, r.GitHubHandle, r.UpdatedUtc))];
     }
 
     /// <summary>
