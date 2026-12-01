@@ -23,7 +23,7 @@
 
         <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="block" />
 
-        <ol class="dc-steps dc-steps--@steps.Count" style="--step-count: @steps.Count">
+        <ol class="dc-steps dc-steps--@steps.Count" role="list" style="--step-count: @steps.Count">
             @for (var i = 0; i < steps.Count; i++)
             {
                 var (step, settings) = steps[i];

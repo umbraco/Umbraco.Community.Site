@@ -20,9 +20,9 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
         public int RowCount => Items.Sum(entry => entry.Rows.Count);
 
         public string? ResolvedHighlightNumber =>
-            string.IsNullOrWhiteSpace(HighlightLabel) ? null
-            : !string.IsNullOrWhiteSpace(HighlightNumber) ? HighlightNumber.Trim()
-            : RowCount.ToString(CultureInfo.InvariantCulture);
+            !string.IsNullOrWhiteSpace(HighlightNumber) ? HighlightNumber.Trim()
+            : !string.IsNullOrWhiteSpace(HighlightLabel) ? RowCount.ToString(CultureInfo.InvariantCulture)
+            : null;
 
         public static bool IsNumbered(SettingsGroupedListBlock? settings) =>
             settings?.Numbering is "continuous" or "per-group";

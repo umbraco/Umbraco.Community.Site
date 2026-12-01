@@ -29,7 +29,10 @@
             {
                 <p class="dc-grouped-list__highlight">
                     <span class="dc-grouped-list__highlight-number">@highlightNumber</span>
-                    <span class="dc-grouped-list__highlight-label">@block.HighlightLabel</span>
+                    @if (!string.IsNullOrWhiteSpace(block.HighlightLabel))
+                    {
+                        <span class="dc-grouped-list__highlight-label">@block.HighlightLabel</span>
+                    }
                 </p>
             }
         </div>
@@ -43,13 +46,13 @@
                 }
                 @if (numbered)
                 {
-                    <ol class="dc-grouped-list__rows" start="@(start > 1 ? start : null)">
+                    <ol class="dc-grouped-list__rows" role="list" start="@(start > 1 ? start : null)">
                         @{ RenderRows(rows, start, true); }
                     </ol>
                 }
                 else
                 {
-                    <ul class="dc-grouped-list__rows">
+                    <ul class="dc-grouped-list__rows" role="list">
                         @{ RenderRows(rows, start, false); }
                     </ul>
                 }
