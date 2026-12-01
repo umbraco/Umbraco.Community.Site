@@ -18,6 +18,21 @@ public sealed record ProfileActivityGraph(
     /// <summary>The key of the solved-answers count among the window counts (it isn't a section of its own).</summary>
     public const string SolvedKey = "solved";
 
+    /// <summary>The key of the GitHub issue comments count among the window counts (they are counted, never listed).</summary>
+    public const string IssueCommentsKey = "issuecomments";
+
+    /// <summary>The key of the GitHub pull request reviews count among the window counts (they are counted, never listed).</summary>
+    public const string ReviewsKey = "reviews";
+
+    /// <summary>The section a window count belongs to, so it goes when the member switches that section off.</summary>
+    public static string SectionOf(string countKey) => countKey switch
+    {
+        SolvedKey => Models.PlatformActivityGroups.Forum,
+        IssueCommentsKey => Models.PlatformActivityGroups.Issues,
+        ReviewsKey => Models.PlatformActivityGroups.PullRequests,
+        _ => countKey,
+    };
+
     /// <summary>True when nothing happened in the window; the graph is not shown then.</summary>
     public bool IsEmpty => Weeks.All(w => w.Count == 0);
 
@@ -47,7 +62,7 @@ public sealed record ProfileActivityGraph(
         // The timeline only holds the newest few items of a section; the exact counts cover the whole window.
         foreach (var (group, count) in windowCounts ?? new Dictionary<string, int>())
         {
-            if (group != SolvedKey)
+            if (group is not (SolvedKey or IssueCommentsKey or ReviewsKey))
             {
                 counts[group] = count;
             }
@@ -66,6 +81,8 @@ public sealed record ProfileActivityGraph(
             ? listedSolved
             : forumStats?.Solutions ?? inWindow.Count(e => e.IsSolution);
         var replies = forumStats?.Replies ?? 0;
+        var issueComments = windowCounts?.GetValueOrDefault(IssueCommentsKey) ?? 0;
+        var reviews = windowCounts?.GetValueOrDefault(ReviewsKey) ?? 0;
 
         var items = new List<ProfileActivitySummaryItem>();
         foreach (var group in Models.PlatformActivityGroups.All)
@@ -86,6 +103,18 @@ public sealed record ProfileActivityGraph(
                 {
                     items.Add(new ProfileActivitySummaryItem(solved, solved == 1 ? "solved answer" : "solved answers", "solved"));
                 }
+            }
+
+            if (group == Models.PlatformActivityGroups.PullRequests && reviews > 0)
+            {
+                items.Add(new ProfileActivitySummaryItem(
+                    reviews, reviews == 1 ? "pull request review" : "pull request reviews", "review"));
+            }
+
+            if (group == Models.PlatformActivityGroups.Issues && issueComments > 0)
+            {
+                items.Add(new ProfileActivitySummaryItem(
+                    issueComments, issueComments == 1 ? "issue comment" : "issue comments", "comment"));
             }
         }
 
@@ -140,6 +169,8 @@ public sealed record ProfileActivityGraph(
             Models.PlatformActivityGroups.Meetups => one ? "event" : "events",
             Models.PlatformActivityGroups.Forum => one ? "forum post" : "forum posts",
             Models.PlatformActivityGroups.Social => one ? "social post" : "social posts",
+            Models.PlatformActivityGroups.PullRequests => one ? "merged pull request" : "merged pull requests",
+            Models.PlatformActivityGroups.Issues => one ? "issue opened" : "issues opened",
             _ => one ? "other activity" : "other activities",
         };
     }

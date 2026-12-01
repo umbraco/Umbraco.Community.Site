@@ -167,4 +167,55 @@ public class ProfileTimelineTests
         ProfileTimeline.ByMonth(entries).Should().BeEmpty();
         ProfileTimeline.Types(entries).Should().BeEmpty();
     }
+
+    [Fact]
+    public void Merged_pull_requests_are_highlights_and_issues_only_show_under_their_own_type()
+    {
+        var profile = Profile(blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2026, 3, 2), null)]) with
+        {
+            PullRequests = [new ProfileGitHubItem("Fix it", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", On(2026, 3, 3), "pr1")],
+            Issues = [new ProfileGitHubItem("It broke", "https://github.com/umbraco/Umbraco-CMS/issues/2", "umbraco/Umbraco-CMS", On(2026, 3, 4), "i1")],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+        var pullRequest = entries.Single(e => e.Group == PlatformActivityGroups.PullRequests);
+        var issue = entries.Single(e => e.Group == PlatformActivityGroups.Issues);
+
+        pullRequest.Meta.Should().Be("umbraco/Umbraco-CMS");
+        pullRequest.IconKey.Should().Be("pullrequest");
+        issue.IconKey.Should().Be("issue");
+        ProfileTimeline.IsShown(pullRequest, null).Should().BeTrue();
+        ProfileTimeline.IsShown(issue, null).Should().BeFalse();
+        ProfileTimeline.IsShown(issue, PlatformActivityGroups.Issues).Should().BeTrue();
+        ProfileTimeline.IsShown(issue, null, hasTypeFilter: false).Should().BeTrue();
+        ProfileTimeline.Types(entries).Select(t => t.Label).Should().Equal("Blog posts", "Pull requests", "Issues");
+    }
+
+    [Fact]
+    public void Switching_issues_off_also_drops_the_issue_comment_count()
+    {
+        var profile = Profile() with
+        {
+            Issues = [new ProfileGitHubItem("It broke", "https://github.com/umbraco/Umbraco-CMS/issues/2", null, On(2026, 3, 4), "i1")],
+            ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.Issues] = 1, [ProfileActivityGraph.IssueCommentsKey] = 7 },
+            DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Issues], [], []),
+        };
+
+        var shown = ProfileDisplay.Apply(profile);
+
+        shown.Issues.Should().BeEmpty();
+        shown.ActivityCounts.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Switching_pull_requests_off_also_drops_the_review_count()
+    {
+        var profile = Profile() with
+        {
+            ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.PullRequests] = 4, [ProfileActivityGraph.ReviewsKey] = 9 },
+            DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.PullRequests], [], []),
+        };
+
+        ProfileDisplay.Apply(profile).ActivityCounts.Should().BeEmpty();
+    }
 }

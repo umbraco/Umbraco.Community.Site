@@ -15,6 +15,10 @@ export type ProfileKindIconKey =
   | "other"
   | "social"
   | "meetup"
+  | "pullrequest"
+  | "issue"
+  | "comment"
+  | "review"
   | "linkedin"
   | "mastodon"
   | "bluesky";
@@ -42,6 +46,11 @@ const icons: Record<ProfileKindIconKey, () => SVGTemplateResult> = {
   social: () => stroked(svg`<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>`),
   meetup: () =>
     stroked(svg`<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>`),
+  pullrequest: () => stroked(svg`<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" x2="6" y1="9" y2="21"/>`),
+  issue: () => stroked(svg`<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1"/>`),
+  comment: () => stroked(svg`<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>`),
+  review: () =>
+    stroked(svg`<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>`),
   linkedin: () =>
     filled(
       "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"

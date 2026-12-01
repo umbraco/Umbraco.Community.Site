@@ -29,6 +29,8 @@ public static class ProfileFeatured
                 PlatformActivityGroups.Packages => "Package",
                 PlatformActivityGroups.Forum => "Forum post",
                 PlatformActivityGroups.Meetups => "Meet-up",
+                PlatformActivityGroups.PullRequests => "Pull request",
+                PlatformActivityGroups.Issues => "Issue",
                 PlatformActivityGroups.Other => item.Source ?? "Activity",
                 _ => "Social post",
             };

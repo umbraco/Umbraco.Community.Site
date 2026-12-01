@@ -74,6 +74,8 @@ public sealed class ProfileActivityService
                 SamePosts = activity.SamePosts,
                 JudgingProgress = activity.JudgingProgress,
                 Meetups = activity.Meetups,
+                PullRequests = activity.PullRequests,
+                Issues = activity.Issues,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
@@ -136,6 +138,8 @@ public sealed class ProfileActivityService
             Packages = profile.Packages.Where(p => Keep(p.Url)).ToList(),
             SocialPosts = profile.SocialPosts.Where(p => Keep(p.Url)).ToList(),
             Meetups = profile.Meetups.Where(m => Keep(m.Url)).ToList(),
+            PullRequests = profile.PullRequests.Where(p => Keep(p.Url)).ToList(),
+            Issues = profile.Issues.Where(i => Keep(i.Url)).ToList(),
         };
     }
 
@@ -257,13 +261,27 @@ public sealed class ProfileActivityService
         var forumStatsTask = GetForumStatsAsync(platformProfile.Id, handle, cancellationToken);
 
         // Each section's newest items, to show; and, to count, everything in the last 12 months (see CountWindowAsync).
-        var windowStart = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-12).AddDays(1);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var windowStart = today.AddMonths(-12).AddDays(1);
+
+        // The GitHub counts too, over the same window (both dates included).
+        var gitHubStatsTask = GetGitHubStatsAsync(platformProfile.Id, windowStart, today, handle, cancellationToken);
+
         string[] platformGroups = [.. PlatformActivityGroups.FromPlatform, LinkedInGroup];
         var fetched = await Task.WhenAll(platformGroups.Select(async group =>
         {
-            var newest = await _syncClient.GetActivitiesAsync(platformProfile.Id, group, limit, cancellationToken);
-            var window = await GetWindowAsync(platformProfile.Id, group, newest, limit, windowStart, handle, cancellationToken);
-            return (Group: group, Newest: newest, Window: window);
+            try
+            {
+                var newest = await _syncClient.GetActivitiesAsync(platformProfile.Id, group, limit, cancellationToken);
+                var window = await GetWindowAsync(platformProfile.Id, group, newest, limit, windowStart, handle, cancellationToken);
+                return (Group: group, Newest: newest, Window: window);
+            }
+            catch (Exception ex) when (IsGitHubGroup(group) && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+            {
+                // The GitHub groups are newer than the rest: losing them must not lose the profile's other activity.
+                _logger.LogWarning(ex, "Could not load the {Group} activity of {Handle} from the content platform", group, handle);
+                return (Group: group, Newest: (IReadOnlyList<PlatformActivity>)[], Window: (IReadOnlyList<PlatformActivity>)[]);
+            }
         }));
 
         // LinkedIn posts are social posts: their text is the post (they have no title), and they join the social section.
@@ -289,6 +307,7 @@ public sealed class ProfileActivityService
             Newest(group).Concat(Window(group)).DistinctBy(a => a.Id).OrderByDescending(a => a.OccurredAt).ToList();
 
         var forumStats = await forumStatsTask;
+        var gitHubStats = await gitHubStatsTask;
         var firstReleases = await FindFirstReleasesAsync(Held(PlatformActivityGroups.Packages), cancellationToken);
 
         var shown = BuildActivity(platformProfile, Held, firstReleases);
@@ -304,7 +323,16 @@ public sealed class ProfileActivityService
             [PlatformActivityGroups.Forum] = counted.ForumPosts.Count(p => !p.IsSolution),
             [ProfileActivityGraph.SolvedKey] = counted.ForumPosts.Count(p => p.IsSolution),
             [PlatformActivityGroups.Meetups] = counted.Meetups.Count,
+            // The platform's exact GitHub counts when it has them (no cap), else what was listed in the window.
+            [PlatformActivityGroups.PullRequests] = gitHubStats?.PullRequestsMerged ?? counted.PullRequests.Count,
+            [PlatformActivityGroups.Issues] = gitHubStats?.IssuesOpened ?? counted.Issues.Count,
         };
+        if (gitHubStats != null)
+        {
+            // Issue comments and reviews are only ever counted, never listed.
+            activityCounts[ProfileActivityGraph.IssueCommentsKey] = gitHubStats.IssueComments;
+            activityCounts[ProfileActivityGraph.ReviewsKey] = gitHubStats.Reviews;
+        }
 
         var activity = shown with
         {
@@ -441,7 +469,36 @@ public sealed class ProfileActivityService
                     : new[] { g.OrderByDescending(a => MeetupRank(a.Type)).ThenByDescending(a => a.OccurredAt).First() })
                 .OrderByDescending(a => a.OccurredAt)
                 .Select(a => new ProfileMeetup(MeetupAction(a.Type), a.Title!, null, a.OccurredAt, a.Url, a.Id))
-                .ToList());
+                .ToList())
+        {
+            PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),
+            Issues = GitHubItems(items(PlatformActivityGroups.Issues)),
+        };
+
+    private static bool IsGitHubGroup(string group) =>
+        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues;
+
+    private static IReadOnlyList<ProfileGitHubItem> GitHubItems(IReadOnlyList<PlatformActivity> items) =>
+        items
+            .DistinctBy(a => a.Url)
+            .Select(a => new ProfileGitHubItem(a.Title!, a.Url!, GitHubRepository(a.Url), a.OccurredAt, a.Id))
+            .ToList();
+
+    /// <summary>
+    /// The repository a GitHub pull request or issue address belongs to, as <c>owner/name</c>
+    /// (<c>https://github.com/umbraco/Umbraco-CMS/pull/123</c> → <c>umbraco/Umbraco-CMS</c>); null for any other address.
+    /// </summary>
+    internal static string? GitHubRepository(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2 ? $"{segments[0]}/{segments[1]}" : null;
+    }
 
     /// <summary>The most packages asked NuGet about for one profile (the newest releases first), and how many at once.</summary>
     private const int MaxPackagesLookedUp = 40;
@@ -507,6 +564,20 @@ public sealed class ProfileActivityService
         }
     }
 
+    private async Task<PlatformGitHubStats?> GetGitHubStatsAsync(
+        string platformProfileId, DateOnly from, DateOnly to, string handle, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _syncClient.GetGitHubStatsAsync(platformProfileId, from, to, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not load the GitHub counts of {Handle} from the content platform", handle);
+            return null;
+        }
+    }
+
     /// <summary>An accepted answer (<c>discourse:solution:accepted</c>) rather than a topic the member started.</summary>
     private static bool IsSolution(string type) => type.Contains("solution", StringComparison.OrdinalIgnoreCase);
 
@@ -555,6 +626,10 @@ public sealed class ProfileActivityService
         IReadOnlyList<ProfileMeetup> Meetups)
     {
         public PlatformForumStats? ForumStats { get; init; }
+
+        public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
+
+        public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
 
         public IReadOnlyDictionary<string, int>? ActivityCounts { get; init; }
 
