@@ -88,9 +88,14 @@ public class MemberFeedsApiController : ControllerBase
             return BadRequest(new { error = "Please provide a platform name." });
         }
 
-        if (!ProfileLinkUrl.TryParse(request.Url, out _))
+        if (!ProfileLinkUrl.TryParse(request.Url, out var address))
         {
             return BadRequest(new { error = "Please provide a valid https URL." });
+        }
+
+        if (!ProfileLinkUrl.HasDomainEnding(address))
+        {
+            return BadRequest(new { error = ProfileLinkUrl.MissingDomainEndingError });
         }
 
         var preview = await _linkPreviews.FetchAsync(request.Url.Trim(), cancellationToken);
@@ -130,9 +135,14 @@ public class MemberFeedsApiController : ControllerBase
             return BadRequest(new { error = "Please provide a platform name." });
         }
 
-        if (!ProfileLinkUrl.TryParse(request.Url, out _))
+        if (!ProfileLinkUrl.TryParse(request.Url, out var address))
         {
             return BadRequest(new { error = "Please provide a valid https URL." });
+        }
+
+        if (!ProfileLinkUrl.HasDomainEnding(address))
+        {
+            return BadRequest(new { error = ProfileLinkUrl.MissingDomainEndingError });
         }
 
         var existing = (await _store.GetActiveFeedsAsync(member.Key, cancellationToken)).FirstOrDefault(f => f.Id == id);

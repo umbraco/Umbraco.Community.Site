@@ -20,4 +20,21 @@ public class ProfileLinkUrlTests
     [InlineData("/relative/path")]
     [InlineData("https://user:secret@example.org/me")]
     public void Refuses_everything_else(string? url) => ProfileLinkUrl.TryParse(url, out _).Should().BeFalse();
+
+    [Theory]
+    [InlineData("https://isitumbracoteesday", false)]
+    [InlineData("https://isitumbracoteesday/", false)]
+    [InlineData("https://myblog.c", false)]
+    [InlineData("https://myblog.123", false)]
+    [InlineData("https://isitumbracoteesday.com", true)]
+    [InlineData("https://isitumbracoteesday.com./", true)]
+    [InlineData("https://blog.example.co.uk/post", true)]
+    [InlineData("https://例え.テスト/", true)]
+    [InlineData("https://93.184.216.34/", true)]
+    [InlineData("https://[2606:4700::1]/", true)]
+    public void Only_addresses_with_a_domain_ending_count_as_real_sites(string url, bool expected)
+    {
+        ProfileLinkUrl.TryParse(url, out var uri).Should().BeTrue();
+        ProfileLinkUrl.HasDomainEnding(uri).Should().Be(expected);
+    }
 }

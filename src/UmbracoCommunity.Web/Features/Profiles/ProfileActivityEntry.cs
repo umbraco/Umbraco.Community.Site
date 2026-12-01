@@ -131,6 +131,12 @@ public static class ProfileActivityEntry
             return false;
         }
 
+        if (!ProfileLinkUrl.HasDomainEnding(url))
+        {
+            error = ProfileLinkUrl.MissingDomainEndingError;
+            return false;
+        }
+
         if (request.Date is not { } date || date < EarliestDate || date > today)
         {
             error = "Enter the date, not in the future.";
