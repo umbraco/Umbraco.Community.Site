@@ -1,0 +1,8 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<TileGridTitle>>
+
+@if (Model.Content.HasIntro())
+{
+    <div class="dc-tile dc-tile--title" style="--tile-columns: @Model.ColumnSpan; --tile-rows: @Model.RowSpan;">
+        <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="Model.Content" />
+    </div>
+}

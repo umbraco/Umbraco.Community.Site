@@ -76,12 +76,17 @@ footer.sticky-footer .footer-links__column-section ul {
   margin: 0;
 }
 
+footer.sticky-footer .footer-links__column-section li {
+  padding-block: 4px;
+  line-height: 22px;
+}
+
 footer.sticky-footer .footer-links__column-section ul a {
   color: var(--color-white);
   font-size: 16px;
   font-style: normal;
   font-weight: var(--font-weight-regular);
-  line-height: 30px;
+  line-height: 22px;
   text-decoration: none;
   cursor: pointer;
 }

@@ -1585,6 +1585,32 @@ dc-image-slider img {
     color: #ffffff;
 }
 
+.dc-text-block__content .block-title,
+.dc-text-block__content .block-subtitle {
+    color: #283a97;
+}
+
+.dc-text-block__content .block-title {
+    margin: 0 0 0.5rem;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.dc-text-block__content .block-subtitle {
+    margin-bottom: 1rem;
+    font-size: 16px;
+}
+
+.dc-text-block__content .block-subtitle p {
+    margin: 0;
+}
+
+.dc-text-block.bg-dark .block-title,
+.dc-text-block.bg-dark .block-subtitle {
+    color: #fff;
+}
+
 .dc-text-block.has-image {
     position: relative;
     padding: 0;
@@ -2542,6 +2568,23 @@ dc-image-slider img {
     color: #283a97;
 }
 
+.dc-tile.dc-tile--title {
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.dc-tile-grid .dc-tile--title .block-title,
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    text-align: left;
+}
+
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    margin: 0.5rem 0 0;
+}
+
 .dc-tile__text h2,
 .dc-tile__text h3 {
     margin: 0 0 0.5rem;
@@ -2860,7 +2903,7 @@ p.callout > .rte-icon:first-child {
 .intro-beside > .block-intro .block-title,
 .intro-beside > .block-intro > h2,
 .intro-beside > .block-intro > h3 {
-    font-size: 28px;
+    font-size: 36px;
     font-weight: 400;
     line-height: 1.2;
 }
