@@ -41,7 +41,7 @@ jobs:
     outputs:
       artifactId: ${{ steps.upload-artifact.outputs.artifactId }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.newSha }}
 
