@@ -1,0 +1,111 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<GroupedListBlock, SettingsGroupedListBlock>>
+
+@{
+    var block = Model.Content;
+    var hasBg = Model.Settings.HasBg();
+    var bgIsDark = hasBg && Model.Settings.IsDark();
+    var numbered = GroupedListBlock.IsNumbered(Model.Settings);
+    var groups = block.NumberedGroups(Model.Settings);
+    var highlightNumber = block.ResolvedHighlightNumber;
+    var cta = string.IsNullOrWhiteSpace(block.CallToActionLink?.Url) ? null : block.CallToActionLink;
+}
+
+@if (groups.Any())
+{
+    <div class="dc-grouped-list @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)"
+         id="@(string.IsNullOrWhiteSpace(Model.Settings?.BlockId) ? null : Model.Settings.BlockId)" data-grouped-list="@block.IdHash">
+        @if (hasBg)
+        {
+            <style asp-add-nonce="true">
+                [data-grouped-list="@block.IdHash"] {
+                    --block-background-color: @Model.Settings!.BackgroundColour!.Color;
+                }
+            </style>
+        }
+
+        <div class="dc-grouped-list__header">
+            <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="block" />
+            @if (highlightNumber != null)
+            {
+                <p class="dc-grouped-list__highlight">
+                    <span class="dc-grouped-list__highlight-number">@highlightNumber</span>
+                    <span class="dc-grouped-list__highlight-label">@block.HighlightLabel</span>
+                </p>
+            }
+        </div>
+
+        @foreach (var (group, rows, start) in groups)
+        {
+            <div class="dc-grouped-list__group">
+                @if (!string.IsNullOrWhiteSpace(group.GroupTitle))
+                {
+                    <h3 class="dc-grouped-list__group-title">@group.GroupTitle</h3>
+                }
+                @if (numbered)
+                {
+                    <ol class="dc-grouped-list__rows" start="@(start > 1 ? start : null)">
+                        @{ RenderRows(rows, start, true); }
+                    </ol>
+                }
+                else
+                {
+                    <ul class="dc-grouped-list__rows">
+                        @{ RenderRows(rows, start, false); }
+                    </ul>
+                }
+            </div>
+        }
+
+        @if (cta != null)
+        {
+            <div class="dc-grouped-list__cta">
+                <partial name="~/Views/Partials/Components/CallToActionLink.cshtml" model="@((cta, (string?)null, bgIsDark ? "white" : (string?)null))" />
+            </div>
+        }
+    </div>
+}
+
+@functions {
+    void RenderRows(IReadOnlyList<GroupedListItem> rows, int start, bool numbered)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            var link = string.IsNullOrWhiteSpace(row.Link?.Url) ? null : row.Link;
+            var logoUrl = row.Logo?.MediaUrl();
+
+            <li class="dc-grouped-list__row">
+                @if (numbered || !string.IsNullOrWhiteSpace(row.Label))
+                {
+                    <p class="dc-grouped-list__label">
+                        @if (numbered)
+                        {
+                            <span class="dc-grouped-list__number" aria-hidden="true">@GroupedListBlock.Pad(start + i)</span>
+                        }
+                        @row.Label
+                    </p>
+                }
+                <div class="dc-grouped-list__body">
+                    <p class="dc-grouped-list__title">
+                        @if (logoUrl != null)
+                        {
+                            <img class="dc-grouped-list__logo" src="@(logoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? logoUrl : row.Logo!.GetCropUrl(height: 96))" height="48" alt="" loading="lazy">
+                        }
+                        @if (link != null)
+                        {
+                            <a href="@link.Url" target="@link.Target" rel="@(link.Target == "_blank" ? "noopener" : null)">@row.ItemTitle</a>
+                        }
+                        else
+                        {
+                            <span>@row.ItemTitle</span>
+                        }
+                    </p>
+                    @if (!string.IsNullOrWhiteSpace(row.Text))
+                    {
+                        <p class="dc-grouped-list__text">@row.Text</p>
+                    }
+                </div>
+            </li>
+        }
+    }
+}

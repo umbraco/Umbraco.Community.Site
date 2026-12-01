@@ -1,0 +1,54 @@
+{
+  "Name": "[Settings] Step",
+  "Alias": "settingsStepItem",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-settings",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+  "CompositionContentTypes": [],
+  "PropertyGroups": [
+    {
+      "Key": "bcc53020-e3a7-4708-a312-5bd171363b95",
+      "Name": "Settings",
+      "Alias": "settings",
+      "PropertyTypes": [
+        {
+          "Key": "a5fddd36-cad6-4967-bb34-ff40568bcf6b",
+          "Alias": "highlight",
+          "DataType": "umb://data-type/d0708ebfa17a4b1792b42ffbf9962c8d",
+          "ValueType": "System.Boolean",
+          "Description": "Shows this step as a dark card with a pink marker",
+          "Name": "Highlight"
+        },
+        {
+          "Key": "be21dad2-bc28-4919-916b-775f8b7c9ad1",
+          "Alias": "dashedLine",
+          "DataType": "umb://data-type/d0708ebfa17a4b1792b42ffbf9962c8d",
+          "ValueType": "System.Boolean",
+          "Description": "Draws the line leading into this step dashed. Ignored on the first step",
+          "Name": "Dashed line",
+          "SortOrder": 1
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/c441751af8e348cc95b59db358c672b3",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/d0708ebfa17a4b1792b42ffbf9962c8d",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

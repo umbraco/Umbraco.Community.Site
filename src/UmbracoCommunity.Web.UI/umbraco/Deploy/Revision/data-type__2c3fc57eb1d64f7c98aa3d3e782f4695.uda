@@ -1,0 +1,34 @@
+{
+  "Name": "Step items",
+  "EditorAlias": "Umbraco.BlockList",
+  "EditorUiAlias": "Umb.PropertyEditorUi.BlockList",
+  "Configuration": {
+    "blocks": [
+      {
+        "contentElementTypeKey": "a375d60c-6562-4bbb-a4b9-c96c21bb1f09",
+        "settingsElementTypeKey": "c441751a-f8e3-48cc-95b5-9db358c672b3",
+        "label": "${ stepTitle }"
+      }
+    ],
+    "validationLimit": {
+      "min": 2,
+      "max": 6
+    }
+  },
+  "Parent": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+  "Udi": "umb://data-type/2c3fc57eb1d64f7c98aa3d3e782f4695",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/a375d60c65624bbba4b9c96c21bb1f09"
+    },
+    {
+      "Udi": "umb://document-type/c441751af8e348cc95b59db358c672b3"
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

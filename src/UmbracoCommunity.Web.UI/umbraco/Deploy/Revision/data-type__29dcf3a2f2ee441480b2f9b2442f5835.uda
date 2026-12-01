@@ -316,6 +316,22 @@
         "settingsElementTypeKey": "add1d874-dd54-45db-b25c-2c805d9b608e",
         "editorSize": "large",
         "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "0a956ed7-29d6-4c40-b33b-242f97180091",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "c62f28e4-7f8a-4eb5-bdf4-dc9b39daf2e8",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "513be227-7919-4cc9-b2c4-5a4dfa16f0b5",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "b91a0322-2ac5-48d2-8b11-f2e1abe5028b",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
       }
     ],
     "useLiveEditing": true,
@@ -352,6 +368,9 @@
     },
     {
       "Udi": "umb://document-type/0a12408ae55043ffa50d331b2df9ae84"
+    },
+    {
+      "Udi": "umb://document-type/0a956ed729d64c40b33b242f97180091"
     },
     {
       "Udi": "umb://document-type/0ac6f64c6c6a4ebe90a59c06e7ad1b61"
@@ -391,6 +410,9 @@
     },
     {
       "Udi": "umb://document-type/471d520790044bd598c9db2351678562"
+    },
+    {
+      "Udi": "umb://document-type/513be22779194cc9b2c45a4dfa16f0b5"
     },
     {
       "Udi": "umb://document-type/527ea1d78b3046299695b2f75e44448a"
@@ -459,10 +481,16 @@
       "Udi": "umb://document-type/b6be98c39ded4cfb9dfc574a85ac289c"
     },
     {
+      "Udi": "umb://document-type/b91a03222ac548d28b11f2e1abe5028b"
+    },
+    {
       "Udi": "umb://document-type/c39783fb08c34a3488a430949d342c17"
     },
     {
       "Udi": "umb://document-type/c4e6e203244c4cf4864aeec650508a40"
+    },
+    {
+      "Udi": "umb://document-type/c62f28e47f8a4eb5bdf4dc9b39daf2e8"
     },
     {
       "Udi": "umb://document-type/c735ca50061246809525c72449af1e75"
