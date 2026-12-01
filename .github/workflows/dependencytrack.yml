@@ -6,6 +6,9 @@ on:
     branches:
       - '*'
 
+permissions:
+  contents: read
+
 jobs:
   sbom-backend:
     runs-on: ubuntu-latest

@@ -31,6 +31,9 @@ on:
         description: 'The Id of the uploaded artifact'
         value: ${{ jobs.prepareDeployment.outputs.artifactId }}
 
+permissions:
+  contents: read
+
 jobs:
   prepareDeployment:
     name: Prepare Artifact to cloud

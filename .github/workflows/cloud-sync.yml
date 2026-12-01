@@ -17,6 +17,9 @@ on:
       umbracoCloudApiKey:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   preflight:
     name: Check Cloud for changes

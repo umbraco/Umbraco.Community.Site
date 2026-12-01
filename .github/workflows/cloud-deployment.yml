@@ -37,6 +37,9 @@ on:
       umbracoCloudApiKey:
         required: true
 
+permissions:
+  contents: read
+
 jobs:
   startDeployment:
     name: Start Deployment
