@@ -1,0 +1,58 @@
+{
+  "Name": "Grouped list group",
+  "Alias": "groupedListGroup",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-folder",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+  "CompositionContentTypes": [],
+  "PropertyGroups": [
+    {
+      "Key": "aeaa2031-027b-4f9c-ab1a-109b4de27d04",
+      "Name": "Content",
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "048b75b5-67f6-4e1f-bf0c-90832b137806",
+          "Alias": "items",
+          "DataType": "umb://data-type/819ef635c52548998e833adcf9edb6ce",
+          "ValueType": "Umbraco.Cms.Core.Models.Blocks.BlockListModel",
+          "Mandatory": true,
+          "Name": "Rows",
+          "SortOrder": 1
+        },
+        {
+          "Key": "93bccf4d-938e-4945-86dd-799b1d11aaa2",
+          "Alias": "groupTitle",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Optional. Without one the rows show without a heading",
+          "Name": "Group title"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/3b678f17a3c04645bcf074813a93c828",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/819ef635c52548998e833adcf9edb6ce",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

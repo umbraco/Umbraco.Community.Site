@@ -112,8 +112,8 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         var result = link ? await controller.Link(id) : await controller.Reject(id);
 
         var decided = result.Value!;
-        decided.State.Should().Be(expected.ToString());
-        decided.DecidedBy.Should().Be(ProfileMatchDecider.Manual.ToString());
+        decided.State.Should().Be(expected);
+        decided.DecidedBy.Should().Be(ProfileMatchDecider.Manual);
         decided.DecidedByUserName.Should().Be("Ada");
 
         // A later automatic run leaves the manual decision alone.
@@ -142,12 +142,12 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
 
         var rejected = (await controller.List(ProfileMatchState.Rejected)).Value!.Items.Should().ContainSingle().Subject;
 
-        rejected.DecidedBy.Should().Be(ProfileMatchDecider.Member.ToString());
+        rejected.DecidedBy.Should().Be(ProfileMatchDecider.Member);
         rejected.DecidedByUserName.Should().BeNull();
         rejected.Signals.Select(s => s.Name).Should().Equal("Link", "Member");
 
         var linked = (await controller.Link(rejected.Id)).Value!;
-        linked.State.Should().Be(ProfileMatchState.Confirmed.ToString());
-        linked.DecidedBy.Should().Be(ProfileMatchDecider.Manual.ToString());
+        linked.State.Should().Be(ProfileMatchState.Confirmed);
+        linked.DecidedBy.Should().Be(ProfileMatchDecider.Manual);
     }
 }

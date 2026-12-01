@@ -39,21 +39,21 @@ public class BlogArticleApiController : UmbracoCommunityExtensionsApiControllerB
 
     [HttpPost("blog/{blogNodeKey:guid}/create-article")]
     [ProducesResponseType<CreateBlogArticleResponse>(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public IActionResult CreateBlogArticle(Guid blogNodeKey)
     {
         // Get the blog node
         var blogNode = _contentService.GetById(blogNodeKey);
         if (blogNode == null)
         {
-            return NotFound("Blog node not found");
+            return Problem(title: "Blog node not found", detail: "There is no content node with this key.", statusCode: StatusCodes.Status404NotFound);
         }
 
         // Verify it's a blog document type
         if (blogNode.ContentType.Alias != BlogDocTypeAlias)
         {
-            return BadRequest($"The specified node is not a blog. Expected '{BlogDocTypeAlias}', got '{blogNode.ContentType.Alias}'");
+            return CannotCreateArticle($"The specified node is not a blog. Expected '{BlogDocTypeAlias}', got '{blogNode.ContentType.Alias}'");
         }
 
         // Get current date info
@@ -65,14 +65,14 @@ public class BlogArticleApiController : UmbracoCommunityExtensionsApiControllerB
         var yearFolder = FindOrCreateFolder(blogNode.Id, BlogYearFolderDocTypeAlias, year);
         if (yearFolder == null)
         {
-            return BadRequest("Failed to create or find year folder");
+            return CannotCreateArticle("Failed to create or find year folder");
         }
 
         // Find or create month folder
         var monthFolder = FindOrCreateFolder(yearFolder.Id, BlogMonthFolderDocTypeAlias, month);
         if (monthFolder == null)
         {
-            return BadRequest("Failed to create or find month folder");
+            return CannotCreateArticle("Failed to create or find month folder");
         }
 
         // Create the article
@@ -80,7 +80,7 @@ public class BlogArticleApiController : UmbracoCommunityExtensionsApiControllerB
         var articleContentType = _contentTypeService.Get(ArticleDocTypeAlias);
         if (articleContentType == null)
         {
-            return BadRequest($"Content type '{ArticleDocTypeAlias}' not found");
+            return CannotCreateArticle($"Content type '{ArticleDocTypeAlias}' not found");
         }
 
         var article = _contentService.Create(articleName, monthFolder.Id, ArticleDocTypeAlias);
@@ -89,7 +89,7 @@ public class BlogArticleApiController : UmbracoCommunityExtensionsApiControllerB
         if (!saveResult.Success)
         {
             var errorMessages = saveResult.EventMessages?.GetAll().Select(m => m.Message) ?? [];
-            return BadRequest($"Failed to create article: {string.Join(", ", errorMessages)}");
+            return CannotCreateArticle($"Failed to create article: {string.Join(", ", errorMessages)}");
         }
 
         return StatusCode(StatusCodes.Status201Created, new CreateBlogArticleResponse
@@ -98,6 +98,9 @@ public class BlogArticleApiController : UmbracoCommunityExtensionsApiControllerB
             ArticleName = article.Name ?? articleName
         });
     }
+
+    private ObjectResult CannotCreateArticle(string detail)
+        => Problem(title: "Couldn't create the article", detail: detail, statusCode: StatusCodes.Status400BadRequest);
 
     private IContent? FindOrCreateFolder(int parentId, string contentTypeAlias, string folderName)
     {

@@ -1,0 +1,96 @@
+{
+  "Name": "Grouped list block",
+  "Alias": "groupedListBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-bulleted-list",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+  "CompositionContentTypes": [
+    "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+    "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "fd03774f-0633-48b2-9abb-d602beb97d97",
+      "Name": "Content",
+      "Type": 1,
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "03b1779a-9fd0-4197-ba18-32bdf7174d78",
+          "Alias": "highlightLabel",
+          "DataType": "umb://data-type/0beb12db7c11428e8abf060706a0a509",
+          "ValueType": "System.String",
+          "Description": "Words beside the big number, e.g. \u0027awards, one stage\u0027. Leave empty to hide the number",
+          "Name": "Highlight label",
+          "SortOrder": 1
+        },
+        {
+          "Key": "33ac381f-75f4-4fd7-bfd5-e37ac10b72a4",
+          "Alias": "highlightNumber",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Leave empty to show the number of rows",
+          "Name": "Highlight number",
+          "SortOrder": 2
+        },
+        {
+          "Key": "860be375-3527-4896-ba8a-41a7148a84d1",
+          "Alias": "callToActionLink",
+          "DataType": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+          "ValueType": "Umbraco.Cms.Core.Models.Link",
+          "Description": "Optional button under the list",
+          "Name": "Call to action link",
+          "SortOrder": 3
+        },
+        {
+          "Key": "d80f5580-d1ad-4496-9aea-fdf1be54fd97",
+          "Alias": "groups",
+          "DataType": "umb://data-type/62aba4205adb478e8cf320bdc32bbe2f",
+          "ValueType": "Umbraco.Cms.Core.Models.Blocks.BlockListModel",
+          "Mandatory": true,
+          "Name": "Groups"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/513be22779194cc9b2c45a4dfa16f0b5",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/0beb12db7c11428e8abf060706a0a509",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/62aba4205adb478e8cf320bdc32bbe2f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

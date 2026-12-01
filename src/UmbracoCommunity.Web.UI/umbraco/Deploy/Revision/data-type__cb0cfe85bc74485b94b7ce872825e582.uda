@@ -30,6 +30,31 @@
         ],
         "rowMinSpan": 1,
         "rowMaxSpan": 2
+      },
+      {
+        "contentElementTypeKey": "35a3f71b-bf1e-4add-afe7-5a60d5a68e56",
+        "allowAtRoot": true,
+        "allowInAreas": false,
+        "label": "Title",
+        "columnSpanOptions": [
+          {
+            "columnSpan": 3
+          },
+          {
+            "columnSpan": 4
+          },
+          {
+            "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
+          },
+          {
+            "columnSpan": 12
+          }
+        ],
+        "rowMinSpan": 1,
+        "rowMaxSpan": 2
       }
     ],
     "validationLimit": {
@@ -46,6 +71,9 @@
       "Ordering": true
     },
     {
+      "Udi": "umb://document-type/35a3f71bbf1e4addafe75a60d5a68e56"
+    },
+    {
       "Udi": "umb://document-type/5a2a71e1185b4141b1dd393859663e82"
     },
     {
@@ -53,5 +81,5 @@
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
-  "__version": "18.2.0"
+  "__version": "19.0.0-rc1"
 }

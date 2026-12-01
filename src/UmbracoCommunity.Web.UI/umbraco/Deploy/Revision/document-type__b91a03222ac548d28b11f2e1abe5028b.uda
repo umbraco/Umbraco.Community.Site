@@ -1,0 +1,56 @@
+{
+  "Name": "[Settings] Grouped list block",
+  "Alias": "settingsGroupedListBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-settings",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+  "CompositionContentTypes": [
+    "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+    "umb://document-type/a7706b68c3a3411d9550557f83a5d97d"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "a7e217bb-a042-4221-a67f-975ec6b76695",
+      "Name": "Settings",
+      "Alias": "settings",
+      "PropertyTypes": [
+        {
+          "Key": "321faad2-0b16-4c9e-8323-31b1e728186d",
+          "Alias": "numbering",
+          "DataType": "umb://data-type/e198a3cad7cf4727b7145690d43501f6",
+          "ValueType": "System.String",
+          "Description": "Defaults to None. Continuous counts across groups, Per group starts again at 01",
+          "Name": "Numbering"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/b91a03222ac548d28b11f2e1abe5028b",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/e198a3cad7cf4727b7145690d43501f6",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/a7706b68c3a3411d9550557f83a5d97d",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

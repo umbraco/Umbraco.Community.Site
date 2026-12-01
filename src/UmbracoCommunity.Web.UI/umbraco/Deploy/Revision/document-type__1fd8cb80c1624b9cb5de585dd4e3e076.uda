@@ -1,0 +1,90 @@
+{
+  "Name": "Grouped list row",
+  "Alias": "groupedListItem",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-list",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+  "CompositionContentTypes": [],
+  "PropertyGroups": [
+    {
+      "Key": "94a0de1b-d7b5-4af8-89e7-43e1c78f61a3",
+      "Name": "Content",
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "1645a895-b76f-4e21-b024-248e30ac4fb0",
+          "Alias": "text",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Optional smaller line under the title",
+          "Name": "Text",
+          "SortOrder": 2
+        },
+        {
+          "Key": "5404ff8f-ff86-4ae7-b069-7893815e077f",
+          "Alias": "logo",
+          "DataType": "umb://data-type/60d201fc1ef04904a747fb89cce76cee",
+          "ValueType": "Umbraco.Cms.Core.Models.MediaWithCrops",
+          "Description": "Optional small logo beside the title",
+          "Name": "Logo",
+          "SortOrder": 4
+        },
+        {
+          "Key": "8eb66120-e1c1-40a2-9bc5-794327e11232",
+          "Alias": "link",
+          "DataType": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+          "ValueType": "Umbraco.Cms.Core.Models.Link",
+          "Description": "Optional. Makes the title a link",
+          "Name": "Link",
+          "SortOrder": 3
+        },
+        {
+          "Key": "b8a89e96-63d9-4fe8-92d2-c198f8e29ab6",
+          "Alias": "itemTitle",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Shown large, e.g. the winner",
+          "Mandatory": true,
+          "Name": "Title",
+          "SortOrder": 1
+        },
+        {
+          "Key": "bf48ad3d-8ab4-4b92-925f-65665b482543",
+          "Alias": "label",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Shown on the left, e.g. the award category",
+          "Name": "Label"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/1fd8cb80c1624b9cb5de585dd4e3e076",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/60d201fc1ef04904a747fb89cce76cee",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/88a65e900fa942aaa46a6d11d545ea07",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

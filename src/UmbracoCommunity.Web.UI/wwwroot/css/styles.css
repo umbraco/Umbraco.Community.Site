@@ -1585,6 +1585,32 @@ dc-image-slider img {
     color: #ffffff;
 }
 
+.dc-text-block__content .block-title,
+.dc-text-block__content .block-subtitle {
+    color: #283a97;
+}
+
+.dc-text-block__content .block-title {
+    margin: 0 0 0.5rem;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.dc-text-block__content .block-subtitle {
+    margin-bottom: 1rem;
+    font-size: 16px;
+}
+
+.dc-text-block__content .block-subtitle p {
+    margin: 0;
+}
+
+.dc-text-block.bg-dark .block-title,
+.dc-text-block.bg-dark .block-subtitle {
+    color: #fff;
+}
+
 .dc-text-block.has-image {
     position: relative;
     padding: 0;
@@ -2542,6 +2568,23 @@ dc-image-slider img {
     color: #283a97;
 }
 
+.dc-tile.dc-tile--title {
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+}
+
+.dc-tile-grid .dc-tile--title .block-title,
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    text-align: left;
+}
+
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    margin: 0.5rem 0 0;
+}
+
 .dc-tile__text h2,
 .dc-tile__text h3 {
     margin: 0 0 0.5rem;
@@ -2860,7 +2903,7 @@ p.callout > .rte-icon:first-child {
 .intro-beside > .block-intro .block-title,
 .intro-beside > .block-intro > h2,
 .intro-beside > .block-intro > h3 {
-    font-size: 28px;
+    font-size: 36px;
     font-weight: 400;
     line-height: 1.2;
 }
@@ -2887,4 +2930,374 @@ p.callout > .rte-icon:first-child {
     width: auto;
     flex: 1;
     margin: 0;
+}
+
+/* Steps block */
+.dc-steps-block {
+    color: #283a97;
+}
+
+.dc-steps-block.has-bg {
+    background-color: var(--block-background-color);
+    padding: 2rem;
+    border-radius: 20px;
+}
+
+.dc-steps-block.bg-dark {
+    color: #fff;
+}
+
+.dc-steps-block .block-tagline,
+.dc-steps-block .block-title,
+.dc-steps-block .block-subtitle {
+    text-align: center;
+    color: inherit;
+}
+
+.dc-steps-block .block-title {
+    margin: 0 0 0.5rem;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.dc-steps-block .block-subtitle {
+    margin-bottom: 1.5rem;
+    font-size: 16px;
+}
+
+.dc-steps {
+    --step-line-color: #283a97;
+
+    display: grid;
+    grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
+    gap: 1.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.bg-dark .dc-steps {
+    --step-line-color: #f5c1bc;
+}
+
+.dc-step {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.dc-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(1.5rem - 1px);
+    left: 1.5rem;
+    right: calc(-1 * (1rem + 1.5rem));
+    border-top: 2px solid var(--step-line-color);
+}
+
+.dc-step:has(+ .dc-step--dashed)::after {
+    border-top-style: dashed;
+}
+
+.dc-steps--6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dc-steps--6 .dc-step::after,
+.dc-steps--6 .dc-step--dot .dc-step__marker {
+    display: none;
+}
+
+.dc-step__marker {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    background-color: #283a97;
+    color: #fff;
+    font-weight: 700;
+}
+
+.dc-step__marker img,
+.dc-step__marker svg {
+    width: 55%;
+    height: 55%;
+    object-fit: contain;
+}
+
+.bg-dark .dc-step__marker {
+    background-color: #fff;
+    color: #283a97;
+}
+
+.dc-step--highlight .dc-step__marker,
+.bg-dark .dc-step--highlight .dc-step__marker {
+    background-color: #f5c1bc;
+    color: #283a97;
+}
+
+.dc-step--dot .dc-step__marker,
+.dc-step--highlight.dc-step--dot .dc-step__marker {
+    background-color: transparent;
+}
+
+.dc-step--dot .dc-step__marker::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background-color: var(--step-line-color);
+}
+
+.dc-step--highlight.dc-step--dot .dc-step__marker::before {
+    width: 1.5rem;
+    height: 1.5rem;
+    background-color: #f5c1bc;
+}
+
+.dc-step__card {
+    flex: 1;
+    padding: 1rem;
+    border-radius: 20px;
+    background-color: #fff;
+    color: #283a97;
+}
+
+.dc-step--highlight .dc-step__card {
+    background-color: #283a97;
+    color: #fff;
+}
+
+.bg-dark .dc-step--highlight .dc-step__card {
+    background-color: #f5c1bc;
+    color: #283a97;
+}
+
+.dc-step__label {
+    display: inline-block;
+    margin: 0 0 0.5rem;
+    padding: 2px 10px;
+    border-radius: 100px;
+    background-color: #f2f2f2;
+    color: #283a97;
+    font-size: 13px;
+}
+
+.dc-step__title {
+    margin: 0;
+    color: inherit;
+    font-size: 20px;
+    line-height: 1.3;
+}
+
+.dc-step__title a {
+    color: inherit;
+}
+
+.dc-step__text {
+    margin: 0.5rem 0 0;
+    font-size: 14px;
+}
+
+.dc-steps-block__footnote {
+    margin-top: 1.5rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.dc-steps-block__footnote a {
+    color: inherit;
+}
+
+/* Grouped list block */
+.dc-grouped-list {
+    --grouped-list-accent: #283a97;
+    --grouped-list-divider: rgb(40 58 151 / 0.2);
+
+    color: #283a97;
+}
+
+.dc-grouped-list.has-bg {
+    background-color: var(--block-background-color);
+    padding: 2rem;
+    border-radius: 20px;
+}
+
+.dc-grouped-list.bg-dark .block-tagline,
+.dc-steps-block.bg-dark .block-tagline {
+    color: #fff;
+}
+
+.dc-grouped-list.bg-dark {
+    --grouped-list-accent: #f5c1bc;
+    --grouped-list-divider: rgb(255 255 255 / 0.2);
+
+    color: #fff;
+}
+
+.dc-grouped-list .block-tagline,
+.dc-grouped-list .block-title,
+.dc-grouped-list .block-subtitle {
+    text-align: center;
+    color: inherit;
+}
+
+.dc-grouped-list .block-title {
+    margin: 0 0 0.5rem;
+    font-size: 36px;
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+.dc-grouped-list .block-subtitle {
+    font-size: 16px;
+}
+
+.dc-grouped-list__header {
+    margin-bottom: 1.5rem;
+}
+
+.dc-grouped-list__highlight {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0 0;
+}
+
+.dc-grouped-list__highlight-number {
+    color: var(--grouped-list-accent);
+    font-size: 80px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.dc-grouped-list__highlight-label {
+    font-size: 20px;
+}
+
+.dc-grouped-list__header--highlight {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 3rem;
+    align-items: center;
+}
+
+.dc-grouped-list__header--highlight > .block-intro {
+    display: block;
+}
+
+.dc-grouped-list__header--highlight .block-tagline,
+.dc-grouped-list__header--highlight .block-title,
+.dc-grouped-list__header--highlight .block-subtitle {
+    text-align: left;
+}
+
+.dc-grouped-list__header--highlight .dc-grouped-list__highlight {
+    margin: 0;
+}
+
+.dc-grouped-list__header--highlight .dc-grouped-list__highlight-label {
+    max-width: 7rem;
+    font-size: 14px;
+    line-height: 1.3;
+}
+
+.dc-grouped-list__group + .dc-grouped-list__group {
+    margin-top: 2rem;
+}
+
+.dc-grouped-list__group-title {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    color: inherit;
+    font-size: 20px;
+}
+
+.dc-grouped-list__group-title::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--grouped-list-accent);
+}
+
+.dc-grouped-list__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dc-grouped-list__row {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+    gap: 1.5rem;
+    align-items: baseline;
+    padding: 1rem 0;
+    border-bottom: 1px solid var(--grouped-list-divider);
+}
+
+.dc-grouped-list__row:last-child {
+    border-bottom: 0;
+}
+
+.dc-grouped-list__label {
+    margin: 0;
+    color: var(--grouped-list-accent);
+    font-weight: 700;
+}
+
+.dc-grouped-list__number {
+    display: inline-block;
+    min-width: 2.25em;
+}
+
+.dc-grouped-list__title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.dc-grouped-list__title a {
+    color: inherit;
+}
+
+.dc-grouped-list__logo {
+    width: auto;
+    height: 2rem;
+    max-width: 8rem;
+    object-fit: contain;
+}
+
+.bg-dark .dc-grouped-list__logo {
+    padding: 4px;
+    border-radius: 6px;
+    background-color: #fff;
+}
+
+.dc-grouped-list__text {
+    margin: 4px 0 0;
+    opacity: 0.85;
+}
+
+.dc-grouped-list__cta {
+    display: flex;
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+.dc-list-item-preview__logo {
+    height: 24px;
+    width: auto;
 }

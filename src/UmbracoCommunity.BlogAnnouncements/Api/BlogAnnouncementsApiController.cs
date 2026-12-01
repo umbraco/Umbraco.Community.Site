@@ -42,7 +42,7 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
 
     [HttpGet("posts/{id:guid}")]
     [ProducesResponseType<PostDetail>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<PostDetail>> GetPost(Guid id, CancellationToken ct)
     {
         var detail = await _service.GetPostAsync(id, ct);
@@ -51,15 +51,15 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
 
     [HttpPost("posts/{id:guid}/announce")]
     [ProducesResponseType<DeliveryResultResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Announce(Guid id, [FromBody] AnnounceRequest request, CancellationToken ct)
     {
         if (!Enum.TryParse<AnnouncementTrigger>(request.Trigger, ignoreCase: true, out var trigger) ||
             (trigger != AnnouncementTrigger.Repost && trigger != AnnouncementTrigger.PostNow))
         {
-            return BadRequest(new { reason = "Trigger must be 'Repost' or 'PostNow'." });
+            return InvalidTrigger();
         }
 
         var result = await _service.AnnounceAsync(id, trigger, ct);
@@ -75,12 +75,12 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
                 AnnouncedUtc = result.AnnouncedUtc,
             }),
             ManualAnnounceOutcome.PostNotFound => NotFound(),
-            ManualAnnounceOutcome.InFlight => Conflict(new { reason = "A delivery for this post is already in flight." }),
-            ManualAnnounceOutcome.InvalidStatusForPostNow => BadRequest(new
-            {
-                reason = "Post now is only available for posts that were never announced (Pending / SkippedTooOld).",
-            }),
-            _ => BadRequest(new { reason = "Trigger must be 'Repost' or 'PostNow'." }),
+            ManualAnnounceOutcome.InFlight => DeliveryInFlight(),
+            ManualAnnounceOutcome.InvalidStatusForPostNow => Problem(
+                title: "Can't post this now",
+                detail: "Post now is only available for posts that were never announced (Pending / SkippedTooOld).",
+                statusCode: StatusCodes.Status400BadRequest),
+            _ => InvalidTrigger(),
         };
     }
 
@@ -90,9 +90,9 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
     /// </summary>
     [HttpPost("posts/{id:guid}/reset")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Reset(Guid id, CancellationToken ct)
     {
         var outcome = await _service.ResetAsync(id, ct);
@@ -100,8 +100,11 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
         {
             ResetOutcome.Reset => NoContent(),
             ResetOutcome.PostNotFound => NotFound(),
-            ResetOutcome.InFlight => Conflict(new { reason = "A delivery for this post is already in flight." }),
-            _ => BadRequest(new { reason = "Only announced or failed posts can be marked as not announced." }),
+            ResetOutcome.InFlight => DeliveryInFlight(),
+            _ => Problem(
+                title: "Can't mark this post as not announced",
+                detail: "Only announced or failed posts can be marked as not announced.",
+                statusCode: StatusCodes.Status400BadRequest),
         };
     }
 
@@ -129,6 +132,18 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
             DryRun = result.DryRun,
         });
     }
+
+    // Problem() goes through ProblemDetailsFactory, which sets `type`: the backoffice only keeps an error body
+    // that has type, title and status, and swaps anything else for a generic message.
+    private ObjectResult InvalidTrigger() => Problem(
+        title: "Invalid trigger",
+        detail: "Trigger must be 'Repost' or 'PostNow'.",
+        statusCode: StatusCodes.Status400BadRequest);
+
+    private ObjectResult DeliveryInFlight() => Problem(
+        title: "Delivery in progress",
+        detail: "A delivery for this post is already in flight.",
+        statusCode: StatusCodes.Status409Conflict);
 
     private static string OutcomeLabel(DeliveryResult r) => r.DryRun ? "DryRun" : r.Success ? "Success" : "Failed";
 

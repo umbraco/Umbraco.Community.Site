@@ -1,7 +1,8 @@
 import { LitElement, html, css, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { BlogAnnouncementsApi } from "./api/blog-announcements-api.js";
-import type { RunListItem } from "./api/blog-announcements-types.js";
+import { getRuns } from "../../api/sdk.gen.js";
+import type { RunListItem } from "../../api/types.gen.js";
+import { errorMessage } from "./blog-announcements.errors.js";
 import { absoluteTime, relativeTime } from "./blog-announcements.helpers.js";
 
 @customElement("blog-announcements-runs-tab")
@@ -39,11 +40,11 @@ export class BlogAnnouncementsRunsTabElement extends UmbElementMixin(LitElement)
     this.loading = true;
     this.error = null;
     try {
-      const result = await BlogAnnouncementsApi.listRuns(this.skip, this.take);
+      const { data: result } = await getRuns({ query: { skip: this.skip, take: this.take } });
       this.items = result.items;
       this.total = result.total;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.loading = false;
     }

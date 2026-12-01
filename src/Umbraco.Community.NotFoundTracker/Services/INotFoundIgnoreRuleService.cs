@@ -27,6 +27,8 @@ public enum IgnoreRuleMutationResult
     Ok,
     NotFound,
     Forbidden,
+    /// <summary>The rule is config-seeded and can only be changed in appsettings.json.</summary>
+    ReadOnly,
     Conflict,
     InvalidInput,
 }

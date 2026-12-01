@@ -29,12 +29,17 @@ public sealed class SeedExportApiController : UmbracoCommunityExtensionsApiContr
 
     [HttpPost("seed/regenerate")]
     [ProducesResponseType<SeedExportStatus>(StatusCodes.Status202Accepted)]
-    [ProducesResponseType<SeedExportStatus>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public IActionResult Regenerate()
     {
         if (_service.GetStatus().IsRunning)
         {
-            return Conflict(_service.GetStatus());
+            // ProblemDetails rather than the status object: the backoffice's response interceptors only keep a
+            // 409 body that looks like ProblemDetails. The dashboard reloads the status itself afterwards.
+            return Problem(
+                title: "A regeneration is already in progress",
+                detail: "Wait for the current snapshot export to finish, then try again.",
+                statusCode: StatusCodes.Status409Conflict);
         }
 
         _ = Task.Run(async () =>

@@ -1,4 +1,21 @@
-import { PostStatus, AnnouncementTrigger } from "./api/blog-announcements-types.js";
+/** AnnouncementStatus byte values (see Models/Entities/AnnouncementStatus.cs). */
+export const enum PostStatus {
+  Pending = 0,
+  Announced = 1,
+  SkippedTooOld = 2,
+  Suppressed = 3,
+  Failed = 4,
+  Claimed = 5,
+}
+
+/** AnnouncementTrigger byte values (see Models/Entities/AnnouncementTrigger.cs). */
+export const enum AnnouncementTrigger {
+  Auto = 0,
+  Repost = 1,
+  PostNow = 2,
+  Backfill = 3,
+  Reset = 4,
+}
 
 export const STATUS_LABELS: Record<number, string> = {
   [PostStatus.Pending]: "Pending",
@@ -41,8 +58,8 @@ export function parseServerDate(iso: string): Date {
   return new Date(hasZone ? iso : `${iso}Z`);
 }
 
-/** e.g. "3 days ago", "just now". Returns "" for null. */
-export function relativeTime(iso: string | null): string {
+/** e.g. "3 days ago", "just now". Returns "" for null or undefined. */
+export function relativeTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const then = parseServerDate(iso).getTime();
   const diffMs = Date.now() - then;
@@ -60,6 +77,6 @@ export function relativeTime(iso: string | null): string {
   return `${years} year${years === 1 ? "" : "s"} ago`;
 }
 
-export function absoluteTime(iso: string | null): string {
+export function absoluteTime(iso: string | null | undefined): string {
   return iso ? parseServerDate(iso).toLocaleString() : "";
 }

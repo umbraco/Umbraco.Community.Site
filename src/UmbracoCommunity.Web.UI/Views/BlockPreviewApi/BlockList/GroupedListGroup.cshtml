@@ -1,0 +1,17 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<GroupedListGroup>>
+
+@{
+    var group = Model.Content;
+    var rows = group.Rows;
+}
+
+<div class="dc-list-item-preview">
+    <p class="dc-list-item-preview__title">@(string.IsNullOrWhiteSpace(group.GroupTitle) ? "Untitled group" : group.GroupTitle)</p>
+    <ul class="dc-list-item-preview__meta">
+        <li class="@(rows.Count == 0 ? "is-warning" : null)">@rows.Count @(rows.Count == 1 ? "row" : "rows")</li>
+        @foreach (var row in rows.Take(4))
+        {
+            <li>@row.ItemTitle</li>
+        }
+    </ul>
+</div>

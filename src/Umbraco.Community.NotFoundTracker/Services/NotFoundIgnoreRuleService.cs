@@ -88,7 +88,7 @@ public sealed class NotFoundIgnoreRuleService : INotFoundIgnoreRuleService
 
         if (entity.Source == IgnoreRuleSource.ConfigSeeded)
         {
-            return new IgnoreRuleMutation(IgnoreRuleMutationResult.Forbidden,
+            return new IgnoreRuleMutation(IgnoreRuleMutationResult.ReadOnly,
                 Reason: "ConfigSeeded rules are read-only — edit them via appsettings.json.");
         }
 
@@ -123,7 +123,7 @@ public sealed class NotFoundIgnoreRuleService : INotFoundIgnoreRuleService
 
         if (entity.Source == IgnoreRuleSource.ConfigSeeded)
         {
-            return new IgnoreRuleMutation(IgnoreRuleMutationResult.Forbidden,
+            return new IgnoreRuleMutation(IgnoreRuleMutationResult.ReadOnly,
                 Reason: "ConfigSeeded rules are read-only — remove them from appsettings.json.");
         }
 

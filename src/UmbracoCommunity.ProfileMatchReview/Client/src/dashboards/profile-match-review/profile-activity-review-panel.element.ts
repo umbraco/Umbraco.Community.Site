@@ -2,8 +2,9 @@ import { LitElement, html, css, customElement, state, nothing } from "@umbraco-c
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import type { UmbNotificationContext } from "@umbraco-cms/backoffice/notification";
-import { ApiError, ProfileMatchReviewApi } from "./api/profile-match-review-api.js";
-import type { ActivityEntry, ActivityEntryState } from "./api/profile-match-review-types.js";
+import { getActivity, postActivityByIdReject, postActivityByIdVerify } from "../../api/sdk.gen.js";
+import type { ActivityEntryResponse as ActivityEntry, ActivityEntryState } from "../../api/types.gen.js";
+import { apiErrorMessage } from "./api-error.js";
 
 const PAGE_SIZE = 25;
 const TABS: Array<{ state: ActivityEntryState; label: string }> = [
@@ -18,7 +19,7 @@ const TABS: Array<{ state: ActivityEntryState; label: string }> = [
  * lists them newest first for a moderator to remove what doesn't belong, with a note the member can read. Removed
  * entries can be restored. Entries added while they were still checked first, and never decided, are listed under
  * their own tab while there are any. The picture a member attached is shown too, since the entry's card shows it
- * publicly. The parent dashboard sets up the API auth before this is shown.
+ * publicly. The API client is configured by the entry point.
  */
 @customElement("profile-activity-review-panel")
 export class ProfileActivityReviewPanelElement extends UmbElementMixin(LitElement) {
@@ -50,7 +51,7 @@ export class ProfileActivityReviewPanelElement extends UmbElementMixin(LitElemen
 
   async #countLegacyWaiting() {
     try {
-      this.legacyWaiting = (await ProfileMatchReviewApi.listActivity("Pending", 0, 1)).total;
+      this.legacyWaiting = (await getActivity({ query: { state: "Pending", skip: 0, take: 1 } })).data.total;
     } catch {
       // Only decides whether the tab shows; the main list reports errors.
     }
@@ -61,11 +62,11 @@ export class ProfileActivityReviewPanelElement extends UmbElementMixin(LitElemen
     this.error = undefined;
     try {
       const skip = reset ? 0 : this.items.length;
-      const page = await ProfileMatchReviewApi.listActivity(this.activeState, skip, PAGE_SIZE);
+      const { data: page } = await getActivity({ query: { state: this.activeState, skip, take: PAGE_SIZE } });
       this.items = reset ? page.items : [...this.items, ...page.items];
       this.total = page.total;
     } catch (e) {
-      this.error = e instanceof ApiError || e instanceof Error ? e.message : String(e);
+      this.error = apiErrorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -82,16 +83,16 @@ export class ProfileActivityReviewPanelElement extends UmbElementMixin(LitElemen
 
   async #show(entry: ActivityEntry) {
     const message = entry.state === "Rejected" ? "Entry restored to the member's profile." : "Entry shown on the member's profile.";
-    await this.#decide(entry, () => ProfileMatchReviewApi.verifyActivity(entry.id), message);
+    await this.#decide(entry, () => postActivityByIdVerify({ path: { id: entry.id } }), message);
   }
 
   async #remove(entry: ActivityEntry) {
     const reason = this.reason.trim();
     if (!reason) return;
-    await this.#decide(entry, () => ProfileMatchReviewApi.rejectActivity(entry.id, reason), "Entry removed from the member's profile.");
+    await this.#decide(entry, () => postActivityByIdReject({ path: { id: entry.id }, body: { reason } }), "Entry removed from the member's profile.");
   }
 
-  async #decide(entry: ActivityEntry, action: () => Promise<ActivityEntry>, message: string) {
+  async #decide(entry: ActivityEntry, action: () => Promise<unknown>, message: string) {
     this.busyId = entry.id;
     try {
       await action();
@@ -100,7 +101,7 @@ export class ProfileActivityReviewPanelElement extends UmbElementMixin(LitElemen
       this.reason = "";
       await Promise.all([this.#load(true), this.#countLegacyWaiting()]);
     } catch (e) {
-      this.#notifications?.peek("danger", { data: { message: e instanceof Error ? e.message : String(e) } });
+      this.#notifications?.peek("danger", { data: { message: apiErrorMessage(e) } });
     } finally {
       this.busyId = undefined;
     }

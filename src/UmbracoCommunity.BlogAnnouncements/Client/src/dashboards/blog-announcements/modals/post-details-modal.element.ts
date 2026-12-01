@@ -1,11 +1,11 @@
 import { html, css, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { BlogAnnouncementsApi } from "../api/blog-announcements-api.js";
-import { PostStatus } from "../api/blog-announcements-types.js";
-import type { PostDetail } from "../api/blog-announcements-types.js";
+import { getPostsById, postPostsByIdReset } from "../../../api/sdk.gen.js";
+import type { PostDetail } from "../../../api/types.gen.js";
+import { errorMessage } from "../blog-announcements.errors.js";
 import type { PostDetailsModalData, PostDetailsModalValue } from "./post-details-modal.token.js";
-import { STATUS_LABELS, statusColor, TRIGGER_LABELS, absoluteTime, relativeTime } from "../blog-announcements.helpers.js";
+import { PostStatus, STATUS_LABELS, statusColor, TRIGGER_LABELS, absoluteTime, relativeTime } from "../blog-announcements.helpers.js";
 
 @customElement("blog-announcements-post-details-modal")
 export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElement<
@@ -77,9 +77,10 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
     this.loading = true;
     this.error = null;
     try {
-      this.detail = await BlogAnnouncementsApi.getPost(this.data.platformPostId);
+      const { data } = await getPostsById({ path: { id: this.data.platformPostId } });
+      this.detail = data;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -104,14 +105,14 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
     this.resetting = true;
     this.error = null;
     try {
-      await BlogAnnouncementsApi.resetPost(this.data.platformPostId);
+      await postPostsByIdReset({ path: { id: this.data.platformPostId } });
       const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
       notifications?.peek("positive", {
         data: { headline: "Marked as not announced", message: "The post is pending again and eligible for the next automatic cycle." },
       });
       await this.load();
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.resetting = false;
     }

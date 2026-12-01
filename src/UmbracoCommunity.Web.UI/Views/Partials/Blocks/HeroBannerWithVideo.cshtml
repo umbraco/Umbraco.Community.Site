@@ -28,7 +28,7 @@
         <picture class="dc-video-hero__poster">
             <source media="(min-width: 1280px)" srcset="@desktopPoster">
             <source media="(min-width: 768px)" srcset="@desktopSmallPoster">
-            <img src="@mobilePoster" alt="" width="828" height="1472" fetchpriority="high">
+            <img src="@mobilePoster" alt="@(Model.Content.VideoAltText ?? string.Empty)" width="828" height="1472" fetchpriority="high">
         </picture>
         <video class="dc-video-hero__video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
 
