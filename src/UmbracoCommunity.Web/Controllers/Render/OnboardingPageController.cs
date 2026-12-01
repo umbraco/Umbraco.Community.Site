@@ -50,7 +50,7 @@ public class OnboardingPageController : RenderController
         {
             if (returnUrl != null)
             {
-                return Redirect(returnUrl);
+                return LocalRedirect(returnUrl);
             }
 
             if (currentPage.GetSingletonPage<AccountPage>()?.Url(_publishedUrlProvider) is { Length: > 0 } accountUrl)
