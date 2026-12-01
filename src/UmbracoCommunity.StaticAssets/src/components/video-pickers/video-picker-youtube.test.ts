@@ -49,7 +49,7 @@ describe('VideoPickerYouTubeElement', () => {
     return element
   }
 
-  const youTubeScripts = () => [...document.querySelectorAll('script')].filter(s => s.src.includes('youtube.com'))
+  const youTubeScripts = () => [...document.querySelectorAll('script')].filter(s => s.src !== '' && new URL(s.src).hostname === 'www.youtube.com')
 
   beforeEach(() => {
     container = createTestContainer()
