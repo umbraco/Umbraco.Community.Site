@@ -2947,6 +2947,7 @@ p.callout > .rte-icon:first-child {
     color: #fff;
 }
 
+.dc-steps-block .block-tagline,
 .dc-steps-block .block-title,
 .dc-steps-block .block-subtitle {
     text-align: center;
@@ -3139,6 +3140,7 @@ p.callout > .rte-icon:first-child {
     color: #fff;
 }
 
+.dc-grouped-list .block-tagline,
 .dc-grouped-list .block-title,
 .dc-grouped-list .block-subtitle {
     text-align: center;
