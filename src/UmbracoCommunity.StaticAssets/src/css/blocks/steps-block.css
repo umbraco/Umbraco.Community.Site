@@ -178,7 +178,12 @@
 
 .dc-steps-block__footnote {
     margin-top: var(--unit-md);
+    font-weight: var(--font-weight-bold);
     text-align: center;
+
+    @media (--md) {
+        text-align: left;
+    }
 
     > :last-child {
         margin-bottom: 0;
@@ -200,8 +205,13 @@
     .dc-steps--6 {
         grid-template-columns: repeat(3, minmax(0, 1fr));
 
-        .dc-step::after {
+        .dc-step::after,
+        .dc-step--dot .dc-step__marker {
             display: none;
+        }
+
+        .dc-step--dot {
+            row-gap: 0;
         }
     }
 
@@ -228,11 +238,18 @@
 }
 
 @media (--lg) {
-    .dc-steps--5,
-    .dc-steps--6 {
+    .dc-steps--5 {
         --steps-gap: var(--unit);
 
         grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
+
+        .dc-step--dot .dc-step__marker {
+            display: grid;
+        }
+
+        .dc-step--dot {
+            row-gap: var(--unit);
+        }
 
         .dc-step:not(:last-child)::after {
             display: block;

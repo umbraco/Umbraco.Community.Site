@@ -23,7 +23,7 @@
             </style>
         }
 
-        <div class="dc-grouped-list__header">
+        <div class="dc-grouped-list__header @(highlightNumber != null ? "dc-grouped-list__header--highlight" : string.Empty)">
             <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="block" />
             @if (highlightNumber != null)
             {
@@ -59,7 +59,7 @@
         @if (cta != null)
         {
             <div class="dc-grouped-list__cta">
-                <partial name="~/Views/Partials/Components/CallToActionLink.cshtml" model="@((cta, (string?)null, bgIsDark ? "white" : (string?)null))" />
+                <partial name="~/Views/Partials/Components/CallToActionLink.cshtml" model="@((cta, (string?)null, bgIsDark ? "transparent" : (string?)null))" />
             </div>
         }
     </div>
