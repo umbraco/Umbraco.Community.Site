@@ -1,0 +1,96 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<StepsBlock, SettingsStepsBlock>>
+
+@{
+    var block = Model.Content;
+    var steps = block.Items;
+    var hasBg = Model.Settings.HasBg();
+    var bgIsDark = hasBg && Model.Settings.IsDark();
+    var showNumbers = StepsBlock.ShowsNumbers(Model.Settings);
+}
+
+@if (steps.Any())
+{
+    <div class="dc-steps-block @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)"
+         id="@(string.IsNullOrWhiteSpace(Model.Settings?.BlockId) ? null : Model.Settings.BlockId)" data-steps="@block.IdHash">
+        @if (hasBg)
+        {
+            <style asp-add-nonce="true">
+                [data-steps="@block.IdHash"] {
+                    --block-background-color: @Model.Settings!.BackgroundColour!.Color;
+                }
+            </style>
+        }
+
+        <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="block" />
+
+        <ol class="dc-steps dc-steps--@steps.Count" role="list" style="--step-count: @steps.Count">
+            @for (var i = 0; i < steps.Count; i++)
+            {
+                var (step, settings) = steps[i];
+                var label = step.ResolvedLabel;
+                var link = string.IsNullOrWhiteSpace(step.Link?.Url) ? null : step.Link;
+                var iconUrl = step.Icon?.MediaUrl();
+                var classes = new List<string> { "dc-step" };
+                if (settings?.Highlight == true) classes.Add("dc-step--highlight");
+                if (i > 0 && settings?.DashedLine == true) classes.Add("dc-step--dashed");
+                if (iconUrl == null && !showNumbers) classes.Add("dc-step--dot");
+
+                <li class="@string.Join(" ", classes)">
+                    <span class="dc-step__marker" aria-hidden="true">
+                        @if (iconUrl != null)
+                        {
+                            if (iconUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                            {
+                                <svg-src media="@step.Icon" alt-text=""></svg-src>
+                            }
+                            else
+                            {
+                                <img src="@step.Icon!.GetCropUrl(width: 96)" width="48" height="48" alt="">
+                            }
+                        }
+                        else if (showNumbers)
+                        {
+                            @GroupedListBlock.Pad(i + 1)
+                        }
+                    </span>
+                    <div class="dc-step__card">
+                        @if (label != null)
+                        {
+                            <p class="dc-step__label">
+                                @if (step.HasDate && string.IsNullOrWhiteSpace(step.Label))
+                                {
+                                    <time datetime="@step.Date.ToString("yyyy-MM-dd")">@label</time>
+                                }
+                                else
+                                {
+                                    @label
+                                }
+                            </p>
+                        }
+                        <h3 class="dc-step__title">
+                            @if (link != null)
+                            {
+                                <a href="@link.Url" target="@link.Target" rel="@(link.Target == "_blank" ? "noopener" : null)">@step.StepTitle</a>
+                            }
+                            else
+                            {
+                                @step.StepTitle
+                            }
+                        </h3>
+                        @if (!string.IsNullOrWhiteSpace(step.Text))
+                        {
+                            <p class="dc-step__text">@step.Text</p>
+                        }
+                    </div>
+                </li>
+            }
+        </ol>
+
+        @if (!block.Footnote.IsEmptyHtmlString())
+        {
+            <div class="dc-steps-block__footnote">
+                @Html.Raw(block.Footnote?.ToHtmlString())
+            </div>
+        }
+    </div>
+}

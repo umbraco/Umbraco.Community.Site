@@ -443,6 +443,30 @@ A generic block (`personaPickerBlock`) where visitors pick who they are from a d
 
 **Backoffice preview**: the block shows the title, the dropdown label and a card per persona with reason/testimonial counts (`Views/BlockPreviewApi/BlockGrid/PersonaPickerBlock.cshtml`); `Persona` and `TitleAndTextItem` list items have their own previews in `Views/BlockPreviewApi/BlockList/`. Styles in `wwwroot/css/styles.css`.
 
+### Steps Block
+
+A row of 2–6 steps on a line, each a card with a marker (`stepsBlock`, #374). Built for the Codegarden Award page's timeline, generic enough for any process or roadmap. Only in the `eventsHome` Block Restrictions rule for now.
+
+**Content** (`StepsBlock`, composes `IContentBlockTagline` + `IContentBlockIntro`): `Steps` (required Block List, *Step items*, 2–6) and an optional rich-text `Footnote`. **Step** (`StepItem`): `StepTitle` (max 40), `Label` (falls back to `Date` formatted *d MMMM yyyy*, rendered in a `<time>`), `Text`, `Icon`, `Link`. The partial (`Models/ContentModels/StepsBlock.cs`) adds `Items` (steps with a title, capped at `MaxSteps`), `ShowsNumbers(settings)` and `StepItem.ResolvedLabel`.
+
+**Settings**: per step (`SettingsStepItem`) `Highlight` (navy card, pink marker; any step) and `DashedLine` (the line *leading into* this step is dashed; ignored on the first). Nothing changes with today's date: solid, dashed and highlighted are exactly what the editor set. Block (`SettingsStepsBlock`): `ISettingsBlockId` + `ISettingsColour`, `Markers` (*Radio button list - numbers or none*: `numbers` default, `none` = a dot). A step with an `Icon` always shows the icon. The view compares these exact values.
+
+**Layout** (`Views/Partials/Blocks/StepsBlock.cshtml`, `css/blocks/steps-block.css`, no JavaScript): an `<ol>` (numbers are `aria-hidden`). Below `--md` the steps stack with a vertical line left of the cards; from `--md` one column per step (`--step-count`) with a horizontal line, drawn as an `::after` segment per step so each can be dashed (`.dc-step:has(+ .dc-step--dashed)`). With 5–6 steps `--md` wraps to 3 per row without the line; only 5 steps return to a single row with the line at `--lg` (6 stay as two rows of three). On dark backgrounds cards stay white, the line goes pink and a highlighted card turns pink.
+
+**Backoffice preview**: no BlockGrid view, so BlockPreview falls back to the front-end partial; steps in the edit dialog use `Views/BlockPreviewApi/BlockList/StepItem.cshtml`. Styles in `wwwroot/css/styles.css`.
+
+### Grouped List Block
+
+Rows in one or more titled groups: a label on the left (with an optional running number), a large title with optional logo, link and small text on the right (`groupedListBlock`, #374). The Award page's winners list is one use (*category → winner, by agency*); sponsors by tier or speakers by track fit too. Only in the `eventsHome` Block Restrictions rule for now.
+
+**Content** (`GroupedListBlock`, composes `IContentBlockTagline` + `IContentBlockIntro`): `Groups` (required Block List, *Grouped list groups*), `HighlightLabel` (max 40), `HighlightNumber`, `CallToActionLink` (single link, a blue button, white on dark). The big highlight number shows when `HighlightNumber` or `HighlightLabel` has text; with only a label, the number is the total row count (`ResolvedHighlightNumber`), so it stays right as rows change. **Group** (`GroupedListGroup`): `GroupTitle` (optional; no heading or rule without one), `Items` (required Block List, *Grouped list items*, shown as "Rows"). **Row** (`GroupedListItem`): `Label`, `ItemTitle` (required), `Text`, `Link`, `Logo` (decorative, fixed height; on dark backgrounds it sits on a small white tile).
+
+**Settings** (`SettingsGroupedListBlock`): `ISettingsBlockId` + `ISettingsColour`, `Numbering` (*Radio button list - numbering*: `none` / `continuous` / `per-group`, zero-padded). `NumberedGroups(settings)` works out each group's start number; for *continuous* later groups get `<ol start="…">` so assistive tech hears the real numbers (the visible padded number is `aria-hidden`). The view compares these exact values.
+
+**Layout** (`Views/Partials/Blocks/GroupedListBlock.cshtml`, `css/blocks/grouped-list-block.css`, no JavaScript): group headings are `h3` with a rule in the accent colour (blue, pink on dark); from `--md` each row is a ⅓ / ⅔ grid, below it stacks.
+
+**Backoffice preview**: no BlockGrid view (falls back to the front-end partial); in the edit dialog groups use `BlockList/GroupedListGroup.cshtml` and rows `BlockList/GroupedListItem.cshtml`. Styles in `wwwroot/css/styles.css`.
+
 ### YouTube Videos
 
 All YouTube input goes through the **YouTube video picker** data type (schema `UmbracoCommunity.YouTubeVideo`, UI `UmbracoCommunity.PropertyEditorUi.YouTubeVideo`). The **Video** block (`youTubeVideoBlock` + `settingsYouTubeVideoBlock`) uses it, and new video-based blocks should too.

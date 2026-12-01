@@ -1,0 +1,111 @@
+{
+  "Name": "Step",
+  "Alias": "stepItem",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-navigation-right",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+  "CompositionContentTypes": [],
+  "PropertyGroups": [
+    {
+      "Key": "894f16e5-5ace-4329-9bb2-95cf076ba2fc",
+      "Name": "Content",
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "1e6a2604-da61-4708-bc85-2bc5873271f0",
+          "Alias": "date",
+          "DataType": "umb://data-type/5046194e4237453ca54715db3a07c4e1",
+          "ValueType": "System.DateTime",
+          "Description": "Optional. Shown as the label when Label is empty",
+          "Name": "Date",
+          "SortOrder": 2
+        },
+        {
+          "Key": "279cba7c-22e4-415d-b8e8-46326dba51a3",
+          "Alias": "text",
+          "DataType": "umb://data-type/c6bac0dd4ab945b18e30e4b619ee5da3",
+          "ValueType": "System.String",
+          "Description": "One or two short sentences",
+          "Name": "Text",
+          "SortOrder": 3
+        },
+        {
+          "Key": "9277740f-1fe9-434a-abeb-0ea7df532a5d",
+          "Alias": "stepTitle",
+          "DataType": "umb://data-type/0beb12db7c11428e8abf060706a0a509",
+          "ValueType": "System.String",
+          "Description": "Max 40 characters",
+          "Mandatory": true,
+          "Name": "Title"
+        },
+        {
+          "Key": "b5318ca8-039a-406c-89c7-79605c732eca",
+          "Alias": "label",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Small tag on the card, e.g. a date, \u0027Spring 2027\u0027 or \u0027Week 1\u0027. Leave empty to show the date below",
+          "Name": "Label",
+          "SortOrder": 1
+        },
+        {
+          "Key": "ef0fe4ce-486b-4ccf-bf74-702c0e2ff6d1",
+          "Alias": "link",
+          "DataType": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+          "ValueType": "Umbraco.Cms.Core.Models.Link",
+          "Description": "Optional. Makes the title a link",
+          "Name": "Link",
+          "SortOrder": 5
+        },
+        {
+          "Key": "f5e2a1c5-cfed-462b-b5d5-77593c54076d",
+          "Alias": "icon",
+          "DataType": "umb://data-type/60d201fc1ef04904a747fb89cce76cee",
+          "ValueType": "Umbraco.Cms.Core.Models.MediaWithCrops",
+          "Description": "Optional. Replaces the number in the marker",
+          "Name": "Icon",
+          "SortOrder": 4
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/a375d60c65624bbba4b9c96c21bb1f09",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/0beb12db7c11428e8abf060706a0a509",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/5046194e4237453ca54715db3a07c4e1",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/60d201fc1ef04904a747fb89cce76cee",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/c6bac0dd4ab945b18e30e4b619ee5da3",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}
