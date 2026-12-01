@@ -99,49 +99,62 @@ The extension `type`s in use across the four packages: `dashboard`, `workspaceVi
 Backoffice UI is built with **`@umbraco-cms/backoffice`** — Umbraco's own design system and component library. It re-exports Lit (so you author standard web components) plus a large library of `<uui-*>` components, contexts, and mixins. Two conventions show up everywhere:
 
 - Components extend `LitElement` wrapped in **`UmbElementMixin`**. The mixin plugs the element into Umbraco's **context API** — a dependency-injection-style system where services are *published* onto a parent element and *consumed* by descendants, rather than imported as singletons.
-- You obtain a service by **consuming its context token**: `consumeContext(TOKEN, callback)` invokes the callback (now, or later, whenever the service becomes available up the tree) with the resolved service. The token that matters most to us is `UMB_AUTH_CONTEXT`, whose service can hand back the current backoffice bearer token.
+- You obtain a service by **consuming its context token**: `consumeContext(TOKEN, callback)` invokes the callback (now, or later, whenever the service becomes available up the tree) with the resolved service, for example the document workspace or the current entity.
 
 ```ts
 import { LitElement, html, customElement } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 
-@customElement("block-restrictions-workspace-view")
-export class BlockRestrictionsWorkspaceView extends UmbElementMixin(LitElement) {
+@customElement("block-grid-restricted")
+export class BlockGridRestrictedElement extends UmbElementMixin(LitElement) {
   constructor() {
     super();
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;                          // guard: don't clobber on disconnect
-      const config = authContext.getOpenApiConfiguration();
-      setAuthConfig({ token: config?.token, baseUrl: config?.base });  // hand the token getter to the API client
+    this.consumeContext(UMB_ENTITY_CONTEXT, (context) => {
+      if (!context) return;                              // also called with undefined on disconnect
+      this.observe(context.unique, (unique) => { /* load restrictions for this node */ });
     });
   }
 }
 ```
 
-`config.token` is itself a *function* that returns a fresh token on each call — the element stashes it via `setAuthConfig` so the API client (below) can call it per request. The `if (!authContext) return` guard matters: the callback also fires with `undefined` when the element disconnects, and skipping that case avoids wiping the stored token mid-session.
+The `if (!context) return` guard matters: the callback also fires with `undefined` when the element disconnects. Elements don't consume `UMB_AUTH_CONTEXT` to call our own APIs any more; that's done once, in the entry point (next section).
 
 Note the Lit import path: most backoffice elements import from `@umbraco-cms/backoffice/external/lit` rather than the bare `lit` package the public site uses, because the backoffice provides Lit at runtime and elements should share that one instance instead of bundling their own. (A few elements in this repo still import bare `lit`; prefer the `/external/lit` path in new code.)
 
 ## Talking to the C# APIs
 
-Most of these extensions are a thin UI over a secured backoffice Management API controller (e.g. `BlockRestrictionApiController`, routed under `/umbraco/.../api/v1` and guarded by `[Authorize(Policy = …)]`). The client side needs to attach the user's backoffice bearer token to every request. The pattern: the element consumes `UMB_AUTH_CONTEXT` and stashes its token getter (the `setAuthConfig` call shown above), and a small fetch wrapper then resolves a fresh token from that getter and adds the `Authorization` header on every call:
+Most of these extensions are a thin UI over a secured backoffice API controller (e.g. `BlockRestrictionApiController`, routed under `/umbraco/.../api/v1` and guarded by `[Authorize(Policy = …)]`). Every `Client/` project calls its controller the same way, following Umbraco 19's extension template.
+
+**The client is generated.** Each project has a `@hey-api/openapi-ts` client in `src/api/`, generated from that project's own OpenAPI document. Run `npm run generate-client` with the site running after you change a controller; the generator empties `src/api/` on every run, so never edit it by hand (anything you write around it, such as error formatting, goes outside `src/api/`). The settings live in `scripts/generate-openapi.js`:
+
+- `throwOnError: true` and `responseStyle: 'fields'`: an SDK call returns `{ data }` on success and throws the error body otherwise, like the backoffice's own HTTP client.
+- `baseUrl: false`: the client uses relative URLs (see the gotcha below).
+
+**It's configured once, in a `backofficeEntryPoint`.** The entry point's `onInit` hands the generated client to the auth context:
 
 ```ts
-async function fetchWithAuth(url: string, options: RequestInit = {}) {
-  const token = await resolveToken();           // calls the getter stashed via setAuthConfig
-  const headers = { "Content-Type": "application/json", ...options.headers };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  return fetch(`${baseUrl}${url}`, { ...options, headers, credentials: "same-origin" });
-}
+// src/entrypoints/entrypoint.ts
+import type { UmbEntryPointOnInit } from "@umbraco-cms/backoffice/extension-api";
+import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { client } from "../api/client.gen.js";
+
+export const onInit: UmbEntryPointOnInit = async (host) => {
+  const authContext = await host.getContext(UMB_AUTH_CONTEXT);
+  authContext?.configureClient(client);
+};
 ```
 
-There are two flavours of client in the repo, and the difference is worth knowing before you add an endpoint:
+`configureClient` sets the base URL and `credentials`, so the request carries the backoffice session cookie (v19 signs backoffice users in with a cookie, so there's no token to attach), and binds the backoffice's default response interceptors: a 401 asks the user to sign in again and then retries the request if it was a GET (other methods aren't retried; the user gets a "Some actions were not completed" warning and has to try again), 403s and 404s are handled, and server notifications show as toasts. Elements then just call the SDK: `const { data } = await getSites();`. They don't consume `UMB_AUTH_CONTEXT` or call `client.setConfig`.
 
-- **Hand-written** ([BlockRestrictions `api/client.ts`](../../src/UmbracoCommunity.BlockRestrictions/Client/src/api/client.ts), [NotFoundTracker `api/not-found-tracker-api.ts`](../../src/Umbraco.Community.NotFoundTracker/Client/src/api/not-found-tracker-api.ts)) — typed functions and DTO interfaces written by hand. Simple, no codegen step, but the types can drift from the C# DTOs if you forget to update both.
-- **Generated** ([Extensions `api/*.gen.ts`](../../src/UmbracoCommunity.Extensions/Client/src/api/)) — produced by `@hey-api/openapi-ts` from the controller's Swagger document via `npm run generate-client`. The C# side is the source of truth; you re-run the generator after changing a controller.
+> **Gotcha: the backoffice doesn't wait for `onInit`.** Umbraco 19.0.0-rc2 creates the entry-point initialiser and renders straight away; only `appEntryPoint`s are awaited (the template's comment says otherwise). An element can therefore send a request before `configureClient` has run. That's why the generator uses `baseUrl: false`: such a request goes to a relative URL on the same server with the session cookie, and only misses the interceptors for that moment.
 
-→ The secured-API side — routing under `/umbraco`, the `AuthorizationPolicies` you decorate with, Swagger registration, and the token-bearing fetch wrapper — is covered by the [backoffice Management API tutorial](../tutorials/foundations/backoffice-management-api-with-auth-policies.md).
+> **Gotcha: the interceptors rewrite error bodies.** Every 403 and 404 body is replaced with a generic ProblemDetails, and a 400, 409 or 5xx body is only kept if it has `type`, `title` *and* `status` (`isProblemDetailsLike`). That shapes the server code:
+> - A message an editor must read goes on a 400 or 409 built with `Problem(title:, detail:, statusCode:)`; `ProblemDetailsFactory` sets `type`. `BadRequest(new ProblemDetails { Title, Detail })` serialises without `type`, so it's thrown away.
+> - Expected outcomes ("no rule yet", "nothing found") are ordinary 200 responses with a body that says so, not 404s, and not empty 204s, which the generated client turns into `{}`.
+> - Every action declares `[ProducesResponseType]`, so the generated types are real rather than `unknown`.
+
+→ The secured-API side — routing under `/umbraco`, the `AuthorizationPolicies` you decorate with and OpenAPI registration — is covered by the [backoffice Management API tutorial](../tutorials/foundations/backoffice-management-api-with-auth-policies.md).
 
 ## Why a separate Vite project each
 
@@ -192,7 +205,8 @@ A `Client/` folder follows this layout (Block Restrictions shown — the others 
 | `src/bundle.manifests.ts` | Bundle entry point — collates every area's `manifests` array |
 | `src/<area>/manifest.ts` | Per-area registrations (`dashboards/`, `property-editors/`, `workspace-views/`, `entity-actions/`, `conditions/`) |
 | `src/<area>/*.element.ts` | The Lit web components those manifests point at |
-| `src/api/` | The typed API client — hand-written (`client.ts`) or generated (`*.gen.ts`) |
+| `src/entrypoints/` | The `backofficeEntryPoint` that configures the API client (Extensions: `src/entry-point.ts`) |
+| `src/api/` | The generated API client (`*.gen.ts`); regenerate with `npm run generate-client`, never edit |
 | `src/**/*.test.ts` | Vitest tests, colocated (BlockRestrictions tests its clipboard translators here) |
 | `vite.config.ts` / `tsconfig.json` | Library-mode build config; TS targets `@umbraco-cms/backoffice/extension-types` |
 | `../wwwroot/App_Plugins/<Name>/` | Build output — the committed bundle Umbraco serves |

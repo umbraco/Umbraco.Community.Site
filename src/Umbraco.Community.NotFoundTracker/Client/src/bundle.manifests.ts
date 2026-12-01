@@ -1,7 +1,9 @@
 import "./dashboards/hits-tab.element.js";
 import "./dashboards/ignore-rules-tab.element.js";
+import { manifests as entrypoints } from "./entrypoints/manifest.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
+  ...entrypoints,
   {
     type: "dashboard",
     alias: "Umbraco.Community.NotFoundTracker.Dashboard",

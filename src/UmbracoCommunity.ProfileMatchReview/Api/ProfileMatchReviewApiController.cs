@@ -21,13 +21,13 @@ public sealed class ProfileMatchReviewApiController : ProfileMatchReviewApiContr
     /// <summary>Whether the signed-in user may review matches; the dashboard uses it to hide itself.</summary>
     [HttpGet("access")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public ActionResult Access() => IsReviewer ? NoContent() : NotReviewer();
 
     /// <summary>Matches in one state (held by default), newest first.</summary>
     [HttpGet("matches")]
     [ProducesResponseType<ProfileMatchListResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ProfileMatchListResponse>> List(
         ProfileMatchState state = ProfileMatchState.Held,
         int skip = 0,
@@ -46,16 +46,16 @@ public sealed class ProfileMatchReviewApiController : ProfileMatchReviewApiContr
     /// <summary>Confirms a match: the source belongs to the member. A later automatic run does not change it.</summary>
     [HttpPost("matches/{id:int}/link")]
     [ProducesResponseType<ProfileMatchResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<ActionResult<ProfileMatchResponse>> Link(int id, CancellationToken ct = default) =>
         DecideAsync(id, ProfileMatchState.Confirmed, ct);
 
     /// <summary>Rejects a match: the source does not belong to the member. A later automatic run does not change it.</summary>
     [HttpPost("matches/{id:int}/reject")]
     [ProducesResponseType<ProfileMatchResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public Task<ActionResult<ProfileMatchResponse>> Reject(int id, CancellationToken ct = default) =>
         DecideAsync(id, ProfileMatchState.Rejected, ct);
 
@@ -76,10 +76,10 @@ public sealed class ProfileMatchReviewApiController : ProfileMatchReviewApiContr
             record.GitHubHandle,
             record.DisplayName,
             record.SourceUrl,
-            record.State.ToString(),
+            record.State,
             record.Confidence,
             record.Signals.Select(s => new MatchSignalResponse(s.Name, s.Detail)).ToList(),
-            record.DecidedBy.ToString(),
+            record.DecidedBy,
             record.DecidedByUserName,
             record.DecidedUtc);
 }

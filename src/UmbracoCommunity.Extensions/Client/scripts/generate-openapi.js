@@ -35,12 +35,21 @@ fetch(swaggerUrl).then(async (response) => {
     input: swaggerUrl,
     output: 'src/api',
     plugins: [
-      ...defaultPlugins,
-      '@hey-api/client-fetch',
+      // Spread defaults so future @hey-api/openapi-ts additions come along automatically,
+      // but filter out @hey-api/sdk because we override its responseStyle below.
+      ...defaultPlugins.filter((plugin) => (typeof plugin === 'string' ? plugin : plugin.name) !== '@hey-api/sdk'),
+      {
+        // Throw on error responses, like the backoffice's own HTTP client, so tryExecute can report them
+        name: '@hey-api/client-fetch',
+        throwOnError: true,
+        // Umbraco 19.0.0-rc2 doesn't wait for a backofficeEntryPoint's onInit before loading other extensions, so a
+        // request that beats configureClient must still go to the same server (relative URL, session cookie) instead
+        // of the dev URL from the OpenAPI document's servers entry.
+        baseUrl: false,
+      },
       {
         name: '@hey-api/sdk',
-        asClass: true,
-        classNameBuilder: '{{name}}Service',
+        responseStyle: 'fields',
       }
     ],
   });

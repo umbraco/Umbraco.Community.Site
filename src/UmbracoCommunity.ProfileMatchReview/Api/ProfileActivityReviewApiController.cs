@@ -31,7 +31,7 @@ public sealed class ProfileActivityReviewApiController : ProfileMatchReviewApiCo
     /// </summary>
     [HttpGet("activity")]
     [ProducesResponseType<ActivityEntryListResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<ActivityEntryListResponse>> List(
         ActivityEntryState state = ActivityEntryState.Verified,
         int skip = 0,
@@ -50,8 +50,8 @@ public sealed class ProfileActivityReviewApiController : ProfileMatchReviewApiCo
     /// <summary>Shows an entry on the member's profile: restores one a moderator removed, or shows a legacy waiting one.</summary>
     [HttpPost("activity/{id:int}/verify")]
     [ProducesResponseType<ActivityEntryResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ActivityEntryResponse>> Verify(int id, CancellationToken ct = default)
     {
         if (!IsReviewer)
@@ -66,9 +66,9 @@ public sealed class ProfileActivityReviewApiController : ProfileMatchReviewApiCo
     /// <summary>Removes an entry from the member's profile, with a note the member can read.</summary>
     [HttpPost("activity/{id:int}/reject")]
     [ProducesResponseType<ActivityEntryResponse>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ActivityEntryResponse>> Reject(int id, [FromBody] RejectActivityEntryRequest request, CancellationToken ct = default)
     {
         if (!IsReviewer)
@@ -100,7 +100,7 @@ public sealed class ProfileActivityReviewApiController : ProfileMatchReviewApiCo
             entry.Url,
             entry.Date,
             entry.Description,
-            entry.State.ToString(),
+            entry.State,
             entry.RejectionReason,
             entry.DecidedByUserName,
             entry.DecidedUtc,

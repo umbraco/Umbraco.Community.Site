@@ -32,6 +32,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpGet("hits")]
+    [ProducesResponseType<HitListResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<HitListResponse>> ListHits(
         [FromQuery(Name = "hostname")] string[]? hostname,
         [FromQuery] byte? status,
@@ -67,6 +68,8 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpGet("hits/{id:int}")]
+    [ProducesResponseType<HitDetail>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<HitDetail>> GetHit(int id, CancellationToken ct)
     {
         var hit = await _hits.GetAsync(id, await _scope.GetCurrentScopeAsync(ct), ct);
@@ -92,6 +95,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpGet("hits/hostnames")]
+    [ProducesResponseType<IReadOnlyList<string>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<string>>> GetHostnames(CancellationToken ct)
     {
         var hosts = await _hits.GetDistinctHostnamesAsync(await _scope.GetCurrentScopeAsync(ct), ct);
@@ -99,6 +103,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpGet("hits/hostname-groups")]
+    [ProducesResponseType<IReadOnlyList<HostnameGroup>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<HostnameGroup>>> GetHostnameGroups(CancellationToken ct)
     {
         var groups = await _hostnameGroups.GetGroupsAsync(await _scope.GetCurrentScopeAsync(ct), ct);
@@ -106,6 +111,8 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpDelete("hits/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteHit(int id, CancellationToken ct)
     {
         var ok = await _hits.DeleteAsync(id, await _scope.GetCurrentScopeAsync(ct), ct);
@@ -113,6 +120,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPost("hits/bulk-delete")]
+    [ProducesResponseType<BulkOpResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<BulkOpResponse>> BulkDeleteHits([FromBody] BulkIdsRequest request, CancellationToken ct)
     {
         var (processed, skipped) = await _hits.BulkDeleteAsync(request.Ids, await _scope.GetCurrentScopeAsync(ct), ct);
@@ -120,6 +128,11 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPost("hits/{id:int}/redirect")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> CreateRedirect(int id, [FromBody] CreateRedirectRequest request, CancellationToken ct)
     {
         var result = await _redirects.CreateRedirectForHitAsync(id, request.TargetContentKey, request.Culture, await _scope.GetCurrentScopeAsync(ct), ct);
@@ -128,14 +141,25 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
         {
             RedirectResultKind.Ok => NoContent(),
             RedirectResultKind.HitNotFound => NotFound(),
-            RedirectResultKind.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { reason = result.Reason }),
-            RedirectResultKind.TargetContentNotFound => BadRequest(new { reason = "Target content not found." }),
-            RedirectResultKind.TargetContentNotAccessible => StatusCode(StatusCodes.Status403Forbidden, new { reason = result.Reason }),
-            _ => StatusCode(StatusCodes.Status500InternalServerError, new { reason = result.Reason ?? "Redirect failed." }),
+            RedirectResultKind.Forbidden => Problem(
+                title: "No access to this site", detail: result.Reason, statusCode: StatusCodes.Status403Forbidden),
+            RedirectResultKind.TargetContentNotFound => Problem(
+                title: "Target content not found",
+                detail: "The page you picked isn't published, so it can't be a redirect target.",
+                statusCode: StatusCodes.Status400BadRequest),
+            RedirectResultKind.TargetContentNotAccessible => Problem(
+                title: "No access to the target content", detail: result.Reason, statusCode: StatusCodes.Status403Forbidden),
+            _ => Problem(
+                title: "Redirect failed", detail: result.Reason, statusCode: StatusCodes.Status500InternalServerError),
         };
     }
 
     [HttpPost("hits/{id:int}/ignore")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateIgnoreFromHit(
         int id, [FromBody] CreateIgnoreRuleRequest request, CancellationToken ct)
     {
@@ -150,12 +174,8 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
             new CreateIgnoreRuleInput(request.Path, (IgnoreMatchType)request.MatchType, request.Hostname, request.Note),
             scope, ct);
 
-        if (ruleResult.Result == IgnoreRuleMutationResult.Forbidden)
-            return StatusCode(StatusCodes.Status403Forbidden, new { reason = ruleResult.Reason });
-        if (ruleResult.Result == IgnoreRuleMutationResult.Conflict)
-            return Conflict(new { reason = ruleResult.Reason });
-        if (ruleResult.Result == IgnoreRuleMutationResult.InvalidInput)
-            return BadRequest(new { reason = ruleResult.Reason });
+        if (ruleResult.Result != IgnoreRuleMutationResult.Ok)
+            return MapMutation(ruleResult);
 
         // Delete the hit — the editor's intent ("ignore this URL") means stop showing it.
         // The ignore rule prevents future recording; deleting the existing row clears it now.
@@ -165,6 +185,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPost("hits/bulk-ignore")]
+    [ProducesResponseType<BulkOpResponse>(StatusCodes.Status200OK)]
     public async Task<ActionResult<BulkOpResponse>> BulkIgnoreHits([FromBody] BulkIgnoreRequest request, CancellationToken ct)
     {
         var scope = await _scope.GetCurrentScopeAsync(ct);
@@ -197,6 +218,7 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpGet("ignore-rules")]
+    [ProducesResponseType<IReadOnlyList<IgnoreRuleItem>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<IgnoreRuleItem>>> ListIgnoreRules(CancellationToken ct)
     {
         var rules = await _rules.ListAsync(await _scope.GetCurrentScopeAsync(ct), ct);
@@ -204,6 +226,10 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPost("ignore-rules")]
+    [ProducesResponseType<IgnoreRuleItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> CreateIgnoreRule([FromBody] CreateIgnoreRuleRequest request, CancellationToken ct)
     {
         var result = await _rules.CreateAsync(
@@ -214,6 +240,11 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPut("ignore-rules/{id:int}")]
+    [ProducesResponseType<IgnoreRuleItem>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> UpdateIgnoreRule(int id, [FromBody] UpdateIgnoreRuleRequest request, CancellationToken ct)
     {
         var result = await _rules.UpdateAsync(id,
@@ -224,6 +255,10 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpDelete("ignore-rules/{id:int}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> DeleteIgnoreRule(int id, CancellationToken ct)
     {
         var result = await _rules.DeleteAsync(id, await _scope.GetCurrentScopeAsync(ct), ct);
@@ -231,12 +266,17 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     }
 
     [HttpPost("ignore-rules/reseed-auto-preset")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ReseedAutoPreset(CancellationToken ct)
     {
         var scope = await _scope.GetCurrentScopeAsync(ct);
         if (!scope.HasFullAccess)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, new { reason = "Full access required." });
+            return Problem(
+                title: "Full access required",
+                detail: "Re-seeding the auto-preset needs access to every site.",
+                statusCode: StatusCodes.Status403Forbidden);
         }
         await _seedingService.SeedAndReconcileAsync(ct);
         return NoContent();
@@ -246,10 +286,19 @@ public sealed class NotFoundTrackerApiController : NotFoundTrackerApiControllerB
     {
         IgnoreRuleMutationResult.Ok => m.Entity is null ? NoContent() : Ok(MapRule(m.Entity)),
         IgnoreRuleMutationResult.NotFound => NotFound(),
-        IgnoreRuleMutationResult.Forbidden => StatusCode(StatusCodes.Status403Forbidden, new { reason = m.Reason }),
-        IgnoreRuleMutationResult.Conflict => Conflict(new { reason = m.Reason }),
-        IgnoreRuleMutationResult.InvalidInput => BadRequest(new { reason = m.Reason }),
-        _ => StatusCode(StatusCodes.Status500InternalServerError),
+        // The backoffice replaces 403 bodies with its own generic permissions message, so the
+        // detail here only reaches API callers outside the backoffice.
+        IgnoreRuleMutationResult.Forbidden => Problem(
+            title: "Not allowed", detail: m.Reason, statusCode: StatusCodes.Status403Forbidden),
+        IgnoreRuleMutationResult.ReadOnly => Problem(
+            title: "Rule is read-only", detail: m.Reason, statusCode: StatusCodes.Status409Conflict),
+        IgnoreRuleMutationResult.Conflict => Problem(
+            title: "Ignore rule already exists",
+            detail: m.Reason ?? "An ignore rule with this hostname, match type, and path already exists.",
+            statusCode: StatusCodes.Status409Conflict),
+        IgnoreRuleMutationResult.InvalidInput => Problem(
+            title: "Invalid ignore rule", detail: m.Reason, statusCode: StatusCodes.Status400BadRequest),
+        _ => Problem(title: "Ignore rule change failed", statusCode: StatusCodes.Status500InternalServerError),
     };
 
     private static IgnoreRuleItem MapRule(NotFoundIgnoreRuleEntity r) => new()

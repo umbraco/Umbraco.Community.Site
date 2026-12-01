@@ -23,7 +23,7 @@
  * ## Architecture
  *
  * The overall architecture is identical to block-grid-restricted.element.ts:
- * - Consumes UMB_AUTH_CONTEXT and UMB_ENTITY_CONTEXT
+ * - Consumes UMB_ENTITY_CONTEXT (the API client is authenticated by the entry point)
  * - Calls the allowed-blocks API to resolve restrictions
  * - Creates the native element imperatively in Light DOM
  * - Proxies value changes back to Umbraco's property system
@@ -39,7 +39,6 @@ import {
   property,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_ENTITY_CONTEXT, UMB_PARENT_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
@@ -47,7 +46,7 @@ import type {
   UmbPropertyEditorUiElement,
   UmbPropertyEditorConfigCollection,
 } from "@umbraco-cms/backoffice/property-editor";
-import { setAuthConfig, getAllowedBlocks, type AllowedBlocksResponse } from "../../api/client.js";
+import { getAllowedBlocksByNodeKey, type AllowedBlocksResponse } from "../../api/index.js";
 
 /**
  * Custom element registration for the restricted Block List property editor.
@@ -80,9 +79,6 @@ export default class BlockListRestrictedElement
 
   /** The parent node key — fallback for new content (see block-grid-restricted). */
   private _parentKey: string | undefined;
-
-  /** Whether the auth context has been consumed and the API client configured. */
-  private _authReady = false;
 
   /**
    * Whether this element is in a content editing context (Content section).
@@ -133,24 +129,11 @@ export default class BlockListRestrictedElement
   }
 
   /**
-   * Constructor — sets up context consumers for auth and entity contexts.
-   * See block-grid-restricted.element.ts for detailed explanation of the
-   * dual-context consumption pattern.
+   * Constructor — sets up the context consumers (entity, document workspace, parent entity).
+   * See block-grid-restricted.element.ts for a detailed explanation.
    */
   constructor() {
     super();
-
-    // Consume auth context to configure the API client (the auth cookie is sent with the request).
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      const config = authContext.getOpenApiConfiguration();
-      setAuthConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
-      this._authReady = true;
-      this._tryLoad();
-    });
 
     // Consume entity context to get the content node's unique key.
     this.consumeContext(UMB_ENTITY_CONTEXT, (context) => {
@@ -181,7 +164,7 @@ export default class BlockListRestrictedElement
     this.consumeContext(UMB_PARENT_ENTITY_CONTEXT, (parentContext) => {
       if (!parentContext) return;
       // Observed, not read once: for new content the parent is often set after this context
-      // resolves, and without it the server can't find the inherited rule (404, all blocks shown).
+      // resolves, and without it the server can't find the inherited rule (no restrictions, all blocks shown).
       this.observe(parentContext.parent, (parent) => {
         if (!parent) return;
         const parentKey = parent.unique ?? undefined;
@@ -289,14 +272,14 @@ export default class BlockListRestrictedElement
   }
 
   /**
-   * Guards the API call until auth, entity key, and content context are all available.
+   * Guards the API call until the entity key and content context are both available.
    * The content context check ensures we only call the API when editing content
    * (Content section), not when the property editor is instantiated in Settings.
    */
   private _tryLoad() {
-    if (!this._authReady || !this._entityKey || !this._isContentContext) return;
+    if (!this._entityKey || !this._isContentContext) return;
     // A new node isn't on the server yet, so the lookup needs its parent: wait for it rather than
-    // asking without it (a 404) and asking again once it arrives.
+    // asking without it (which answers "no restrictions") and asking again once it arrives.
     if (this._isNew === undefined || (this._isNew && !this._parentKnown)) return;
 
     // Several contexts call in here; only ask again when what we'd ask for has changed.
@@ -319,11 +302,14 @@ export default class BlockListRestrictedElement
 
     try {
       // Pass content type key and parent key as fallback context for new content.
-      this._restrictionInfo = await getAllowedBlocks(
-        this._entityKey,
-        this._contentTypeKey,
-        this._parentKey,
-      );
+      const { data } = await getAllowedBlocksByNodeKey({
+        path: { nodeKey: this._entityKey },
+        query: {
+          contentTypeKey: this._contentTypeKey || undefined,
+          parentKey: this._parentKey || undefined,
+        },
+      });
+      this._restrictionInfo = data;
     } catch (error) {
       console.error("Failed to load block restrictions, showing all blocks:", error);
       this._restrictionInfo = null;

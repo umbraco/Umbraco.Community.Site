@@ -32,20 +32,23 @@ public sealed class ExternalMemberMigrationApiController : UmbracoCommunityExten
 
     [HttpPost("members/external-migration/run")]
     [ProducesResponseType<ExternalMemberMigrationReport>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ExternalMemberMigrationReport>> Run(
         [FromQuery] bool confirm = false,
         [FromQuery] int? limit = null)
     {
         if (!confirm)
         {
-            return BadRequest("This deletes content-based members and recreates them as external members. Run the plan first, then pass confirm=true.");
+            return Problem(
+                title: "Confirmation required",
+                detail: "This deletes content-based members and recreates them as external members. Run the plan first, then pass confirm=true.",
+                statusCode: StatusCodes.Status400BadRequest);
         }
 
         if (limit is <= 0)
         {
-            return BadRequest("limit must be a positive number.");
+            return Problem(title: "Invalid limit", detail: "limit must be a positive number.", statusCode: StatusCodes.Status400BadRequest);
         }
 
         try
@@ -55,7 +58,7 @@ public sealed class ExternalMemberMigrationApiController : UmbracoCommunityExten
         }
         catch (ExternalMemberMigrationAlreadyRunningException ex)
         {
-            return Conflict(ex.Message);
+            return Problem(title: "Migration already running", detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
         }
     }
 }

@@ -16,25 +16,24 @@ import {
   state,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   UMB_NOTIFICATION_CONTEXT,
   type UmbNotificationContext,
 } from "@umbraco-cms/backoffice/notification";
 import {
-  setAuthConfig,
-  previewFileImport,
-  applyFileImport,
-  deleteRule,
-  exportRuleToFile,
-  exportDbRulesZip,
-  exportDiskFilesZip,
-  uploadZip,
-  type FileImportPreviewResponse,
+  deleteRulesByDocTypeKey,
+  getFileImportExportDb,
+  getFileImportExportFiles,
+  getFileImportPreview,
+  postFileImportApply,
+  postFileImportExportRuleByDocTypeKey,
+  postFileImportUpload,
   type FileImportApplyResponse,
-  type FileImportRuleChange,
   type FileImportOrphanedRule,
-} from "../api/client.js";
+  type FileImportPreviewResponse,
+  type FileImportRuleChange,
+} from "../api/index.js";
+import { describeApiError } from "../utils/describe-api-error.js";
 
 type ViewState = "initial" | "preview" | "applied";
 
@@ -57,14 +56,6 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   constructor() {
     super();
 
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      setAuthConfig({
-        baseUrl: authContext.getOpenApiConfiguration().base,
-        credentials: authContext.getOpenApiConfiguration().credentials as RequestCredentials,
-      });
-    });
-
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (ctx) => {
       this._notificationContext = ctx;
     });
@@ -73,11 +64,11 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _loadPreview() {
     this._loading = true;
     try {
-      this._preview = await previewFileImport();
+      this._preview = (await getFileImportPreview()).data;
       this._viewState = "preview";
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to load preview: ${e}` },
+        data: { message: `Failed to load preview: ${describeApiError(e)}` },
       });
     } finally {
       this._loading = false;
@@ -87,14 +78,14 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _applyImport() {
     this._applying = true;
     try {
-      this._result = await applyFileImport();
+      this._result = (await postFileImportApply()).data;
       this._viewState = "applied";
       this._notificationContext?.peek("positive", {
         data: { message: "File import applied successfully." },
       });
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to apply import: ${e}` },
+        data: { message: `Failed to apply import: ${describeApiError(e)}` },
       });
     } finally {
       this._applying = false;
@@ -104,7 +95,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _deleteOrphanedRule(rule: FileImportOrphanedRule) {
     this._busyOrphanKeys = new Set([...this._busyOrphanKeys, rule.documentTypeKey]);
     try {
-      await deleteRule(rule.documentTypeKey);
+      await deleteRulesByDocTypeKey({ path: { docTypeKey: rule.documentTypeKey } });
       this._notificationContext?.peek("positive", {
         data: { message: `Deleted rule for "${rule.alias}".` },
       });
@@ -112,7 +103,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
       await this._loadPreview();
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to delete rule: ${e}` },
+        data: { message: `Failed to delete rule: ${describeApiError(e)}` },
       });
     } finally {
       const next = new Set(this._busyOrphanKeys);
@@ -124,7 +115,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _saveOrphanedRuleToFile(rule: FileImportOrphanedRule) {
     this._busyOrphanKeys = new Set([...this._busyOrphanKeys, rule.documentTypeKey]);
     try {
-      await exportRuleToFile(rule.documentTypeKey);
+      await postFileImportExportRuleByDocTypeKey({ path: { docTypeKey: rule.documentTypeKey } });
       this._notificationContext?.peek("positive", {
         data: { message: `Saved "${rule.alias}.json" to disk.` },
       });
@@ -132,7 +123,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
       await this._loadPreview();
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to save file: ${e}` },
+        data: { message: `Failed to save file: ${describeApiError(e)}` },
       });
     } finally {
       const next = new Set(this._busyOrphanKeys);
@@ -157,12 +148,12 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _exportDb() {
     this._exportingDb = true;
     try {
-      const blob = await exportDbRulesZip();
+      const { data: blob } = await getFileImportExportDb();
       const date = new Date().toISOString().slice(0, 10);
       this._downloadBlob(blob, `block-restrictions-db-${date}.zip`);
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to export DB rules: ${e}` },
+        data: { message: `Failed to export DB rules: ${describeApiError(e)}` },
       });
     } finally {
       this._exportingDb = false;
@@ -172,12 +163,12 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
   private async _exportFiles() {
     this._exportingFiles = true;
     try {
-      const blob = await exportDiskFilesZip();
+      const { data: blob } = await getFileImportExportFiles();
       const date = new Date().toISOString().slice(0, 10);
       this._downloadBlob(blob, `block-restrictions-files-${date}.zip`);
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to export disk files: ${e}` },
+        data: { message: `Failed to export disk files: ${describeApiError(e)}` },
       });
     } finally {
       this._exportingFiles = false;
@@ -193,7 +184,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
 
     this._uploading = true;
     try {
-      const result = await uploadZip(file);
+      const { data: result } = await postFileImportUpload({ body: { file } });
       if (result.errors.length > 0) {
         this._notificationContext?.peek("warning", {
           data: {
@@ -211,7 +202,7 @@ export class FileImportDashboardElement extends UmbElementMixin(LitElement) {
       await this._loadPreview();
     } catch (e) {
       this._notificationContext?.peek("danger", {
-        data: { message: `Failed to upload zip: ${e}` },
+        data: { message: `Failed to upload zip: ${describeApiError(e)}` },
       });
     } finally {
       this._uploading = false;

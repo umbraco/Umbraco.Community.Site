@@ -24,7 +24,7 @@ public sealed class DeletedAccountsApiController : ProfileMatchReviewApiControll
     /// <summary>Every deleted account still to be dealt with, newest first.</summary>
     [HttpGet("deleted-accounts")]
     [ProducesResponseType<IReadOnlyList<DeletedAccountResponse>>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<DeletedAccountResponse>>> List(CancellationToken ct = default)
     {
         if (!IsReviewer)
@@ -39,8 +39,8 @@ public sealed class DeletedAccountsApiController : ProfileMatchReviewApiControll
     /// <summary>Removes a deleted account from the list, once it has been removed from the external platform.</summary>
     [HttpDelete("deleted-accounts/{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Remove(int id, CancellationToken ct = default)
     {
         if (!IsReviewer)

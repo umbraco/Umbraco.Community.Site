@@ -1,0 +1,68 @@
+# Tuned for as few pull requests as possible:
+#   - Security fixes: grouped into one PR instead of one per package (for
+#     npm possibly one per directory). GitHub caps open security PRs at a
+#     fixed 10 per ecosystem; that number can't be configured.
+#   - Version updates: at most one PR a week per ecosystem (NuGet, npm,
+#     GitHub Actions), minor and patch only, Umbraco.* packages included.
+#   - Major upgrades are left out of version updates and done by hand.
+#     Security fixes still come through even when they need a major, because
+#     `allow` update-types only applies to version updates. (`ignore` would
+#     also suppress security updates, so the major filter lives in `allow`.)
+#   - A bump of Umbraco.* packages doesn't regenerate the Deploy schema
+#     files: run `tools/upgrade-umbraco export-schema` on that PR's branch
+#     before merging it.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+    open-pull-requests-limit: 1
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directories:
+      - /src/Umbraco.Community.FormsSpamGuard/Client
+      - /src/Umbraco.Community.NotFoundTracker/Client
+      - /src/UmbracoCommunity.BlockRestrictions/Client
+      - /src/UmbracoCommunity.BlogAnnouncements/Client
+      - /src/UmbracoCommunity.Extensions/Client
+      - /src/UmbracoCommunity.ProfileMatchReview/Client
+      - /src/UmbracoCommunity.SearchTracker/Client
+      - /src/UmbracoCommunity.StaticAssets
+      - /tests/visual
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-minor
+          - version-update:semver-patch
+    open-pull-requests-limit: 1
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 1
+    groups:
+      actions:
+        patterns: ["*"]

@@ -3,14 +3,15 @@ import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import type { UmbNotificationContext } from "@umbraco-cms/backoffice/notification";
-import { ProfileMatchReviewApi } from "./api/profile-match-review-api.js";
-import type { DeletedAccount } from "./api/profile-match-review-types.js";
+import { deleteDeletedAccountsById, getDeletedAccounts } from "../../api/sdk.gen.js";
+import type { DeletedAccountResponse as DeletedAccount } from "../../api/types.gen.js";
+import { apiErrorMessage } from "./api-error.js";
 
 /**
  * The members who deleted their account from the account page. Everything the site stored about them is already gone,
  * but the external content platform isn't told, so each one waits here (GitHub handle, the platform's profile id when
- * known, when they deleted it) for a moderator to remove them there by hand, then remove them from this list. The parent
- * dashboard sets up the API auth before this is shown.
+ * known, when they deleted it) for a moderator to remove them there by hand, then remove them from this list. The API
+ * client is configured by the entry point.
  */
 @customElement("profile-deleted-accounts-panel")
 export class ProfileDeletedAccountsPanelElement extends UmbElementMixin(LitElement) {
@@ -37,9 +38,9 @@ export class ProfileDeletedAccountsPanelElement extends UmbElementMixin(LitEleme
     this.loading = true;
     this.error = undefined;
     try {
-      this.items = await ProfileMatchReviewApi.listDeletedAccounts();
+      this.items = (await getDeletedAccounts()).data;
     } catch (e) {
-      this.error = e instanceof Error ? e.message : String(e);
+      this.error = apiErrorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -60,11 +61,11 @@ export class ProfileDeletedAccountsPanelElement extends UmbElementMixin(LitEleme
 
     this.busyId = account.id;
     try {
-      await ProfileMatchReviewApi.removeDeletedAccount(account.id);
+      await deleteDeletedAccountsById({ path: { id: account.id } });
       this.#notifications?.peek("positive", { data: { message: `@${account.handle} removed from the list.` } });
       await this.#load();
     } catch (e) {
-      this.#notifications?.peek("danger", { data: { message: e instanceof Error ? e.message : String(e) } });
+      this.#notifications?.peek("danger", { data: { message: apiErrorMessage(e) } });
     } finally {
       this.busyId = undefined;
     }

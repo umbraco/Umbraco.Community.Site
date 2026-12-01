@@ -137,25 +137,15 @@ render() {
 
 ### Step 3 — Resolve the restriction (and only in the right place)
 
-The element consumes four contexts in the constructor. They resolve in any order, so each one calls a shared `_tryLoad()` guard that fires the API call once all the prerequisites are present:
+The element consumes three contexts in the constructor. They resolve in any order, so each one calls a shared `_tryLoad()` guard that fires the API call once all the prerequisites are present:
 
 | Context | What it gives us | Why |
 | --- | --- | --- |
-| `UMB_AUTH_CONTEXT` | OpenAPI config (token, base URL) | Configures the API client for the authenticated call |
 | `UMB_ENTITY_CONTEXT` | the node's `unique` (GUID) | The key the server resolves restrictions against |
-| `UMB_DOCUMENT_WORKSPACE_CONTEXT` | content-type key; *and its mere presence* | Only exists in the **Content** section — confirms we're editing content, not previewing a doc type in Settings |
+| `UMB_DOCUMENT_WORKSPACE_CONTEXT` | content-type key, whether the node is new; *and its mere presence* | Only exists in the **Content** section — confirms we're editing content, not previewing a doc type in Settings |
 | `UMB_PARENT_ENTITY_CONTEXT` | parent node key | Fallback for **new** content, where the node has no tree position yet |
 
 ```ts
-// Auth: hand the token getter to our API client, then mark auth ready.
-this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-  if (!authContext) return;
-  const config = authContext.getOpenApiConfiguration();
-  setAuthConfig({ token: config?.token, baseUrl: config?.base });
-  this._authReady = true;
-  this._tryLoad();
-});
-
 // Entity: observe (not read once) — the same editor instance can be reused for another node.
 this.consumeContext(UMB_ENTITY_CONTEXT, (context) => {
   if (!context) return;
@@ -165,20 +155,25 @@ this.consumeContext(UMB_ENTITY_CONTEXT, (context) => {
 });
 
 private _tryLoad() {
-  if (this._authReady && this._entityKey && this._isContentContext) {
-    this._loadRestrictions();
-  }
+  if (!this._entityKey || !this._isContentContext) return;
+  // A new node needs its parent for the lookup, so wait for it rather than ask twice.
+  if (this._isNew === undefined || (this._isNew && !this._parentKnown)) return;
+  this._loadRestrictions();   // the real code also skips a request identical to the last one
 }
 ```
 
-(`setAuthConfig` and `getAllowedBlocks` come from the package's own typed API client — a thin fetch wrapper over the secured `/allowed-blocks/{nodeKey}` backoffice endpoint that does the tree walk. The [backoffice primer](../../primers/backoffice.md#talking-to-the-c-apis) covers that auth-token-to-fetch handover.)
+There's no auth context in that list. An earlier version consumed `UMB_AUTH_CONTEXT` here too, copied the bearer-token getter into a hand-written fetch client and held the load back until it arrived. Umbraco 19 signs backoffice users in with a cookie, and the package now uses a client generated from its OpenAPI document that the backoffice entry point configures once with `authContext.configureClient(client)`, so the element has nothing to set up. The element calls the generated `getAllowedBlocksByNodeKey` from `src/api/` directly; that's the secured `/allowed-blocks/{nodeKey}` endpoint that does the tree walk, and it answers "no restrictions" (rather than a 404) when nothing applies. The [backoffice primer](../../primers/backoffice.md#talking-to-the-c-apis) covers the entry point, including why a request that beats it still works.
 
 The `_isContentContext` check (set when `UMB_DOCUMENT_WORKSPACE_CONTEXT` resolves) is what stops the editor firing API calls when it's instantiated outside content editing. The fetch itself passes the content-type and parent keys as fallback context so the server can resolve restrictions for a node that doesn't exist in the tree yet:
 
 ```ts
 private async _loadRestrictions() {
   try {
-    this._restrictionInfo = await getAllowedBlocks(this._entityKey, this._contentTypeKey, this._parentKey);
+    const { data } = await getAllowedBlocksByNodeKey({
+      path: { nodeKey: this._entityKey },
+      query: { contentTypeKey: this._contentTypeKey || undefined, parentKey: this._parentKey || undefined },
+    });
+    this._restrictionInfo = data;
   } catch (error) {
     console.error("Failed to load block restrictions, showing all blocks:", error);
     this._restrictionInfo = null;     // fail open

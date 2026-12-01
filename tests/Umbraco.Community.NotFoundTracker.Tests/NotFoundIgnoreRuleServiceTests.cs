@@ -91,7 +91,7 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_ConfigSeeded_rule_is_Forbidden_for_everyone()
+    public async Task Update_ConfigSeeded_rule_is_ReadOnly_for_everyone()
     {
         using (var ctx = Ctx())
         {
@@ -106,8 +106,29 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
 
         var result = await Build().UpdateAsync(id, new UpdateIgnoreRuleInput("/bar", IgnoreMatchType.Exact, null, null), FullAccess(), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Forbidden);
+        result.Result.Should().Be(IgnoreRuleMutationResult.ReadOnly);
         result.Reason.Should().Contain("ConfigSeeded");
+    }
+
+    [Fact]
+    public async Task Delete_ConfigSeeded_rule_is_ReadOnly_for_everyone()
+    {
+        using (var ctx = Ctx())
+        {
+            ctx.NotFoundIgnoreRules.Add(new NotFoundIgnoreRuleEntity
+            {
+                Hostname = null, Path = "/foo", MatchType = IgnoreMatchType.Exact,
+                Source = IgnoreRuleSource.ConfigSeeded,
+            });
+            await ctx.SaveChangesAsync();
+        }
+        var id = (await Ctx().NotFoundIgnoreRules.SingleAsync()).Id;
+
+        var result = await Build().DeleteAsync(id, FullAccess(), default);
+
+        result.Result.Should().Be(IgnoreRuleMutationResult.ReadOnly);
+        result.Reason.Should().Contain("ConfigSeeded");
+        (await Ctx().NotFoundIgnoreRules.CountAsync()).Should().Be(1);
     }
 
     [Fact]

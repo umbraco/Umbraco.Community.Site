@@ -112,6 +112,7 @@ The diff in that same commit is the clearest "before and after" you'll find — 
 ```csharp
 [HttpGet("allowed-blocks/{nodeKey:guid}")]
 [ResponseCache(Duration = 60, Location = ResponseCacheLocation.Client)]
+[ProducesResponseType<AllowedBlocksResponse>(StatusCodes.Status200OK)]
 public async Task<IActionResult> GetAllowedBlocks(
     Guid nodeKey, [FromQuery] Guid? contentTypeKey = null, [FromQuery] Guid? parentKey = null)
 {
@@ -120,8 +121,8 @@ public async Task<IActionResult> GetAllowedBlocks(
     {
         result = await _service.ResolveForNewContentAsync(contentTypeKey, parentKey);
     }
-    if (result == null) return NotFound();
-    return Ok(result);
+    // Nothing to resolve from: no restrictions apply (fail-open).
+    return Ok(result ?? new AllowedBlocksResponse { HasRestrictions = false });
 }
 ```
 
@@ -129,11 +130,16 @@ This is the endpoint the restricted property editors call on load, and its fallb
 
 ```csharp
 [HttpPost("file-import/upload")]
+[ProducesResponseType<FileUploadResponse>(StatusCodes.Status200OK)]
+[ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
 public IActionResult UploadZip(IFormFile file)
 {
     if (file == null || file.Length == 0)
     {
-        return BadRequest("No file uploaded.");
+        return Problem(
+            title: "No file uploaded",
+            detail: "Choose a .zip file of block restriction rules, then upload it again.",
+            statusCode: StatusCodes.Status400BadRequest);
     }
     using var stream = file.OpenReadStream();
     var result = _service.ImportZipToFiles(stream);
@@ -141,7 +147,9 @@ public IActionResult UploadZip(IFormFile file)
 }
 ```
 
-`[ApiController]` (from Step 1's attributes) infers form-body binding for a plain `IFormFile` parameter automatically — no `[FromForm]` needed. This is also the one explicit `BadRequest` in the whole controller; every other action either succeeds, `Ok()`s an empty/found result, or `NotFound()`s.
+`[ApiController]` (from Step 1's attributes) infers form-body binding for a plain `IFormFile` parameter automatically — no `[FromForm]` needed.
+
+The shape of those responses is set by the client, not by taste. The backoffice's response interceptors (Step 6) replace the body of every 403 and 404 with a generic ProblemDetails, and keep a 400, 409 or 5xx body only if it has `type`, `title` *and* `status`. `BadRequest(new ProblemDetails { Title, Detail })` serialises without `type`, so the editor would never see its message; `Problem(...)` goes through `ProblemDetailsFactory`, which fills `type` in. Hence the conventions in this controller: a message the editor must read goes on a 400 or 409 via `Problem(...)`; an expected outcome (no rule, nothing to resolve) is a normal 200 whose body says so, rather than a 404 or an empty 204 that the generated client turns into `{}`; and every action declares `[ProducesResponseType]`, because those attributes are what the generated TypeScript types come from.
 
 ### Step 5 — Two different kinds of "discovery," easy to conflate
 
@@ -149,36 +157,30 @@ Nothing registers this controller with ASP.NET Core routing beyond the attribute
 
 Don't confuse that with `AddComposers()` in `Program.cs` — that's Umbraco's *own* startup-hook discovery, scanning loaded assemblies for `IComposer` implementations (like `BlockRestrictionComposer`, which is where Step 3's OpenAPI registration and the package's DI registrations live) and running them at boot. Two different discovery mechanisms, from two different frameworks, that happen to both "just work" for the same RCL for unrelated reasons.
 
-### Step 6 — The typed client, and the one call site that deliberately skips it
+### Step 6 — The generated client, configured once
 
-[`client.ts`](../../../src/UmbracoCommunity.BlockRestrictions/Client/src/api/client.ts) is the hand-written flavour the [backoffice primer](../../primers/backoffice.md#talking-to-the-c-apis) already sketches — a module-level `_authConfig` set once via `setAuthConfig()` (called from a Lit element consuming `UMB_AUTH_CONTEXT`), and every request going through:
+The browser side doesn't hand-write any of this. [`src/api/`](../../../src/UmbracoCommunity.BlockRestrictions/Client/src/api/) is a `@hey-api/openapi-ts` client generated from Step 3's OpenAPI document by `npm run generate-client` (with the site running), so routes, parameters and response types all come from the controller and can't drift. The generator settings in `scripts/generate-openapi.js` follow Umbraco 19's extension template — `throwOnError: true` and `responseStyle: 'fields'`, so a call returns `{ data }` or throws the error body — plus `baseUrl: false`.
+
+The client is configured once, in the package's `backofficeEntryPoint` ([`entrypoints/entrypoint.ts`](../../../src/UmbracoCommunity.BlockRestrictions/Client/src/entrypoints/entrypoint.ts)):
 
 ```typescript
-const API_BASE = "/umbraco/umbracocommunityblockrestrictions/api/v1";
-
-async function fetchWithAuth(url: string, options: RequestInit = {}): Promise<Response> {
-  const token = await resolveToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
-  };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-  return fetch(`${_authConfig.baseUrl ?? ""}${url}`, {
-    ...options, headers, credentials: _authConfig.credentials ?? "same-origin",
-  });
-}
+export const onInit: UmbEntryPointOnInit = async (host) => {
+  const authContext = await host.getContext(UMB_AUTH_CONTEXT);
+  authContext?.configureClient(client);
+};
 ```
 
-`API_BASE` is hand-kept in sync with Step 1's `[BackOfficeRoute(...)]` string — there's no build-time check that they agree, which is exactly the drift risk the backoffice primer flags for hand-written clients over generated ones.
+`configureClient` sets the base URL and `credentials` (v19 signs backoffice users in with a cookie, so there's no token to attach) and binds the backoffice's default response interceptors: re-login on a 401 (retrying GET requests afterwards; other methods get a "try again" warning), handling for 403 and 404, and server notifications shown as toasts. Those interceptors are what Step 4's response conventions are written for.
 
-`uploadZip` deliberately doesn't go through `fetchWithAuth`, and the reason is a one-line comment worth internalising: it needs to *omit* `Content-Type` entirely so the browser can set the multipart form boundary itself. A generic wrapper that always sets `Content-Type: application/json` would silently break every file upload.
+Two things are worth knowing:
 
-(Extensions' package takes the other approach entirely — a generated client from `@hey-api/openapi-ts`, wired to `UMB_AUTH_CONTEXT` at each call site instead of a shared module-level config. The [backoffice primer](../../primers/backoffice.md#talking-to-the-c-apis) covers that contrast; this tutorial won't repeat it.)
+- **The backoffice doesn't wait for `onInit`.** Umbraco 19.0.0-rc2 renders straight after creating the entry-point initialiser (only `appEntryPoint`s are awaited), whatever the template's comment says. A request from an element can beat `configureClient`. With `baseUrl: false` it still goes to a relative URL on the same server with the session cookie; it only misses the interceptors for that moment.
+- **This replaced a hand-written client.** The package used to have a fetch wrapper in `api/client.ts`: each element consumed `UMB_AUTH_CONTEXT` and passed its bearer-token getter to `setAuthConfig()`, and every request added an `Authorization` header (except the zip upload, which had to skip the wrapper so the browser could set the multipart boundary). It kept `API_BASE` in sync with `[BackOfficeRoute]` by hand and its DTO types in sync with the C# ones by hand. The generated client removes both drift risks, handles multipart for `IFormFile` parameters itself, and gets the same 401/notification behaviour as Umbraco's own API calls. All six `Client/` projects now work this way.
 
 ## Alternatives we considered
 
 - **Consuming Umbraco's own Management API surface instead of a custom controller.** Viable for anything Umbraco already models — content, media, users. Not viable here: block restriction rules, 404 hit logs, and Discord announcement runs are domain data Umbraco's API has no concept of. A custom controller is the only option once your data isn't Umbraco's own.
-- **A generated TypeScript client instead of the hand-written one.** Covered above and in the backoffice primer — a real trade-off (codegen sync vs. hand-maintained drift risk), not a wrong choice either way.
+- **Keeping the hand-written fetch client.** It worked and needed no codegen step, but its types and route prefix drifted from the controller unless someone updated both, and it missed the backoffice's 401 and notification handling. The generated client (Step 6) costs a `npm run generate-client` after each controller change.
 - **Splitting auth by risk** — looser policies for read-only lookups (`element-types`, `block-data-types`) than for the write endpoints. Not what shipped: every action in every one of this repo's four custom API packages uses the same `SectionAccessContent` policy, uniformly. One policy, one thing to reason about, at the cost of not being able to expose read-only data more broadly without opening the whole controller.
 
 ## Trade-offs and known limits

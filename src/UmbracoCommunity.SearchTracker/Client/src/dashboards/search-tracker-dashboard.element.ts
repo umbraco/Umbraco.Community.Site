@@ -1,19 +1,19 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { umbConfirmModal } from "@umbraco-cms/backoffice/modal";
-import { SearchTrackerApi, setAuthConfig } from "../api/search-tracker-api.js";
-import { TermSort, type DailyCount, type SiteItem, type SummaryResponse, type TermStat } from "../api/types.js";
+import { deleteTerms, getSites, getSummary, getTerms, getTermsTrend } from "../api/sdk.gen.js";
+import type { DailyCount, SiteItem, SummaryResponse, TermSort, TermStat } from "../api/types.gen.js";
+import { apiErrorMessage } from "../util/api-error.js";
 import { formatDay, percent, rangeForDays } from "../util/format.js";
 import "./search-daily-chart.element.js";
 
 const PERIODS = [7, 30, 90];
-const SORTS = [
-  { value: TermSort.Searches, name: "Most searched" },
-  { value: TermSort.FewestResults, name: "Fewest results" },
-  { value: TermSort.LastSearched, name: "Recently searched" },
-  { value: TermSort.Term, name: "A–Z" },
+const SORTS: Array<{ value: TermSort; name: string }> = [
+  { value: "Searches", name: "Most searched" },
+  { value: "FewestResults", name: "Fewest results" },
+  { value: "LastSearched", name: "Recently searched" },
+  { value: "Term", name: "A–Z" },
 ];
 const PAGE_SIZE = 25;
 // Matches SearchClient.DashboardQueryKey/Value, so checking a term from here isn't counted as a search.
@@ -27,7 +27,7 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
   @state() private periodDays = 30;
   @state() private termFilter = "";
   @state() private nothingFoundOnly = false;
-  @state() private sort = TermSort.Searches;
+  @state() private sort: TermSort = "Searches";
   @state() private skip = 0;
 
   @state() private summary: SummaryResponse | null = null;
@@ -39,25 +39,17 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
   @state() private expandedTerm: string | null = null;
   @state() private trend: DailyCount[] = [];
 
-  private _authReady = false;
+  private _loaded = false;
   private _summaryRequest = 0;
   private _termsRequest = 0;
   private _trendRequest = 0;
 
-  constructor() {
-    super();
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      setAuthConfig({
-        baseUrl: authContext.getOpenApiConfiguration().base,
-        credentials: authContext.getOpenApiConfiguration().credentials as RequestCredentials,
-      });
-      if (!this._authReady) {
-        this._authReady = true;
-        this.loadSites();
-        this.loadAll();
-      }
-    });
+  connectedCallback() {
+    super.connectedCallback();
+    if (this._loaded) return;
+    this._loaded = true;
+    this.loadSites();
+    this.loadAll();
   }
 
   static styles = css`
@@ -152,7 +144,8 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
 
   private async loadSites() {
     try {
-      this.sites = await SearchTrackerApi.getSites();
+      const { data } = await getSites();
+      this.sites = data;
     } catch {
       this.sites = [];
     }
@@ -166,10 +159,10 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
   private async loadSummary() {
     const request = ++this._summaryRequest;
     try {
-      const summary = await SearchTrackerApi.getSummary(this.range);
-      if (request === this._summaryRequest) this.summary = summary;
+      const { data } = await getSummary({ query: this.range });
+      if (request === this._summaryRequest) this.summary = data;
     } catch (e) {
-      if (request === this._summaryRequest) this.error = (e as Error).message;
+      if (request === this._summaryRequest) this.error = apiErrorMessage(e);
     }
   }
 
@@ -178,19 +171,21 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
     this.loading = true;
     this.error = null;
     try {
-      const result = await SearchTrackerApi.getTerms({
-        ...this.range,
-        contains: this.termFilter.trim() || undefined,
-        nothingFoundOnly: this.nothingFoundOnly,
-        sort: this.sort,
-        skip: this.skip,
-        take: PAGE_SIZE,
+      const { data } = await getTerms({
+        query: {
+          ...this.range,
+          contains: this.termFilter.trim() || undefined,
+          nothingFoundOnly: this.nothingFoundOnly || undefined,
+          sort: this.sort,
+          skip: this.skip,
+          take: PAGE_SIZE,
+        },
       });
       if (request !== this._termsRequest) return;
-      this.terms = result.items;
-      this.total = result.total;
+      this.terms = data.items;
+      this.total = data.total;
     } catch (e) {
-      if (request === this._termsRequest) this.error = (e as Error).message;
+      if (request === this._termsRequest) this.error = apiErrorMessage(e);
     } finally {
       if (request === this._termsRequest) this.loading = false;
     }
@@ -205,10 +200,10 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
     this.expandedTerm = item.term;
     this.trend = [];
     try {
-      const trend = await SearchTrackerApi.getTermTrend(item.term, this.range);
-      if (request === this._trendRequest) this.trend = trend;
+      const { data } = await getTermsTrend({ query: { ...this.range, term: item.term } });
+      if (request === this._trendRequest) this.trend = data;
     } catch (e) {
-      if (request === this._trendRequest) this.error = (e as Error).message;
+      if (request === this._trendRequest) this.error = apiErrorMessage(e);
     }
   }
 
@@ -229,10 +224,10 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
       return;
     }
     try {
-      await SearchTrackerApi.deleteTerm(item.term, this.siteKey || undefined);
+      await deleteTerms({ query: { term: item.term, siteKey: this.siteKey || undefined } });
       await this.loadAll();
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = apiErrorMessage(e);
     }
   }
 
@@ -410,7 +405,7 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
       value: String(d),
       selected: this.periodDays === d,
     }));
-    const sortOptions = SORTS.map((s) => ({ name: s.name, value: String(s.value), selected: this.sort === s.value }));
+    const sortOptions = SORTS.map((s) => ({ name: s.name, value: s.value, selected: this.sort === s.value }));
     const showOptions = [
       { name: "All terms", value: "all", selected: !this.nothingFoundOnly },
       { name: "Only terms that found nothing", value: "nothing", selected: this.nothingFoundOnly },
@@ -454,7 +449,7 @@ export class SearchTrackerDashboardElement extends UmbElementMixin(LitElement) {
             id="sort"
             label="Sort"
             .options=${sortOptions}
-            @change=${(e: Event) => { this.sort = parseInt((e.target as HTMLSelectElement).value, 10); this.skip = 0; this.loadTerms(); }}
+            @change=${(e: Event) => { this.sort = (e.target as HTMLSelectElement).value as TermSort; this.skip = 0; this.loadTerms(); }}
           ></uui-select>
         </div>
         <div class="field">

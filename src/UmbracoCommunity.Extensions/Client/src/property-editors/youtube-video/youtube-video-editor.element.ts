@@ -9,14 +9,15 @@ import {
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { UMB_DOCUMENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
+import { UMB_CONTENT_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/content";
+import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
+import { UMB_PARENT_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 import { UMB_MEDIA_PICKER_MODAL } from "@umbraco-cms/backoffice/media";
 import { umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import type { UmbPropertyEditorUiElement } from "@umbraco-cms/backoffice/property-editor";
-import { client } from "../../api/client.gen.js";
-import { UmbracoCommunityExtensionsService } from "../../api/sdk.gen.js";
+import { getPoster, getPreview, importPoster } from "../../api/sdk.gen.js";
 import type { YouTubePoster, YouTubeStill, YouTubeVideoPreview } from "../../api/types.gen.js";
+import { problemDetail } from "../../utils/problem-details.js";
 
 /** Matches the server's YouTubeVideoValue. */
 export interface YouTubeVideoValue {
@@ -45,32 +46,11 @@ export class YouTubeVideoEditorElement extends UmbElementMixin(LitElement) imple
   @state() private _importingVariant?: string;
   @state() private _error?: string;
 
-  #workspace?: typeof UMB_DOCUMENT_WORKSPACE_CONTEXT.TYPE;
   #previewRequest = 0;
   #debounce?: ReturnType<typeof setTimeout>;
-  #resolveReady!: () => void;
-  #ready = new Promise<void>((resolve) => (this.#resolveReady = resolve));
 
-  constructor() {
-    super();
-
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      const config = authContext?.getOpenApiConfiguration();
-      client.setConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
-      this.#resolveReady();
-    });
-
-    this.consumeContext(UMB_DOCUMENT_WORKSPACE_CONTEXT, (workspace) => {
-      this.#workspace = workspace;
-    });
-  }
-
-  override async firstUpdated() {
+  override firstUpdated() {
     this._url = this.value?.url ?? "";
-    await this.#ready;
     if (this.value?.url) this.#loadPreview(this.value.url);
     if (this.value?.posterKey) this.#loadPoster(this.value.posterKey);
   }
@@ -116,13 +96,19 @@ export class YouTubeVideoEditorElement extends UmbElementMixin(LitElement) imple
     this._loading = true;
     this._error = undefined;
 
-    const { data, error } = await UmbracoCommunityExtensionsService.getPreview({ query: { url } });
+    let data: YouTubeVideoPreview | undefined;
+    let error: unknown;
+    try {
+      ({ data } = await getPreview({ query: { url } }));
+    } catch (e) {
+      error = e;
+    }
     if (request !== this.#previewRequest) return;
     this._loading = false;
 
-    if (error || !data) {
+    if (!data) {
       this._preview = undefined;
-      this._error = (error as { detail?: string } | undefined)?.detail ?? "That link couldn't be read. Paste a link to a single YouTube video.";
+      this._error = problemDetail(error) ?? "That link couldn't be read. Paste a link to a single YouTube video.";
       return;
     }
 
@@ -140,7 +126,10 @@ export class YouTubeVideoEditorElement extends UmbElementMixin(LitElement) imple
   }
 
   async #loadPoster(mediaKey: string) {
-    const { data } = await UmbracoCommunityExtensionsService.getPoster({ path: { mediaKey } });
+    const data = await getPoster({ path: { mediaKey } }).then(
+      (result) => result.data,
+      () => undefined,
+    );
     this._poster = data ?? undefined;
   }
 
@@ -149,14 +138,24 @@ export class YouTubeVideoEditorElement extends UmbElementMixin(LitElement) imple
     this.#setValue({ ...this.value, title: title || undefined });
   }
 
-  // Unsaved pages don't exist on the server yet, so their parent decides the site folder.
-  #contentKey() {
-    const workspace = this.#workspace;
-    if (workspace) return (workspace.getIsNew() ? workspace.getParentUnique() : workspace.getUnique()) ?? undefined;
+  /**
+   * The page whose site decides the import folder, resolved the way Umbraco's own dynamic root resolver does:
+   * `passContextAliasMatches` skips past block workspaces (blocks are edited in their own workspace, nested in the
+   * page's), and a page that isn't saved yet doesn't exist on the server, so the page it's created under is used.
+   */
+  async #contentKey(): Promise<string | undefined> {
+    const workspace = await this.getContext(UMB_CONTENT_WORKSPACE_CONTEXT, { passContextAliasMatches: true }).catch(
+      () => undefined,
+    );
+    if (!workspace || workspace.getEntityType() !== UMB_DOCUMENT_ENTITY_TYPE) return undefined;
+    if (!workspace.getIsNew()) return workspace.getUnique() ?? undefined;
 
-    // Block editors open in modals outside the document's context, so read the document from the route instead.
-    const match = window.location.pathname.match(/\/workspace\/document\/(?:edit|create\/parent\/document)\/([0-9a-f-]{36})/i);
-    return match?.[1];
+    // The parent context starts out undefined while the page's structure loads; asPromise waits for the real value.
+    const parentContext = await this.getContext(UMB_PARENT_ENTITY_CONTEXT).catch(() => undefined);
+    const observer = this.observe(parentContext?.parent, () => {});
+    const parent = await observer?.asPromise();
+    observer?.destroy();
+    return parent?.unique ?? undefined;
   }
 
   async #importStill(still: YouTubeStill) {
@@ -164,13 +163,20 @@ export class YouTubeVideoEditorElement extends UmbElementMixin(LitElement) imple
 
     this._importingVariant = still.variant;
     this._error = undefined;
-    const { data, error } = await UmbracoCommunityExtensionsService.importPoster({
-      body: { url: this.value.url, variant: still.variant, contentKey: this.#contentKey() ?? null, title: this.value.title ?? null },
-    });
+    const contentKey = await this.#contentKey();
+    let data: YouTubePoster | undefined;
+    let error: unknown;
+    try {
+      ({ data } = await importPoster({
+        body: { url: this.value.url, variant: still.variant, contentKey: contentKey ?? null, title: this.value.title ?? null },
+      }));
+    } catch (e) {
+      error = e;
+    }
     this._importingVariant = undefined;
 
-    if (error || !data) {
-      this._error = (error as { detail?: string } | undefined)?.detail ?? "That still couldn't be imported. Try another one.";
+    if (!data) {
+      this._error = problemDetail(error) ?? "That still couldn't be imported. Try another one.";
       return;
     }
 
