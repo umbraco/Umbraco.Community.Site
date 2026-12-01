@@ -64,5 +64,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 1
     groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
       actions:
+        applies-to: version-updates
         patterns: ["*"]
