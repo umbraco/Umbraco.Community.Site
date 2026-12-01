@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using UmbracoCommunity.Web.Features.WebBotAuth;
 
 namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 
@@ -131,9 +132,17 @@ public sealed class FeedSubmissionImageProxyService
     {
         try
         {
-            using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
+                // Host only: the path can name a member. "signed"/Cloudflare details show whether Cloudflare's bot
+                // protection turned away our verified-bot request (see WebBotAuthDiagnostics).
+                _logger.LogInformation(
+                    "Image proxy for {Host} failed: it answered {StatusCode} ({Via}).",
+                    uri.Host,
+                    (int)response.StatusCode,
+                    WebBotAuthDiagnostics.Describe(request, response));
                 return null;
             }
 
@@ -145,6 +154,11 @@ public sealed class FeedSubmissionImageProxyService
             var contentType = response.Content.Headers.ContentType?.MediaType;
             if (contentType is null || !AllowedContentTypes.Contains(contentType))
             {
+                _logger.LogInformation(
+                    "Image proxy for {Host} failed: it answered with {ContentType}, not an image ({Via}).",
+                    uri.Host,
+                    contentType ?? "no content type",
+                    WebBotAuthDiagnostics.Describe(request, response));
                 return null;
             }
 
@@ -191,7 +205,8 @@ public sealed class FeedSubmissionImageProxyService
             startInfo.ArgumentList.Add("--resolve");
             startInfo.ArgumentList.Add($"{uri.Host}:{(uri.IsDefaultPort ? (uri.Scheme == Uri.UriSchemeHttps ? 443 : 80) : uri.Port)}:{address}");
             startInfo.ArgumentList.Add("-A");
-            startInfo.ArgumentList.Add("UmbracoCommunitySite/1.0 (+https://community.umbraco.com)");
+            // The same identity as the HttpClient path; curl can't carry the Web Bot Auth signature, though.
+            startInfo.ArgumentList.Add(WebBotAuthIdentity.UserAgent);
             startInfo.ArgumentList.Add("-o");
             startInfo.ArgumentList.Add(tempFile);
             startInfo.ArgumentList.Add("-w");

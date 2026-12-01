@@ -13,5 +13,6 @@ public sealed class RegisterWebBotAuth : IComposer
         builder.Services.Configure<WebBotAuthOptions>(builder.Config.GetSection(WebBotAuthOptions.SectionName));
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<KeyDirectoryService>();
+        builder.Services.AddTransient<WebBotAuthSigningHandler>();
     }
 }

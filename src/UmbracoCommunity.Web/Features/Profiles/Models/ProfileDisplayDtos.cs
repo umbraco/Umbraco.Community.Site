@@ -53,6 +53,9 @@ public sealed record ProfileDisplayItem(string Id, string Title, DateTimeOffset?
     /// <summary>True for a routine package release, which the timeline's highlights leave out (see <see cref="ProfileTimeline.IsShown"/>).</summary>
     public bool IsRoutineRelease { get; init; }
 
+    /// <summary>True for what the timeline's highlights leave out: routine package releases and GitHub issues (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>).</summary>
+    public bool IsOutsideHighlights { get; init; }
+
     /// <summary>Its preview card when one is ready. Null when there is no picture (yet).</summary>
     public ProfileTimelineCard? Card { get; init; }
 

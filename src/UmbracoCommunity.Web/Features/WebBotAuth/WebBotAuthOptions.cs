@@ -11,6 +11,13 @@ public sealed class WebBotAuthOptions
     /// </summary>
     public string? SigningPrivateKey { get; set; }
 
+    /// <summary>
+    /// The published key directory our own outgoing requests name in their <c>Signature-Agent</c> header, so Cloudflare
+    /// can look the key up. Must be the https URL where this site (Live) serves the directory, the same one the
+    /// crawler uses for its requests.
+    /// </summary>
+    public string KeyDirectoryUrl { get; set; } = "https://community.umbraco.com/.well-known/http-message-signatures-directory";
+
     /// <summary>How long a response signature stays valid, in seconds.</summary>
     public int SignatureLifetimeSeconds { get; set; } = 300;
 

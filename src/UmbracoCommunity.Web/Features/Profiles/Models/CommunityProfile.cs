@@ -56,6 +56,12 @@ public sealed record CommunityProfile(
     /// </summary>
     public ProfileJudgingProgress? JudgingProgress { get; init; }
 
+    /// <summary>Pull requests the member got merged into Umbraco repositories on GitHub, newest first.</summary>
+    public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
+
+    /// <summary>Issues the member opened on Umbraco repositories on GitHub, newest first.</summary>
+    public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
+
     /// <summary>Activity the member added by hand that has no section of its own (a talk, a contribution, a podcast, anything else).</summary>
     public IReadOnlyList<ProfileOtherActivity> OtherActivities { get; init; } = [];
 
@@ -182,6 +188,15 @@ public sealed record ProfileMeetup(
     string? Group,
     DateTimeOffset Date,
     string? Url = null,
+    string? ActivityId = null);
+
+/// <summary>A pull request or issue on GitHub.</summary>
+/// <param name="Repository">The repository as <c>owner/name</c>, e.g. <c>umbraco/Umbraco-CMS</c>; null when the address doesn't say.</param>
+public sealed record ProfileGitHubItem(
+    string Title,
+    string Url,
+    string? Repository,
+    DateTimeOffset Date,
     string? ActivityId = null);
 
 /// <summary>A piece of activity the member added by hand; <paramref name="Kind"/> says what it is (e.g. "Talk").</summary>

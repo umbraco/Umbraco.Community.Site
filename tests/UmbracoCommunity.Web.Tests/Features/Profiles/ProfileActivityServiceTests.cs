@@ -492,13 +492,82 @@ public class ProfileActivityServiceTests
         client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin"]);
     }
 
+    [Fact]
+    public async Task Merged_pull_requests_and_opened_issues_get_their_repository_and_are_counted_from_the_GitHub_counts()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), GitHubStats = new PlatformGitHubStats(40, 7, 120, 15) };
+        client.Activities[PlatformActivityGroups.PullRequests] =
+            [Activity("Fix the thing", "https://github.com/umbraco/Umbraco-CMS/pull/123", now.AddDays(-3), "github:pull_request:merged")];
+        client.Activities[PlatformActivityGroups.Issues] =
+            [Activity("It broke", "https://github.com/umbraco/UmbracoDocs/issues/9", now.AddDays(-4), "github:issue:opened")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.PullRequests.Should().ContainSingle().Which.Repository.Should().Be("umbraco/Umbraco-CMS");
+        result.Issues.Should().ContainSingle().Which.Repository.Should().Be("umbraco/UmbracoDocs");
+        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(40);
+        result.ActivityCounts[PlatformActivityGroups.Issues].Should().Be(7);
+        result.ActivityCounts[ProfileActivityGraph.IssueCommentsKey].Should().Be(120);
+        result.ActivityCounts[ProfileActivityGraph.ReviewsKey].Should().Be(15);
+
+        // The counts cover the same 12 months as the other sections, both dates included.
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        client.GitHubStatsWindow.Should().Be((today.AddMonths(-12).AddDays(1), today));
+    }
+
+    [Fact]
+    public async Task Without_the_GitHub_counts_pull_requests_and_issues_are_counted_from_the_listed_items()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), GitHubStatsThrow = true };
+        client.Activities[PlatformActivityGroups.PullRequests] =
+        [
+            Activity("One", "https://github.com/umbraco/Umbraco-CMS/pull/1", now.AddDays(-3), "github:pull_request:merged"),
+            Activity("Two", "https://github.com/umbraco/Umbraco-CMS/pull/2", now.AddDays(-5), "github:pull_request:merged"),
+        ];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(2);
+        result.ActivityCounts.Should().NotContainKey(ProfileActivityGraph.IssueCommentsKey)
+            .And.NotContainKey(ProfileActivityGraph.ReviewsKey);
+    }
+
+    [Fact]
+    public async Task A_failing_GitHub_group_does_not_lose_the_rest_of_the_activity()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [PlatformActivityGroups.PullRequests, PlatformActivityGroups.Issues] };
+        client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.BlogPosts.Should().ContainSingle();
+        result.PullRequests.Should().BeEmpty();
+        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("https://github.com/umbraco/Umbraco-CMS/pull/123", "umbraco/Umbraco-CMS")]
+    [InlineData("https://GitHub.com/umbraco-community/repo/issues/1", "umbraco-community/repo")]
+    [InlineData("https://github.com/umbraco", null)]
+    [InlineData("https://example.com/umbraco/Umbraco-CMS/pull/1", null)]
+    [InlineData(null, null)]
+    public void The_repository_comes_from_the_GitHub_address(string? url, string? expected) =>
+        ProfileActivityService.GitHubRepository(url).Should().Be(expected);
+
     private sealed class FakeSyncClient : IProfileSyncClient
     {
         public PlatformProfile? Profile { get; init; }
         public bool Throws { get; init; }
         public bool TimesOut { get; init; }
+        public IReadOnlyList<string> FailingGroups { get; init; } = [];
         public Dictionary<string, IReadOnlyList<PlatformActivity>> Activities { get; } = new();
         public PlatformForumStats? ForumStats { get; init; }
+        public PlatformGitHubStats? GitHubStats { get; init; }
+        public bool GitHubStatsThrow { get; init; }
+        public (DateOnly From, DateOnly To)? GitHubStatsWindow { get; private set; }
         public int LookupCount { get; private set; }
         public List<int> RequestedLimits { get; } = [];
         public List<string> RequestedGroups { get; } = [];
@@ -523,6 +592,11 @@ public class ProfileActivityServiceTests
                 RequestedLimits.Add(limit);
             }
 
+            if (FailingGroups.Contains(group))
+            {
+                throw new HttpRequestException("simulated: unknown group");
+            }
+
             return Task.FromResult(Activities.TryGetValue(group, out var items) ? items : []);
         }
 
@@ -534,6 +608,12 @@ public class ProfileActivityServiceTests
 
         public Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default) =>
             Task.FromResult(ForumStats);
+
+        public Task<PlatformGitHubStats?> GetGitHubStatsAsync(string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+        {
+            GitHubStatsWindow = (from, to);
+            return GitHubStatsThrow ? throw new HttpRequestException("simulated") : Task.FromResult(GitHubStats);
+        }
 
         public Task<IReadOnlyList<PlatformLinkCheck>> VerifyLinksAsync(string handle, IReadOnlyList<string> urls, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PlatformLinkCheck>>([]);

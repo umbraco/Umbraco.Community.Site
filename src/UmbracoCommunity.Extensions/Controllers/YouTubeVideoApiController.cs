@@ -46,7 +46,7 @@ public sealed class YouTubeVideoApiController : UmbracoCommunityExtensionsApiCon
             return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
             {
                 Title = "Can't import stills",
-                Detail = "Importing a still needs access to the whole Media library. Choose an image from the Media library instead.",
+                Detail = "Importing a still needs access to a folder in the Media library. Choose an image from the Media library instead.",
             });
         }
 

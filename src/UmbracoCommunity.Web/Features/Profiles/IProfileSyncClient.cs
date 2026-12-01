@@ -37,6 +37,12 @@ public interface IProfileSyncClient
     Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The exact GitHub counts for a platform profile from <paramref name="from"/> to <paramref name="to"/>, both
+    /// included, or null when the platform is not configured. Throws when the platform cannot be reached or errors.
+    /// </summary>
+    Task<PlatformGitHubStats?> GetGitHubStatsAsync(string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Asks whether the platform already ties each of <paramref name="urls"/> to the profile of the GitHub user
     /// <paramref name="handle"/>. Only https addresses are sent. Returns an empty list when the platform is not
     /// configured. Throws when the platform cannot be reached or errors.

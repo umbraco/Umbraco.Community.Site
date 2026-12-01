@@ -273,11 +273,11 @@ export class ProfileDisplayEditorElement extends LitElement {
 
   /**
    * The items the type filter picks, as on the profile (ProfileTimeline.IsShown): one section's, or the highlights,
-   * which leave out routine package releases (unless there is no filter to pick them with).
+   * which leave out routine package releases and GitHub issues (unless there is no filter to pick them with).
    */
   #filtered(items: TimelineItem[], hasTypeFilter: boolean): TimelineItem[] {
     if (this._type) return items.filter((i) => i.section.key === this._type);
-    return hasTypeFilter ? items.filter((i) => !i.item.isRoutineRelease) : items;
+    return hasTypeFilter ? items.filter((i) => !i.item.isOutsideHighlights) : items;
   }
 
   #byMonth(items: TimelineItem[]): TimelineMonth[] {
@@ -429,6 +429,7 @@ export class ProfileDisplayEditorElement extends LitElement {
     const shown = matching.slice(0, this._shown);
     const hiddenSections = this._sections.filter((s) => this._choices.hiddenSections.includes(s.key) && s.items.length > 0);
     const hasRoutineReleases = !this._type && hasTypeFilter && all.some((i) => i.item.isRoutineRelease);
+    const hasIssues = !this._type && hasTypeFilter && all.some((i) => i.section.key === "issues");
     const filterId = `${this.#idPrefix}-type`;
 
     return html`
@@ -450,9 +451,13 @@ export class ProfileDisplayEditorElement extends LitElement {
                 ${types.map((t) => html`<option value=${t.key} ?selected=${this._type === t.key}>${t.label}</option>`)}
               </select>
             </div>
-            ${hasRoutineReleases
+            ${hasRoutineReleases || hasIssues
               ? html`<p class="dc-profile-display-editor__hint dc-profile-display-editor__filter-hint">
-                  Highlights leave out routine package releases. Choose Packages to see them.
+                  ${hasRoutineReleases && hasIssues
+                    ? "Highlights leave out routine package releases and issues. Choose Packages or Issues to see them."
+                    : hasRoutineReleases
+                      ? "Highlights leave out routine package releases. Choose Packages to see them."
+                      : "Highlights leave out issues. Choose Issues to see them."}
                 </p>`
               : nothing}
           </div>`

@@ -147,4 +147,25 @@ public class ProfileActivityGraphTests
 
         summary.Select(i => (i.Count, i.Label)).Should().Equal((7, "package releases"), (214, "social posts"));
     }
+
+    [Fact]
+    public void Reviews_follow_the_pull_requests_and_issue_comments_the_issues_opened()
+    {
+        var summary = ProfileActivityGraph.Summarise(
+            [],
+            Today,
+            windowCounts: new Dictionary<string, int>
+            {
+                [Web.Features.Profiles.Models.PlatformActivityGroups.PullRequests] = 3,
+                [Web.Features.Profiles.Models.PlatformActivityGroups.Issues] = 1,
+                [ProfileActivityGraph.IssueCommentsKey] = 12,
+                [ProfileActivityGraph.ReviewsKey] = 1,
+            });
+
+        summary.Should().Equal(
+            new ProfileActivitySummaryItem(3, "merged pull requests", "pullrequest"),
+            new ProfileActivitySummaryItem(1, "pull request review", "review"),
+            new ProfileActivitySummaryItem(1, "issue opened", "issue"),
+            new ProfileActivitySummaryItem(12, "issue comments", "comment"));
+    }
 }

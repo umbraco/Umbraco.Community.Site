@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
@@ -24,10 +25,13 @@ public interface IYouTubePosterService
     /// <summary>The video's title and up to four stills to choose a poster from, or <c>null</c> for a link that isn't a YouTube video.</summary>
     Task<YouTubeVideoPreview?> GetPreviewAsync(string url, CancellationToken cancellationToken);
 
-    /// <summary>Whether <paramref name="user"/> may import stills, which needs access to the root of the Media library.</summary>
+    /// <summary>Whether <paramref name="user"/> may import stills: they need access to the Media root or to a folder as a media start node.</summary>
     Task<bool> CanImportAsync(IUser user);
 
-    /// <summary>Copies a still into <c>Video thumbnails/&lt;site name&gt;</c> in the Media library, reusing an earlier import of the same still.</summary>
+    /// <summary>
+    /// Copies a still into <c>Video thumbnails/&lt;site name&gt;</c> in the Media library (or <c>&lt;start folder&gt;/Video thumbnails</c>
+    /// for users limited to media start nodes), reusing an earlier import of the same still.
+    /// </summary>
     Task<YouTubePoster?> ImportStillAsync(string url, string variant, Guid? contentKey, string? title, IUser user, CancellationToken cancellationToken);
 
     /// <summary>The poster, or <c>null</c> if it doesn't exist or <paramref name="user"/> can't access it.</summary>
@@ -62,6 +66,8 @@ internal sealed class YouTubePosterService : IYouTubePosterService
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IContentTypeBaseServiceProvider _contentTypeBaseServiceProvider;
     private readonly IMediaPermissionAuthorizer _mediaPermissions;
+    private readonly IEntityService _entityService;
+    private readonly AppCaches _appCaches;
     private readonly ILogger<YouTubePosterService> _logger;
 
     public YouTubePosterService(
@@ -73,9 +79,13 @@ internal sealed class YouTubePosterService : IYouTubePosterService
         IShortStringHelper shortStringHelper,
         IContentTypeBaseServiceProvider contentTypeBaseServiceProvider,
         IMediaPermissionAuthorizer mediaPermissions,
+        IEntityService entityService,
+        AppCaches appCaches,
         ILogger<YouTubePosterService> logger)
     {
         _mediaPermissions = mediaPermissions;
+        _entityService = entityService;
+        _appCaches = appCaches;
         _httpClientFactory = httpClientFactory;
         _mediaService = mediaService;
         _contentService = contentService;
@@ -104,16 +114,19 @@ internal sealed class YouTubePosterService : IYouTubePosterService
         return new YouTubeVideoPreview(videoId, title, author, stills);
     }
 
-    public async Task<bool> CanImportAsync(IUser user) => !await _mediaPermissions.IsDeniedAtRootLevelAsync(user);
+    public async Task<bool> CanImportAsync(IUser user) => await GetImportTargetAsync(user, null) is not null;
 
     public async Task<YouTubePoster?> ImportStillAsync(string url, string variant, Guid? contentKey, string? title, IUser user, CancellationToken cancellationToken)
     {
-        if (VideoHelper.GetYouTubeVideoId(url) is not { } videoId || LabelFor(variant) is not { } label || !await CanImportAsync(user)) return null;
+        if (VideoHelper.GetYouTubeVideoId(url) is not { } videoId || LabelFor(variant) is not { } label) return null;
+
+        var siteName = GetSiteName(contentKey);
+        if (await GetImportTargetAsync(user, siteName) is not { } target) return null;
 
         await ImportLock.WaitAsync(cancellationToken);
         try
         {
-            return await ImportStillLockedAsync(videoId, variant, label, contentKey, title, user.Id, cancellationToken);
+            return await ImportStillLockedAsync(videoId, variant, label, target, siteName, title, user.Id, cancellationToken);
         }
         finally
         {
@@ -121,9 +134,45 @@ internal sealed class YouTubePosterService : IYouTubePosterService
         }
     }
 
-    private async Task<YouTubePoster?> ImportStillLockedAsync(string videoId, string variant, string label, Guid? contentKey, string? title, int userId, CancellationToken cancellationToken)
+    // Null parent = the Media root; otherwise the user's start folder that stills go under.
+    private sealed record ImportTarget(int? ParentId);
+
+    private async Task<ImportTarget?> GetImportTargetAsync(IUser user, string? siteName)
     {
-        var siteFolder = GetOrCreateFolder(GetSiteName(contentKey), GetOrCreateFolder(RootFolderName, null, userId).Id, userId);
+        if (!await _mediaPermissions.IsDeniedAtRootLevelAsync(user)) return new ImportTarget(null);
+
+        var startIds = user.CalculateMediaStartNodeIds(_entityService, _appCaches) ?? [];
+        var folders = startIds.Length == 0
+            ? []
+            : _mediaService.GetByIds(startIds)
+                .Where(m => !m.Trashed && m.ContentType.Alias == CoreConstants.Conventions.MediaTypes.Folder)
+                .ToList();
+
+        var chosen = PickStartFolder(folders.Select(f => (f.Id, f.Name)).ToList(), siteName);
+        if (chosen is not { } id) return null;
+
+        var key = folders.First(f => f.Id == id).Key;
+        return await _mediaPermissions.IsDeniedAsync(user, key) ? null : new ImportTarget(id);
+    }
+
+    /// <summary>The start folder named after the site, else the first one.</summary>
+    internal static int? PickStartFolder(IReadOnlyList<(int Id, string? Name)> folders, string? siteName)
+    {
+        if (folders.Count == 0) return null;
+
+        foreach (var (id, name) in folders)
+        {
+            if (siteName is not null && string.Equals(name, siteName, StringComparison.OrdinalIgnoreCase)) return id;
+        }
+
+        return folders[0].Id;
+    }
+
+    private async Task<YouTubePoster?> ImportStillLockedAsync(string videoId, string variant, string label, ImportTarget target, string siteName, string? title, int userId, CancellationToken cancellationToken)
+    {
+        var siteFolder = target.ParentId is { } startId
+            ? GetOrCreateFolder(RootFolderName, startId, userId)
+            : GetOrCreateFolder(siteName, GetOrCreateFolder(RootFolderName, null, userId).Id, userId);
         var name = $"{(string.IsNullOrWhiteSpace(title) ? videoId : title.Trim())} – {label}";
 
         var existing = GetChildren(siteFolder.Id).FirstOrDefault(m =>

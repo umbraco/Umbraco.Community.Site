@@ -32,6 +32,8 @@ public static class ProfileDisplay
         PlatformActivityGroups.Meetups => "Events",
         PlatformActivityGroups.Videos => "Videos",
         PlatformActivityGroups.Social => "Social activity",
+        PlatformActivityGroups.PullRequests => "Pull requests",
+        PlatformActivityGroups.Issues => "Issues",
         PlatformActivityGroups.Other => "Other activity",
         _ => group,
     };
@@ -215,9 +217,11 @@ public static class ProfileDisplay
             Videos = Shown(PlatformActivityGroups.Videos, profile.Videos, v => v.ActivityId),
             SocialPosts = Shown(PlatformActivityGroups.Social, profile.SocialPosts, p => p.ActivityId),
             OtherActivities = Shown(PlatformActivityGroups.Other, profile.OtherActivities, a => a.ActivityId),
+            PullRequests = Shown(PlatformActivityGroups.PullRequests, profile.PullRequests, p => p.ActivityId),
+            Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
             ActivityCounts = profile.ActivityCounts?
-                .Where(c => !hiddenSections.Contains(c.Key == ProfileActivityGraph.SolvedKey ? PlatformActivityGroups.Forum : c.Key))
+                .Where(c => !hiddenSections.Contains(ProfileActivityGraph.SectionOf(c.Key)))
                 .ToDictionary(c => c.Key, c => c.Value),
         };
 
@@ -278,6 +282,12 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Social => profile.SocialPosts
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Text, p.Url, null, p.PostedAt, p.Platform, null)),
+                PlatformActivityGroups.PullRequests => profile.PullRequests
+                    .Where(p => p.ActivityId != null)
+                    .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Title, p.Url, null, p.Date, p.Repository, null)),
+                PlatformActivityGroups.Issues => profile.Issues
+                    .Where(i => i.ActivityId != null)
+                    .Select(i => new ProfileFeaturedItem(group, i.ActivityId!, i.Title, i.Url, null, i.Date, i.Repository, null)),
                 PlatformActivityGroups.Other => profile.OtherActivities
                     .Where(a => a.ActivityId != null)
                     .Select(a => new ProfileFeaturedItem(group, a.ActivityId!, a.Title, a.Url, a.Description, a.Date, a.Kind, null)),
@@ -335,6 +345,7 @@ public static class ProfileDisplay
                     Meta = entry != null ? entry.Meta : x.Item.Source,
                     Description = entry != null ? entry.Description : x.Item.Description,
                     IsRoutineRelease = entry?.IsRoutineRelease ?? false,
+                    IsOutsideHighlights = entry?.IsOutsideHighlights ?? false,
                     Card = entry?.Card,
                     MonthKey = month is { } m ? $"{m.Year:D4}-{m.Month:D2}" : null,
                     MonthLabel = month is { } l ? ProfileTimeline.MonthLabel(l.Year, l.Month) : null,

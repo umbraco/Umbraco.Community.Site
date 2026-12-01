@@ -42,6 +42,9 @@ public sealed class PausableProfileSyncClient : IProfileSyncClient
     public Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default) =>
         _inner.GetForumStatsAsync(platformProfileId, months, cancellationToken);
 
+    public Task<PlatformGitHubStats?> GetGitHubStatsAsync(string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
+        _inner.GetGitHubStatsAsync(platformProfileId, from, to, cancellationToken);
+
     public async Task<IReadOnlyList<PlatformLinkCheck>> VerifyLinksAsync(string handle, IReadOnlyList<string> urls, CancellationToken cancellationToken = default) =>
         await IsPausedAsync(handle, cancellationToken) ? [] : await _inner.VerifyLinksAsync(handle, urls, cancellationToken);
 

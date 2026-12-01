@@ -106,6 +106,22 @@ public sealed class CommunityBlogsApiClient
         return await response.Content.ReadFromJsonAsync<ProfileForumStatsDto>(CommunityBlogsJsonOptions.Default, cancellationToken);
     }
 
+    /// <summary>
+    /// Fetches the exact GitHub counts (merged pull requests, issues opened, issue comments, pull request reviews) for a
+    /// platform profile from <paramref name="from"/> to <paramref name="to"/>, both included. Null when the platform
+    /// returns no body.
+    /// </summary>
+    public async Task<ProfileGitHubStatsDto?> GetProfileGitHubStatsAsync(string profileId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var requestUri = $"profiles/{Uri.EscapeDataString(profileId)}/github-stats" +
+            $"?from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        using var response = await SendWithRetryAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, requestUri),
+            cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<ProfileGitHubStatsDto>(CommunityBlogsJsonOptions.Default, cancellationToken);
+    }
+
     /// <summary>Fetches one page of blog posts. <paramref name="cursor"/> null fetches the first page.</summary>
     public async Task<PostsResponseDto?> GetBlogPostsAsync(string? cursor, int limit, CancellationToken cancellationToken)
     {

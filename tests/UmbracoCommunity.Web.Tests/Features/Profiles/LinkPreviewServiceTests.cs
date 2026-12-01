@@ -4,6 +4,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
+using UmbracoCommunity.Web.Features.WebBotAuth;
 using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Profiles;
@@ -135,6 +136,100 @@ public class LinkPreviewServiceTests
         await service.FetchAsync(PublicUrl, CancellationToken.None);
 
         logger.Messages.Should().ContainSingle().Which.Should().Contain("application/json");
+    }
+
+    [Theory]
+    [InlineData("https://www.linkedin.com/in/octocat", "https://www.linkedin.com/favicon.ico")]
+    [InlineData("https://nl.linkedin.com/in/octocat", "https://www.linkedin.com/favicon.ico")]
+    [InlineData("https://www.nuget.org/profiles/octocat", "https://www.nuget.org/favicon.ico")]
+    [InlineData("https://nuget.org/profiles/octocat", "https://www.nuget.org/favicon.ico")]
+    public async Task LinkedIn_and_NuGet_profiles_are_fine_without_reading_the_page(string url, string icon)
+    {
+        var (service, handler) = Create(_ => new HttpResponseMessage((HttpStatusCode)999));
+
+        var preview = await service.FetchAsync(url, CancellationToken.None);
+
+        preview.Status.Should().Be(LinkPreviewStatus.Available);
+        preview.FaviconUrl.Should().Be(icon);
+        handler.Requests.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("https://www.nuget.org/packages/Umbraco.Cms")]
+    [InlineData("https://notlinkedin.com/in/octocat")]
+    public void Other_pages_on_those_sites_and_lookalikes_are_still_read(string url)
+    {
+        LinkPreviewService.WithoutReading(new Uri(url)).Should().BeNull();
+    }
+
+    private static (LinkPreviewService Service, ListLogger Logger) CreateSigned(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    {
+        var gen = new Org.BouncyCastle.Crypto.Generators.Ed25519KeyPairGenerator();
+        gen.Init(new Org.BouncyCastle.Crypto.Parameters.Ed25519KeyGenerationParameters(new Org.BouncyCastle.Security.SecureRandom()));
+        var pem = new StringWriter();
+        new Org.BouncyCastle.OpenSsl.PemWriter(pem).WriteObject(gen.GenerateKeyPair().Private);
+        var keys = new KeyDirectoryService(
+            Microsoft.Extensions.Options.Options.Create(new WebBotAuthOptions { SigningPrivateKey = pem.ToString() }),
+            TimeProvider.System,
+            NullLogger<KeyDirectoryService>.Instance);
+
+        var logger = new ListLogger();
+        var signing = new WebBotAuthSigningHandler(keys, NullLogger<WebBotAuthSigningHandler>.Instance) { InnerHandler = new StubHandler(respond) };
+        return (new LinkPreviewService(new LinkPreviewHttpClient(new HttpClient(signing)), logger), logger);
+    }
+
+    private static HttpResponseMessage ViaCloudflare(HttpResponseMessage response, string? mitigated = null)
+    {
+        response.Headers.TryAddWithoutValidation("cf-ray", "8e1f2a3b4c5d6e7f-AMS");
+        if (mitigated != null)
+        {
+            response.Headers.TryAddWithoutValidation("cf-mitigated", mitigated);
+        }
+
+        return response;
+    }
+
+    [Fact]
+    public async Task A_page_read_through_cloudflare_is_logged_as_signed_with_its_ray()
+    {
+        var (service, logger) = CreateSigned(_ => ViaCloudflare(Html("<head><title>Hi</title></head>")));
+
+        (await service.FetchAsync(PublicUrl, CancellationToken.None)).Status.Should().Be(LinkPreviewStatus.Available);
+
+        logger.Messages.Should().ContainSingle().Which.Should()
+            .Contain("read through Cloudflare").And.Contain("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS");
+    }
+
+    [Fact]
+    public async Task A_page_read_without_cloudflare_is_not_logged()
+    {
+        var (service, logger) = CreateSigned(_ => Html("<head><title>Hi</title></head>"));
+
+        await service.FetchAsync(PublicUrl, CancellationToken.None);
+
+        logger.Messages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_cloudflare_block_is_logged_with_signing_and_the_mitigation()
+    {
+        var (service, logger) = CreateSigned(_ => ViaCloudflare(new HttpResponseMessage(HttpStatusCode.Forbidden), "challenge"));
+
+        await service.FetchAsync(PublicUrl, CancellationToken.None);
+
+        logger.Messages.Should().ContainSingle().Which.Should()
+            .Contain("answered 403").And.Contain("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS, blocked by Cloudflare: challenge");
+    }
+
+    [Fact]
+    public async Task Without_a_signing_key_a_failure_says_unsigned()
+    {
+        var logger = new ListLogger();
+        var (service, _) = Create(_ => new HttpResponseMessage(HttpStatusCode.Forbidden), logger);
+
+        await service.FetchAsync(PublicUrl, CancellationToken.None);
+
+        logger.Messages.Should().ContainSingle().Which.Should().Contain("(unsigned)");
     }
 
     private sealed class ListLogger : ILogger<LinkPreviewService>

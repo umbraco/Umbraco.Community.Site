@@ -15,6 +15,7 @@ using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.ForumBadges;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 using UmbracoCommunity.Web.Features.Profiles.Matching;
+using UmbracoCommunity.Web.Features.WebBotAuth;
 using UmbracoCommunity.Web.Routing;
 
 namespace UmbracoCommunity.Web.Features.Profiles;
@@ -121,16 +122,17 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<AccountDeletionService>();
 
         // Fetches member-supplied link pages: no automatic redirects (the service follows them, re-checking each
-        // hop) and connections restricted to public addresses.
+        // hop) and connections restricted to public addresses. Requests carry our verified-bot identity (user agent
+        // and Web Bot Auth signature), so sites behind Cloudflare don't turn the Azure address away.
         builder.Services.AddHttpClient<LinkPreviewHttpClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(10);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("UmbracoCommunitySite/1.0 (+https://community.umbraco.com)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(WebBotAuthIdentity.UserAgent);
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             ConnectCallback = PublicNetworkGuard.ConnectToPublicAddressAsync,
-        });
+        }).AddHttpMessageHandler<WebBotAuthSigningHandler>();
         builder.Services.AddScoped<LinkPreviewService>();
 
         // A link that couldn't be loaded when it was added gets another try once a day.
