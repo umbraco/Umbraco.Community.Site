@@ -11,6 +11,6 @@
     "@umbraco-cms/backoffice": "^*",
     "lit": "^3.3.0",
     "typescript": "^5.9.3",
-    "vite": "^7.1.9"
+    "vite": "^8.4.0"
   }
 }
