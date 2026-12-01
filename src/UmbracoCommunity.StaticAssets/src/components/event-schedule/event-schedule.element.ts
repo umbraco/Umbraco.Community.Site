@@ -201,6 +201,16 @@ function layoutEvents(events: EventScheduleEvent[], endHour: number): LayoutedEv
 const HOUR_HEIGHT = 45; // px per hour on desktop grid
 const EVENT_GAP = 3; // px gap between adjacent events
 const TIME_GUTTER_WIDTH = 70; // px
+const DAY_HEADER_HEIGHT = 40; // px, the time gutter needs the same spacer so hour labels line up
+const SHORT_EVENT_HEIGHT = 50; // px, events shorter than this get tighter padding
+/**
+ * How much extra width a day gets per additional side-by-side column, so days
+ * with overlapping events (e.g. three tracks on one afternoon) don't squeeze
+ * each event down to a few letters.
+ */
+const EXTRA_COLUMN_WEIGHT = 0.75;
+const MIN_COLUMN_WIDTH = 80; // px per side-by-side event column before the grid scrolls sideways
+const MIN_DAY_WIDTH = 110; // px
 
 const elementName = "dc-event-schedule";
 
@@ -313,6 +323,7 @@ export class EventScheduleElement extends LitElement {
     return html`
       <div class="grid">
         <div class="time-gutter">
+          <div class="time-gutter-header" aria-hidden="true"></div>
           ${hours.map((hour) => {
             const { num, period } = formatHourLabel(hour);
             return html`
@@ -324,21 +335,23 @@ export class EventScheduleElement extends LitElement {
           })}
         </div>
         <div class="days-container">
-          ${days.map(
-            (day, dayIndex) => html`
-              <div class="day-column">
+          ${days.map((day, dayIndex) => {
+            const layouted = layoutEvents(this.#getEventsForDay(dayIndex), this._schedule!.settings.endHour);
+            const maxColumns = Math.max(1, ...layouted.map((l) => l.totalColumns));
+            const grow = 1 + (maxColumns - 1) * EXTRA_COLUMN_WEIGHT;
+            const minWidth = Math.max(MIN_DAY_WIDTH, maxColumns * MIN_COLUMN_WIDTH);
+            return html`
+              <div class="day-column" style="flex: ${grow} 1 0; min-width: ${minWidth}px">
                 <div class="day-header">${formatDayLabel(day.date)}</div>
                 <div class="day-body" style="height: ${gridHeight}px">
                   ${hours.map(
                     () => html`<div class="hour-row" style="height: ${HOUR_HEIGHT}px"></div>`
                   )}
-                  ${layoutEvents(this.#getEventsForDay(dayIndex), this._schedule!.settings.endHour).map(
-                    (layouted) => this.#renderGridEvent(layouted)
-                  )}
+                  ${layouted.map((l) => this.#renderGridEvent(l))}
                 </div>
               </div>
-            `
-          )}
+            `;
+          })}
         </div>
       </div>
     `;
@@ -363,9 +376,15 @@ export class EventScheduleElement extends LitElement {
     const widthPct = 100 / totalColumns;
     const leftPct = column * widthPct;
 
+    const classes = [
+      "grid-event",
+      heightPx < SHORT_EVENT_HEIGHT ? "is-short" : "",
+      totalColumns > 1 ? "is-narrow" : "",
+    ].filter(Boolean).join(" ");
+
     return html`
       <div
-        class="grid-event"
+        class="${classes}"
         style="
           top: ${topPx}px;
           height: ${heightPx}px;
@@ -499,14 +518,19 @@ export class EventScheduleElement extends LitElement {
       background: transparent;
     }
 
+    .time-gutter-header {
+      box-sizing: border-box;
+      height: ${DAY_HEADER_HEIGHT}px;
+      border-bottom: 1px solid var(--color-grey-light, #e5e7eb);
+    }
+
     .time-label {
       display: flex;
       align-items: flex-start;
       justify-content: flex-end;
       gap: 2px;
-      padding: 4px 8px 0 0;
+      padding: 6px 8px 0 0;
       box-sizing: border-box;
-      transform: translateY(2px);
     }
 
     .time-num {
@@ -531,8 +555,8 @@ export class EventScheduleElement extends LitElement {
     }
 
     .day-column {
-      flex: 1;
-      min-width: 140px;
+      flex: 1 1 0;
+      min-width: ${MIN_DAY_WIDTH}px;
       border-right: 1px solid var(--color-grey-light, #e5e7eb);
     }
 
@@ -544,12 +568,16 @@ export class EventScheduleElement extends LitElement {
       position: sticky;
       top: 0;
       z-index: 5;
-      height: 40px;
+      box-sizing: border-box;
+      height: ${DAY_HEADER_HEIGHT}px;
       display: flex;
       align-items: center;
       justify-content: center;
       font-weight: 600;
+      padding: 0 4px;
       font-size: 0.9rem;
+      line-height: 1.1;
+      text-align: center;
       color: var(--color-identity-dark, #1b264f);
       background: transparent;
       border-bottom: 1px solid var(--color-grey-light, #e5e7eb);
@@ -581,6 +609,26 @@ export class EventScheduleElement extends LitElement {
       gap: 2px;
       cursor: default;
       transition: box-shadow 0.2s ease;
+    }
+
+    /* One-hour events: leave room for two lines of title */
+    .grid-event.is-short {
+      padding-block: 3px;
+    }
+
+    .grid-event.is-short .grid-event-title {
+      line-height: 1.2;
+    }
+
+    /* Side-by-side events: a little less padding, and wrap long words instead of clipping them */
+    .grid-event.is-narrow {
+      padding-inline: 6px;
+    }
+
+    .grid-event-title,
+    .grid-event-subtitle {
+      hyphens: auto;
+      overflow-wrap: break-word;
     }
 
     .grid-event:hover {
