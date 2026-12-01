@@ -119,10 +119,10 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         var list = (await controller.List()).Value!;
         list.Total.Should().Be(1);
         list.Items.Single().Handle.Should().Be("octocat");
-        list.Items.Single().State.Should().Be("Verified");
+        list.Items.Single().State.Should().Be(ActivityEntryState.Verified);
 
         var removed = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Not your page."))).Value!;
-        removed.State.Should().Be("Rejected");
+        removed.State.Should().Be(ActivityEntryState.Rejected);
         removed.RejectionReason.Should().Be("Not your page.");
         removed.DecidedByUserName.Should().Be("Rita");
         (await controller.List()).Value!.Total.Should().Be(0);
@@ -150,7 +150,7 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
 
         var restored = (await controller.Verify(_entryId)).Value!;
 
-        restored.State.Should().Be("Verified");
+        restored.State.Should().Be(ActivityEntryState.Verified);
         restored.RejectionReason.Should().BeNull();
         (await controller.Verify(_entryId)).Result.Should().BeOfType<NotFoundResult>();
         (await controller.List()).Value!.Total.Should().Be(1);
@@ -163,9 +163,9 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         var controller = ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias);
 
         (await controller.List()).Value!.Total.Should().Be(0);
-        (await controller.List(ActivityEntryState.Pending)).Value!.Items.Single().State.Should().Be("Pending");
+        (await controller.List(ActivityEntryState.Pending)).Value!.Items.Single().State.Should().Be(ActivityEntryState.Pending);
 
-        (await controller.Verify(_entryId)).Value!.State.Should().Be("Verified");
+        (await controller.Verify(_entryId)).Value!.State.Should().Be(ActivityEntryState.Verified);
         (await controller.List(ActivityEntryState.Pending)).Value!.Total.Should().Be(0);
         (await controller.List()).Value!.Total.Should().Be(1);
     }
@@ -199,16 +199,16 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
 
         var removed = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Not your page."))).Value!;
 
-        removed.State.Should().Be("Rejected");
+        removed.State.Should().Be(ActivityEntryState.Rejected);
         removed.RejectionReason.Should().Be("Not your page.");
         (await controller.Reject(_entryId, new RejectActivityEntryRequest("Again."))).Result.Should().BeOfType<NotFoundResult>();
 
         var restored = (await controller.Verify(_entryId)).Value!;
-        restored.State.Should().Be("Verified");
+        restored.State.Should().Be(ActivityEntryState.Verified);
         restored.RejectionReason.Should().BeNull();
 
         var removedAgain = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Changed my mind."))).Value!;
-        removedAgain.State.Should().Be("Rejected");
+        removedAgain.State.Should().Be(ActivityEntryState.Rejected);
         removedAgain.RejectionReason.Should().Be("Changed my mind.");
     }
 }

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
@@ -32,6 +33,7 @@ public sealed class SearchTrackerApiController : SearchTrackerApiControllerBase
     }
 
     [HttpGet("sites")]
+    [ProducesResponseType<IReadOnlyList<SiteItem>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<SiteItem>>> GetSites(CancellationToken ct)
     {
         var keys = await _reports.GetSiteKeysAsync(_scope.GetCurrentScope(), ct);
@@ -50,6 +52,8 @@ public sealed class SearchTrackerApiController : SearchTrackerApiControllerBase
     }
 
     [HttpGet("summary")]
+    [ProducesResponseType<SummaryResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<SummaryResponse>> GetSummary(
         [FromQuery] Guid? siteKey, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
@@ -59,13 +63,15 @@ public sealed class SearchTrackerApiController : SearchTrackerApiControllerBase
     }
 
     [HttpGet("terms")]
+    [ProducesResponseType<TermListResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TermListResponse>> GetTerms(
         [FromQuery] Guid? siteKey,
         [FromQuery] DateOnly? from,
         [FromQuery] DateOnly? to,
         [FromQuery] string? contains,
         [FromQuery] bool nothingFoundOnly = false,
-        [FromQuery] byte sort = 0,
+        [FromQuery] TermSort sort = TermSort.Searches,
         [FromQuery] int skip = 0,
         [FromQuery] int take = 25,
         CancellationToken ct = default)
@@ -73,7 +79,7 @@ public sealed class SearchTrackerApiController : SearchTrackerApiControllerBase
         var query = new TermQuery(
             contains,
             nothingFoundOnly,
-            Enum.IsDefined(typeof(TermSort), sort) ? (TermSort)sort : TermSort.Searches,
+            Enum.IsDefined(sort) ? sort : TermSort.Searches,
             Math.Max(0, skip),
             Math.Clamp(take, 1, 200));
 
@@ -82,20 +88,31 @@ public sealed class SearchTrackerApiController : SearchTrackerApiControllerBase
     }
 
     [HttpGet("terms/trend")]
+    [ProducesResponseType<IReadOnlyList<DailyCount>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<IReadOnlyList<DailyCount>>> GetTermTrend(
         [FromQuery] string term, [FromQuery] Guid? siteKey, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(term)) return BadRequest();
+        if (string.IsNullOrWhiteSpace(term)) return MissingTerm();
         return Ok(await _reports.GetTermTrendAsync(BuildFilter(siteKey, from, to), term, _scope.GetCurrentScope(), ct));
     }
 
     [HttpDelete("terms")]
+    [ProducesResponseType<DeleteTermResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<DeleteTermResponse>> DeleteTerm([FromQuery] string term, [FromQuery] Guid? siteKey, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(term)) return BadRequest();
+        if (string.IsNullOrWhiteSpace(term)) return MissingTerm();
         var deleted = await _reports.DeleteTermAsync(siteKey, term, _scope.GetCurrentScope(), ct);
         return Ok(new DeleteTermResponse(deleted));
     }
+
+    // Problem() goes through ProblemDetailsFactory, which sets `type`; the backoffice only keeps error bodies that have it.
+    private ObjectResult MissingTerm()
+        => Problem(
+            title: "No search term",
+            detail: "Pass the search term to look up in the term query parameter.",
+            statusCode: StatusCodes.Status400BadRequest);
 
     private ReportFilter BuildFilter(Guid? siteKey, DateOnly? from, DateOnly? to)
     {

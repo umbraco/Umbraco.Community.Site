@@ -32,14 +32,11 @@
     "zod": "^4.1.13"
   },
   "devDependencies": {
-    "@hey-api/client-fetch": "^0.12.0",
-    "@hey-api/openapi-ts": "^0.71.0",
     "@open-wc/testing": "^4.0.0",
     "@testing-library/jest-dom": "^6.9.1",
     "@types/google.maps": "^3.54.10",
     "@types/jest": "^30.0.0",
     "@types/node": "^20.5.9",
-    "@umbraco-cms/backoffice": "^*",
     "@vitejs/plugin-basic-ssl": "^2.1.0",
     "@vitest/coverage-v8": "^4.0.15",
     "@vitest/ui": "^4.0.15",

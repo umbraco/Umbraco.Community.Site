@@ -8,12 +8,12 @@ import {
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { UMB_MEMBER_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/member";
 import type { UmbInputMemberGroupElement } from "@umbraco-cms/backoffice/member-group";
-import { UmbracoCommunityExtensionsService } from "../../api/index.js";
-import { client } from "../../api/client.gen.js";
+import { getExternalMemberGroups, setExternalMemberGroups } from "../../api/index.js";
+import type { ExternalMemberGroups } from "../../api/index.js";
+import { problemDetail } from "../../utils/problem-details.js";
 
 /**
  * "Member groups" tab on the member workspace, shown only for lightweight external-only
@@ -30,7 +30,6 @@ export class ExternalMemberGroupsWorkspaceViewElement extends UmbElementMixin(Li
   @state() private _saving = false;
   @state() private _error?: string;
 
-  #authReady = false;
   #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
 
   constructor() {
@@ -38,18 +37,6 @@ export class ExternalMemberGroupsWorkspaceViewElement extends UmbElementMixin(Li
 
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (ctx) => {
       this.#notificationContext = ctx;
-    });
-
-    // Guard against undefined so a workspace transition doesn't clobber the client auth config.
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      const config = authContext.getOpenApiConfiguration();
-      client.setConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
-      this.#authReady = true;
-      this.#load();
     });
 
     this.consumeContext(UMB_MEMBER_WORKSPACE_CONTEXT, (context) => {
@@ -90,20 +77,23 @@ export class ExternalMemberGroupsWorkspaceViewElement extends UmbElementMixin(Li
 
   async #load() {
     const memberKey = this._memberKey;
-    if (!this.#authReady || !memberKey) return;
+    if (!memberKey) return;
 
     this._loading = true;
     this._error = undefined;
 
-    const { data, error } = await UmbracoCommunityExtensionsService.getExternalMemberGroups({
-      path: { memberKey },
-    });
+    let data: ExternalMemberGroups | undefined;
+    try {
+      ({ data } = await getExternalMemberGroups({ path: { memberKey } }));
+    } catch {
+      data = undefined;
+    }
 
     // Ignore a late response for a member we've navigated away from.
     if (memberKey !== this._memberKey) return;
 
     this._loading = false;
-    if (error || !data) {
+    if (!data) {
       this._error = "Couldn't load this member's groups.";
       return;
     }
@@ -128,17 +118,20 @@ export class ExternalMemberGroupsWorkspaceViewElement extends UmbElementMixin(Li
     if (!memberKey) return;
 
     this._saving = true;
-    const { data, error } = await UmbracoCommunityExtensionsService.setExternalMemberGroups({
-      path: { memberKey },
-      body: { groupKeys: this._selection },
-    });
+    let data: ExternalMemberGroups | undefined;
+    let error: unknown;
+    try {
+      ({ data } = await setExternalMemberGroups({
+        path: { memberKey },
+        body: { groupKeys: this._selection },
+      }));
+    } catch (e) {
+      error = e;
+    }
     this._saving = false;
 
-    if (error || !data) {
-      const detail =
-        error && typeof error === "object" && "detail" in error && typeof error.detail === "string"
-          ? error.detail
-          : "Nothing was changed.";
+    if (!data) {
+      const detail = problemDetail(error) ?? "Nothing was changed.";
       this.#notificationContext?.peek("danger", {
         data: { headline: "Couldn't save member groups", message: detail },
       });

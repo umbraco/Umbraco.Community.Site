@@ -6,11 +6,11 @@ import {
   umbConfirmModal,
 } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { BlogAnnouncementsApi } from "./api/blog-announcements-api.js";
-import type { PostListItem } from "./api/blog-announcements-types.js";
-import { PostStatus } from "./api/blog-announcements-types.js";
+import { getPosts, postPostsByIdAnnounce } from "../../api/sdk.gen.js";
+import type { PostListItem } from "../../api/types.gen.js";
+import { errorMessage } from "./blog-announcements.errors.js";
 import { POST_DETAILS_MODAL } from "./modals/post-details-modal.token.js";
-import { STATUS_LABELS, statusColor, absoluteTime, relativeTime, parseServerDate } from "./blog-announcements.helpers.js";
+import { PostStatus, STATUS_LABELS, statusColor, absoluteTime, relativeTime, parseServerDate } from "./blog-announcements.helpers.js";
 
 const STATUS_OPTIONS = [
   { name: "All statuses", value: "" },
@@ -94,18 +94,20 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
     this.loading = true;
     this.error = null;
     try {
-      const result = await BlogAnnouncementsApi.listPosts({
-        status: this.statusFilter === "" ? undefined : Number(this.statusFilter),
-        search: this.search || undefined,
-        from: this.fromDate ? new Date(this.fromDate).toISOString() : undefined,
-        to: this.toDate ? new Date(`${this.toDate}T23:59:59`).toISOString() : undefined,
-        skip: this.skip,
-        take: this.take,
+      const { data: result } = await getPosts({
+        query: {
+          status: this.statusFilter === "" ? undefined : Number(this.statusFilter),
+          search: this.search || undefined,
+          from: this.fromDate ? new Date(this.fromDate).toISOString() : undefined,
+          to: this.toDate ? new Date(`${this.toDate}T23:59:59`).toISOString() : undefined,
+          skip: this.skip,
+          take: this.take,
+        },
       });
       this.items = result.items;
       this.total = result.total;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -161,7 +163,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
   private async deliver(item: PostListItem, trigger: "Repost" | "PostNow") {
     this.setBusy(item.platformPostId, true);
     try {
-      const result = await BlogAnnouncementsApi.announce(item.platformPostId, trigger);
+      const { data: result } = await postPostsByIdAnnounce({ path: { id: item.platformPostId }, body: { trigger } });
       if (result.dryRun) {
         this.notify("warning", "Dry-run: nothing posted", "Dry-run mode is on — the payload was logged but not sent to Discord.");
       } else if (result.outcome === "Success") {
@@ -171,7 +173,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
       }
       await this.load();
     } catch (e) {
-      this.notify("danger", "Delivery failed", (e as Error).message);
+      this.notify("danger", "Delivery failed", errorMessage(e));
     } finally {
       this.setBusy(item.platformPostId, false);
     }

@@ -5,11 +5,15 @@
   "type": "module",
   "scripts": {
     "watch": "tsc && vite build --watch",
-    "build": "tsc && vite build"
+    "build": "tsc && vite build",
+    "generate-client": "node scripts/generate-openapi.js https://localhost:44383/umbraco/openapi/profilematchreview.json"
   },
   "devDependencies": {
-    "@umbraco-cms/backoffice": "^*",
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@umbraco-cms/backoffice": "^19.0.0-rc2",
+    "chalk": "^5.6.2",
     "lit": "^3.3.0",
+    "node-fetch": "^3.3.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.9"
   }

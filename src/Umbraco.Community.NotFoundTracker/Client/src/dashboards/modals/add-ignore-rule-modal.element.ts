@@ -1,7 +1,8 @@
 import { html, css, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
-import { NotFoundTrackerApi } from "../../api/not-found-tracker-api.js";
+import { getHitsHostnames, postHitsByIdIgnore, postIgnoreRules } from "../../api/sdk.gen.js";
+import { apiErrorMessage, isForbidden } from "../../api-errors.js";
 import type { AddIgnoreRuleModalData, AddIgnoreRuleModalValue } from "./add-ignore-rule-modal.token.js";
 
 @customElement("not-found-tracker-add-ignore-rule-modal")
@@ -31,7 +32,8 @@ export class AddIgnoreRuleModalElement extends UmbModalBaseElement<AddIgnoreRule
 
   private async loadHostnames() {
     try {
-      this.hostnames = await NotFoundTrackerApi.getHostnames();
+      const { data } = await getHitsHostnames();
+      this.hostnames = data;
     } catch {
       // Non-fatal — if this fails the dropdown still shows All sites + suggested.
     }
@@ -57,14 +59,17 @@ export class AddIgnoreRuleModalElement extends UmbModalBaseElement<AddIgnoreRule
     this.error = null;
     try {
       const hitId = this.data?.hitId ?? 0;
+      const body = { path: this.path, matchType: this.matchType, hostname: this.hostname, note: this.note || null };
       if (hitId > 0) {
-        await NotFoundTrackerApi.ignoreFromHit(hitId, this.path, this.matchType, this.hostname, this.note || null);
+        await postHitsByIdIgnore({ path: { id: hitId }, body });
       } else {
-        await NotFoundTrackerApi.createIgnoreRule(this.path, this.matchType, this.hostname, this.note || null);
+        await postIgnoreRules({ body });
       }
       this._submitModal();
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = isForbidden(e)
+        ? "You don't have access to add a rule for that site. Pick a site you can edit — rules for all sites need access to every site."
+        : apiErrorMessage(e);
     } finally {
       this.busy = false;
     }

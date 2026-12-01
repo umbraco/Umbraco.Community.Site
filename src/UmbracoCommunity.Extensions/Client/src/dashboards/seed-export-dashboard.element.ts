@@ -6,20 +6,13 @@ import {
   state,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
+import { UMB_SERVER_CONTEXT } from "@umbraco-cms/backoffice/server";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { regenerate, status } from "../api/sdk.gen.js";
+import type { SeedExportStatus } from "../api/types.gen.js";
+import { problemStatus } from "../utils/problem-details.js";
 
-const BASE_PATH = "/umbraco/umbracocommunityextensions/api/v1/seed";
 const PUBLIC_DOWNLOAD_PATH = "/seed/latest.zip";
-
-interface SeedExportStatus {
-  isRunning: boolean;
-  lastSuccessAt: string | null;
-  lastSuccessSizeBytes: number | null;
-  lastFailureAt: string | null;
-  lastError: string | null;
-  startedAt: string | null;
-}
 
 @customElement("seed-export-dashboard")
 export class SeedExportDashboardElement extends UmbElementMixin(LitElement) {
@@ -38,9 +31,9 @@ export class SeedExportDashboardElement extends UmbElementMixin(LitElement) {
       this.#notificationContext = ctx;
     });
 
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      const config = authContext?.getOpenApiConfiguration();
-      this._baseUrl = config?.base ?? window.location.origin;
+    // The server URL is only needed for the public download link; API calls go through the configured client.
+    this.consumeContext(UMB_SERVER_CONTEXT, (serverContext) => {
+      this._baseUrl = serverContext?.getServerUrl() || window.location.origin;
       this.#refresh();
     });
   }
@@ -65,11 +58,8 @@ export class SeedExportDashboardElement extends UmbElementMixin(LitElement) {
     if (!this._baseUrl) return;
     this._loading = true;
     try {
-      const res = await fetch(`${this._baseUrl}${BASE_PATH}/status`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error(`Status check failed: ${res.status}`);
-      this._status = await res.json();
+      const { data } = await status();
+      this._status = data;
     } catch (err) {
       console.error("Failed to fetch seed export status", err);
     } finally {
@@ -81,21 +71,28 @@ export class SeedExportDashboardElement extends UmbElementMixin(LitElement) {
     if (this._triggering || this._status?.isRunning) return;
     this._triggering = true;
     try {
-      const res = await fetch(`${this._baseUrl}${BASE_PATH}/regenerate`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (res.status === 202) {
+      let started = false;
+      try {
+        await regenerate();
+        started = true;
+      } catch (err) {
+        // The client throws the error body; the backoffice's interceptors make it ProblemDetails with the status.
+        const httpStatus = problemStatus(err);
+        if (httpStatus === 409) {
+          this.#notificationContext?.peek("warning", {
+            data: { headline: "A regeneration is already in progress", message: "" },
+          });
+        } else if (httpStatus !== undefined) {
+          this.#notificationContext?.peek("danger", {
+            data: { headline: `Failed to trigger regeneration (HTTP ${httpStatus})`, message: "" },
+          });
+        } else {
+          throw err;
+        }
+      }
+      if (started) {
         this.#notificationContext?.peek("positive", {
           data: { headline: "Snapshot regeneration started", message: "" },
-        });
-      } else if (res.status === 409) {
-        this.#notificationContext?.peek("warning", {
-          data: { headline: "A regeneration is already in progress", message: "" },
-        });
-      } else {
-        this.#notificationContext?.peek("danger", {
-          data: { headline: `Failed to trigger regeneration (HTTP ${res.status})`, message: "" },
         });
       }
       await this.#refresh();

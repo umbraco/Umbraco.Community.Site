@@ -1,8 +1,9 @@
 import { html, css, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
-import { NotFoundTrackerApi } from "../../api/not-found-tracker-api.js";
-import type { HitDetail } from "../../api/types.js";
+import { getHitsById } from "../../api/sdk.gen.js";
+import type { HitDetail } from "../../api/types.gen.js";
+import { apiErrorMessage } from "../../api-errors.js";
 import type { HitDetailsModalData, HitDetailsModalValue } from "./hit-details-modal.token.js";
 
 const STATUS_LABELS = ["Active", "Ignored", "Redirected"];
@@ -73,9 +74,10 @@ export class HitDetailsModalElement extends UmbModalBaseElement<HitDetailsModalD
     this.loading = true;
     this.error = null;
     try {
-      this.detail = await NotFoundTrackerApi.getHit(this.data.hitId);
+      const { data } = await getHitsById({ path: { id: this.data.hitId } });
+      this.detail = data;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = apiErrorMessage(e);
     } finally {
       this.loading = false;
     }

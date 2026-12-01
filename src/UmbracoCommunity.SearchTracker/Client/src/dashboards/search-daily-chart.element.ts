@@ -1,6 +1,6 @@
 import { LitElement, css, html, svg } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { DailyCount } from "../api/types.js";
+import type { DailyCount } from "../api/types.gen.js";
 import { axisTicks, formatDay, formatShortDay } from "../util/format.js";
 
 const DEFAULT_WIDTH = 640;

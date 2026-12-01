@@ -7,12 +7,16 @@
     "watch": "tsc && vite build --watch",
     "build": "tsc && vite build",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "generate-client": "node scripts/generate-openapi.js https://localhost:44383/umbraco/openapi/blogannouncements.json"
   },
   "devDependencies": {
-    "@umbraco-cms/backoffice": "^*",
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@umbraco-cms/backoffice": "^19.0.0-rc2",
+    "chalk": "^5.6.2",
     "jsdom": "^27.3.0",
     "lit": "^3.3.0",
+    "node-fetch": "^3.3.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.9",
     "vitest": "^4.0.15"

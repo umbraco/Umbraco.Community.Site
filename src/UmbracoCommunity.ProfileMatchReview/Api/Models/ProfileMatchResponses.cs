@@ -1,3 +1,5 @@
+using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
+
 namespace UmbracoCommunity.ProfileMatchReview.Api.Models;
 
 public sealed record MatchSignalResponse(string Name, string Detail);
@@ -7,10 +9,10 @@ public sealed record ProfileMatchResponse(
     string Handle,
     string DisplayName,
     string SourceUrl,
-    string State,
+    ProfileMatchState State,
     double Confidence,
     IReadOnlyList<MatchSignalResponse> Signals,
-    string DecidedBy,
+    ProfileMatchDecider DecidedBy,
     string? DecidedByUserName,
     DateTime DecidedUtc);
 

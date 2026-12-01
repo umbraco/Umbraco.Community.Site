@@ -1,9 +1,8 @@
 import { UmbEntityActionBase } from "@umbraco-cms/backoffice/entity-action";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_DOCUMENT_WORKSPACE_PATH } from "@umbraco-cms/backoffice/document";
-import { UmbracoCommunityExtensionsService } from "../../api/index.js";
-import { client } from "../../api/client.gen.js";
+import { createBlogArticle } from "../../api/index.js";
+import { problemDetail, problemTitle } from "../../utils/problem-details.js";
 
 export class CreateBlogArticleAction extends UmbEntityActionBase<never> {
   #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
@@ -12,13 +11,6 @@ export class CreateBlogArticleAction extends UmbEntityActionBase<never> {
     super(host, args);
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (instance) => {
       this.#notificationContext = instance;
-    });
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      const config = authContext?.getOpenApiConfiguration();
-      client.setConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
     });
   }
 
@@ -36,27 +28,7 @@ export class CreateBlogArticleAction extends UmbEntityActionBase<never> {
     }
 
     try {
-      const { data, error } =
-        await UmbracoCommunityExtensionsService.createBlogArticle({
-          path: { blogNodeKey },
-        });
-
-      if (error) {
-        // Check if it's a "not a blog" error and show a friendlier message
-        const errorText =
-          typeof error === "string" ? error : JSON.stringify(error);
-        if (errorText.includes("not a blog")) {
-          this.#notificationContext?.peek("warning", {
-            data: {
-              headline: "Not Available",
-              message: "This action is only available on Blog nodes",
-            },
-          });
-          return;
-        }
-
-        throw new Error(errorText);
-      }
+      const { data } = await createBlogArticle({ path: { blogNodeKey } });
 
       if (data) {
         this.#notificationContext?.peek("positive", {
@@ -74,8 +46,22 @@ export class CreateBlogArticleAction extends UmbEntityActionBase<never> {
         }
       }
     } catch (error) {
+      // The client throws the error body (ProblemDetails) for an error response.
+      const detail = problemDetail(error);
+
+      // Check if it's a "not a blog" error and show a friendlier message
+      if (detail?.includes("not a blog")) {
+        this.#notificationContext?.peek("warning", {
+          data: {
+            headline: "Not Available",
+            message: "This action is only available on Blog nodes",
+          },
+        });
+        return;
+      }
+
       const errorMessage =
-        error instanceof Error ? error.message : "Unknown error occurred";
+        detail ?? problemTitle(error) ?? (error instanceof Error ? error.message : "Unknown error occurred");
 
       this.#notificationContext?.peek("danger", {
         data: {

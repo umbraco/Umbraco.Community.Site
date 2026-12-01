@@ -229,6 +229,7 @@ public class BlockRestrictionService
         var aliases = JsonSerializer.Deserialize<List<string>>(rule.AllowedBlockAliasesJson) ?? [];
         return new BlockRestrictionRuleDto
         {
+            HasRule = true,
             DocumentTypeKey = documentTypeKey,
             AllowedBlockAliases = aliases
         };
