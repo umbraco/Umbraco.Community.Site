@@ -76,6 +76,9 @@ public sealed record ProfileActivityDto(
 /// <summary>Response from GET /v1/profiles/{id}/forum-stats: exact counts over the trailing months, the current one included.</summary>
 public sealed record ProfileForumStatsDto(int TopicsCreated, int Replies, int Solutions);
 
+/// <summary>Response from GET /v1/profiles/{id}/github-stats: exact counts from one date to another, both included. Bots are left out.</summary>
+public sealed record ProfileGitHubStatsDto(int PullRequestsMerged, int IssuesOpened, int IssueComments, int Reviews);
+
 public static class CommunityBlogsJsonOptions
 {
     public static readonly JsonSerializerOptions Default = new(JsonSerializerDefaults.Web);

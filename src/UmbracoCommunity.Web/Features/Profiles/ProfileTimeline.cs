@@ -4,8 +4,8 @@ using UmbracoCommunity.Web.Features.Profiles.Models;
 namespace UmbracoCommunity.Web.Features.Profiles;
 
 /// <summary>
-/// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages,
-/// meet-ups, forum and social posts, and activity added by hand), newest first and grouped by month. Talks
+/// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages, GitHub
+/// pull requests and issues, meet-ups, forum and social posts, and activity added by hand), newest first and grouped by month. Talks
 /// are not an activity section and stay out of it. A package with no known date is left out, since it can't be
 /// placed. Expects a profile that <see cref="ProfileDisplay.Apply"/> has already run on, so hidden sections and
 /// items are already gone.
@@ -48,6 +48,8 @@ public static class ProfileTimeline
         PlatformActivityGroups.Meetups => "meetup",
         PlatformActivityGroups.Forum => "forum",
         PlatformActivityGroups.Social => "social",
+        PlatformActivityGroups.PullRequests => "pullrequest",
+        PlatformActivityGroups.Issues => "issue",
         _ => "other",
     };
 
@@ -78,6 +80,12 @@ public static class ProfileTimeline
             {
                 IsNewPackage = p.IsNew,
             }));
+
+        entries.AddRange(profile.PullRequests.Select(p => new ProfileTimelineEntry(
+            PlatformActivityGroups.PullRequests, p.ActivityId, p.Title, p.Url, null, p.Date, p.Repository, null)));
+
+        entries.AddRange(profile.Issues.Select(i => new ProfileTimelineEntry(
+            PlatformActivityGroups.Issues, i.ActivityId, i.Title, i.Url, null, i.Date, i.Repository, null)));
 
         entries.AddRange(profile.Meetups.Select(m => new ProfileTimelineEntry(
             PlatformActivityGroups.Meetups,
@@ -230,12 +238,14 @@ public static class ProfileTimeline
     /// <summary>
     /// True when <paramref name="entry"/> matches the type filter <paramref name="selectedType"/>. With no type selected the
     /// timeline shows the highlights: everything except routine package releases (many, and not news), which show
-    /// only when "Packages" is selected. A package's first release is a highlight. When <paramref name="hasTypeFilter"/> is false (the member has nothing but package
-    /// releases, so there is no filter to pick them with) they show anyway.
+    /// only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected (see
+    /// <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release is a highlight. When
+    /// <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick them
+    /// with) they show anyway.
     /// </summary>
     public static bool IsShown(ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true) =>
         selectedType == null
-            ? !hasTypeFilter || !entry.IsRoutineRelease
+            ? !hasTypeFilter || !entry.IsOutsideHighlights
             : entry.Group == selectedType;
 
     /// <summary>The type filter's options: the sections that have entries, in <see cref="PlatformActivityGroups.All"/> order.</summary>
@@ -279,6 +289,12 @@ public sealed record ProfileTimelineEntry(
 
     /// <summary>True for a routine package release: left out of the highlights, shown under "Packages".</summary>
     public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsNewPackage;
+
+    /// <summary>
+    /// True for what the timeline's highlights leave out: routine package releases and GitHub issues. They show when
+    /// their own section is picked in the type filter.
+    /// </summary>
+    public bool IsOutsideHighlights => IsRoutineRelease || Group == PlatformActivityGroups.Issues;
 
     /// <summary>True for an answer of the member's that was accepted as the solution of a forum topic.</summary>
     public bool IsSolution { get; init; }

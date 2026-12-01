@@ -128,6 +128,20 @@ public sealed class PlatformProfileSyncClient : IProfileSyncClient
         return stats == null ? null : new PlatformForumStats(stats.TopicsCreated, stats.Replies, stats.Solutions);
     }
 
+    public async Task<PlatformGitHubStats?> GetGitHubStatsAsync(
+        string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
+    {
+        if (!_apiClient.IsConfigured)
+        {
+            return null;
+        }
+
+        var stats = await _apiClient.GetProfileGitHubStatsAsync(platformProfileId, from, to, cancellationToken);
+        return stats == null
+            ? null
+            : new PlatformGitHubStats(stats.PullRequestsMerged, stats.IssuesOpened, stats.IssueComments, stats.Reviews);
+    }
+
     public Task NotifyFeedAddedAsync(string handle, string platform, string url, CancellationToken cancellationToken = default)
     {
         _logger.LogInformation(

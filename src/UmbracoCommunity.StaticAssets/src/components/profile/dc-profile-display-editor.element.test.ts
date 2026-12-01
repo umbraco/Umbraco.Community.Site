@@ -53,6 +53,7 @@ function display(choices: Partial<ProfileDisplayChoices> = {}): ProfileDisplay {
             monthLabel: "Oct 2026",
             order: 2,
             isRoutineRelease: true,
+            isOutsideHighlights: true,
             meta: "v2.0.0",
           },
         ],

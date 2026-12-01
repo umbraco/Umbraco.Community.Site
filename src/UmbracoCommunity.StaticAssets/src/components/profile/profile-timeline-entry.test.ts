@@ -70,7 +70,7 @@ describe("timeline dates", () => {
 
 describe("profileKindIcon", () => {
   it("knows every key the Razor partial does, and nothing else", () => {
-    for (const key of ["package", "talk", "blog", "video", "forum", "reply", "solved", "other", "social", "meetup", "linkedin", "mastodon", "bluesky"]) {
+    for (const key of ["package", "talk", "blog", "video", "forum", "reply", "solved", "other", "social", "meetup", "pullrequest", "issue", "comment", "review", "linkedin", "mastodon", "bluesky"]) {
       expect(isProfileKindIconKey(key)).toBe(true);
     }
     expect(isProfileKindIconKey("unknown")).toBe(false);

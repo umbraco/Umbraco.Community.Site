@@ -32,6 +32,8 @@ export interface ProfileDisplayItem {
   description?: string | null;
   /** A routine package release, which the timeline's highlights leave out. */
   isRoutineRelease?: boolean;
+  /** What the timeline's highlights leave out: routine package releases and GitHub issues. */
+  isOutsideHighlights?: boolean;
   /** Its preview card when one is ready; null for a plain line. */
   card?: ProfileDisplayCard | null;
   /** The month it is listed under, as yyyy-MM; null when it has no date. */
@@ -50,6 +52,8 @@ const sectionIcons: Record<string, string> = {
   meetups: "meetup",
   forum: "forum",
   social: "social",
+  pullrequests: "pullrequest",
+  issues: "issue",
 };
 
 /** The icon for an item: its own, otherwise its section's. */
