@@ -1,10 +1,17 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<TextBlock>>
 
-@if (Model.Content.Text != null && !Model.Content.Text.IsEmptyHtmlString())
+@if (Model.Content.HasIntro() || (Model.Content.Text != null && !Model.Content.Text.IsEmptyHtmlString()))
 {
     <div class="dc-text-block">
         <div class="dc-text-block__content">
-            @Html.Raw(Model.Content.Text.ToHtmlString())
+            @if (Model.Content.HasIntro())
+            {
+                <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="Model.Content" />
+            }
+            @if (Model.Content.Text != null)
+            {
+                @Html.Raw(Model.Content.Text.ToHtmlString())
+            }
         </div>
     </div>
 }

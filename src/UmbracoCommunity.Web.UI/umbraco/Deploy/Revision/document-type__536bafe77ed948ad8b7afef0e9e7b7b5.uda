@@ -26,7 +26,7 @@
           "Description": "Shown while the video loads, and instead of it for visitors who prefer reduced motion or are saving data.\n\nIdeal dimensions: 1920\u00D71080",
           "Mandatory": true,
           "Name": "Poster image",
-          "SortOrder": 6
+          "SortOrder": 7
         },
         {
           "Key": "15372d90-3c56-4df0-a253-36cd12ab2716",
@@ -44,6 +44,15 @@
           "DataType": "umb://data-type/0beb12db7c11428e8abf060706a0a509",
           "ValueType": "System.String",
           "Name": "Tagline"
+        },
+        {
+          "Key": "796c91a4-fb6e-457b-88cc-ac0f371fd488",
+          "Alias": "videoAltText",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Describes what the video shows, for screen reader users. Leave empty if it\u0027s only decoration.",
+          "Name": "Video alt text",
+          "SortOrder": 6
         },
         {
           "Key": "8364f619-6091-4193-9ad9-472f8cf72406",
@@ -92,6 +101,10 @@
       "Ordering": true
     },
     {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
       "Udi": "umb://data-type/203b84b5923c43f185d56705adfe2697",
       "Ordering": true
     },
@@ -113,5 +126,5 @@
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
-  "__version": "18.2.0"
+  "__version": "19.0.0-rc1"
 }

@@ -1,0 +1,268 @@
+@import "../base/media-queries.css";
+
+.dc-steps-block {
+    --step-marker: 3rem;
+    --steps-gap: var(--unit);
+    --step-line-color: var(--color-blue);
+
+    width: 100%;
+    max-width: var(--max-width);
+    margin-left: auto;
+    margin-right: auto;
+    color: var(--color-blue);
+}
+
+.dc-steps-block.has-bg {
+    background-color: var(--block-background-color);
+    padding: var(--unit);
+    border-radius: var(--radius-card);
+
+    @media (--sm) {
+        padding: var(--unit-md);
+    }
+}
+
+.dc-steps-block.bg-dark {
+    --block-heading-color: var(--color-white);
+    --step-line-color: var(--color-pink);
+
+    color: var(--color-white);
+}
+
+.dc-steps-block .block-title,
+.dc-steps-block .block-subtitle {
+    text-align: center;
+}
+
+.dc-steps-block .block-subtitle {
+    margin-bottom: var(--unit-md);
+}
+
+.dc-steps {
+    display: grid;
+    gap: var(--steps-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.dc-step {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--step-marker) minmax(0, 1fr);
+    column-gap: var(--unit);
+    align-items: start;
+}
+
+.dc-step:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--step-marker) / 2);
+    bottom: calc(-1 * (var(--steps-gap) + var(--step-marker) / 2));
+    left: calc(var(--step-marker) / 2 - 1px);
+    border-left: 2px solid var(--step-line-color);
+}
+
+.dc-step:has(+ .dc-step--dashed)::after {
+    border-left-style: dashed;
+}
+
+.dc-step__marker {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: var(--step-marker);
+    height: var(--step-marker);
+    border-radius: 50%;
+    background-color: var(--color-blue);
+    color: var(--color-white);
+    font-weight: var(--font-weight-bold);
+
+    img,
+    svg {
+        width: 55%;
+        height: 55%;
+        object-fit: contain;
+    }
+}
+
+.bg-dark .dc-step__marker {
+    background-color: var(--color-white);
+    color: var(--color-blue);
+}
+
+.dc-step--highlight .dc-step__marker,
+.bg-dark .dc-step--highlight .dc-step__marker {
+    background-color: var(--color-pink);
+    color: var(--color-blue);
+}
+
+.dc-step--dot .dc-step__marker {
+    background-color: transparent;
+
+    &::before {
+        content: "";
+        width: 1rem;
+        height: 1rem;
+        border-radius: 50%;
+        background-color: var(--step-line-color);
+    }
+}
+
+.dc-step--highlight.dc-step--dot .dc-step__marker {
+    background-color: transparent;
+
+    &::before {
+        width: 1.5rem;
+        height: 1.5rem;
+        background-color: var(--color-pink);
+    }
+}
+
+.dc-step__card {
+    height: 100%;
+    padding: var(--unit);
+    border-radius: var(--radius-card);
+    background-color: var(--color-white);
+    color: var(--color-blue);
+
+    > :first-child {
+        margin-top: 0;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+.dc-step--highlight .dc-step__card {
+    background-color: var(--color-blue);
+    color: var(--color-white);
+}
+
+.bg-dark .dc-step--highlight .dc-step__card {
+    background-color: var(--color-pink);
+    color: var(--color-blue);
+}
+
+.dc-step__label {
+    display: inline-block;
+    margin: 0 0 var(--unit-xs);
+    padding: var(--unit-xxs) var(--unit-sm);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-light);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+}
+
+.dc-step--highlight .dc-step__label {
+    background-color: var(--color-white);
+    color: var(--color-blue);
+}
+
+.dc-step__title {
+    margin: 0;
+    color: inherit;
+    font-size: var(--font-size-h4);
+    line-height: var(--line-height-sm);
+
+    a {
+        color: inherit;
+    }
+}
+
+.dc-step__text {
+    margin: var(--unit-xs) 0 0;
+}
+
+.dc-steps-block__footnote {
+    margin-top: var(--unit-md);
+    font-weight: var(--font-weight-bold);
+    text-align: center;
+
+    @media (--md) {
+        text-align: left;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+
+    a {
+        color: inherit;
+    }
+}
+
+@media (--md) {
+    .dc-steps:not(.dc-steps--5, .dc-steps--6) {
+        --steps-gap: var(--unit-md);
+
+        grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
+    }
+
+    .dc-steps--5,
+    .dc-steps--6 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+
+        .dc-step::after,
+        .dc-step--dot .dc-step__marker {
+            display: none;
+        }
+
+        .dc-step--dot {
+            row-gap: 0;
+        }
+    }
+
+    .dc-steps:not(.dc-steps--5, .dc-steps--6) .dc-step,
+    .dc-steps--5 .dc-step,
+    .dc-steps--6 .dc-step {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        row-gap: var(--unit);
+    }
+
+    .dc-steps:not(.dc-steps--5, .dc-steps--6) .dc-step:not(:last-child)::after {
+        top: calc(var(--step-marker) / 2 - 1px);
+        bottom: auto;
+        left: calc(var(--step-marker) / 2);
+        right: calc(-1 * (var(--steps-gap) + var(--step-marker) / 2));
+        border-left: 0;
+        border-top: 2px solid var(--step-line-color);
+    }
+
+    .dc-steps:not(.dc-steps--5, .dc-steps--6) .dc-step:has(+ .dc-step--dashed)::after {
+        border-top-style: dashed;
+    }
+}
+
+@media (--lg) {
+    .dc-steps--5 {
+        --steps-gap: var(--unit);
+
+        grid-template-columns: repeat(var(--step-count), minmax(0, 1fr));
+
+        .dc-step--dot .dc-step__marker {
+            display: grid;
+        }
+
+        .dc-step--dot {
+            row-gap: var(--unit);
+        }
+
+        .dc-step:not(:last-child)::after {
+            display: block;
+            top: calc(var(--step-marker) / 2 - 1px);
+            bottom: auto;
+            left: calc(var(--step-marker) / 2);
+            right: calc(-1 * (var(--steps-gap) + var(--step-marker) / 2));
+            border-left: 0;
+            border-top: 2px solid var(--step-line-color);
+        }
+
+        .dc-step:has(+ .dc-step--dashed)::after {
+            border-top-style: dashed;
+        }
+    }
+}

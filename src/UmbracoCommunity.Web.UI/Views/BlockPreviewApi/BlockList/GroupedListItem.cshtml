@@ -1,0 +1,24 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<GroupedListItem>>
+
+@{
+    var row = Model.Content;
+    var logoUrl = row.Logo?.MediaUrl();
+}
+
+<div class="dc-list-item-preview">
+    <div class="dc-list-item-preview__header">
+        @if (logoUrl != null)
+        {
+            <img class="dc-list-item-preview__logo" src="@(logoUrl.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? logoUrl : row.Logo!.GetCropUrl(height: 48))" alt="">
+        }
+        <p class="dc-list-item-preview__title">@row.ItemTitle</p>
+        @if (!string.IsNullOrWhiteSpace(row.Label))
+        {
+            <span class="dc-list-item-preview__tag">@row.Label</span>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(row.Text))
+    {
+        <p class="dc-list-item-preview__text">@row.Text</p>
+    }
+</div>

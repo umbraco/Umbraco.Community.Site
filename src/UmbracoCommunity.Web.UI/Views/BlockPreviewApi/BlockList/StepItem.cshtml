@@ -1,0 +1,29 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<StepItem>>
+
+@{
+    var step = Model.Content;
+    var settings = Model.Settings as SettingsStepItem;
+}
+
+<div class="dc-list-item-preview">
+    <div class="dc-list-item-preview__header">
+        <p class="dc-list-item-preview__title">@step.StepTitle</p>
+        @if (step.ResolvedLabel != null)
+        {
+            <span class="dc-list-item-preview__tag">@step.ResolvedLabel</span>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(step.Text))
+    {
+        <p class="dc-list-item-preview__text">@step.Text</p>
+    }
+    @if (settings?.Highlight == true || settings?.DashedLine == true || step.Icon != null || !string.IsNullOrWhiteSpace(step.Link?.Url))
+    {
+        <ul class="dc-list-item-preview__meta">
+            @if (settings?.Highlight == true) { <li>Highlighted</li> }
+            @if (settings?.DashedLine == true) { <li>Dashed line</li> }
+            @if (step.Icon != null) { <li>Icon</li> }
+            @if (!string.IsNullOrWhiteSpace(step.Link?.Url)) { <li>Link</li> }
+        </ul>
+    }
+</div>
