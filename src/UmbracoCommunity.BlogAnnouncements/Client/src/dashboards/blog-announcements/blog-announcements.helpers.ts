@@ -15,6 +15,8 @@ export const enum AnnouncementTrigger {
   PostNow = 2,
   Backfill = 3,
   Reset = 4,
+  Suppress = 5,
+  Unsuppress = 6,
 }
 
 export const STATUS_LABELS: Record<number, string> = {
@@ -47,7 +49,24 @@ export const TRIGGER_LABELS: Record<number, string> = {
   [AnnouncementTrigger.PostNow]: "Post now",
   [AnnouncementTrigger.Backfill]: "Backfill",
   [AnnouncementTrigger.Reset]: "Reset",
+  [AnnouncementTrigger.Suppress]: "Suppress",
+  [AnnouncementTrigger.Unsuppress]: "Unsuppress",
 };
+
+/** Confirmation text shared by the posts tab and the details modal. */
+export const SUPPRESS_CONFIRM = {
+  headline: "Suppress this post?",
+  content:
+    "Hide this post from the community blog listings, RSS feed and search? It won't be announced on Discord. This doesn't delete any message already posted to Discord.",
+  confirmLabel: "Suppress",
+} as const;
+
+export const UNSUPPRESS_CONFIRM = {
+  headline: "Unsuppress this post?",
+  content:
+    "Show this post in the community blog listings, RSS feed and search again? It won't be posted to Discord automatically; use Post now if you want to announce it.",
+  confirmLabel: "Unsuppress",
+} as const;
 
 /**
  * Parses a server timestamp defensively: the API stores UTC, so a string without an explicit

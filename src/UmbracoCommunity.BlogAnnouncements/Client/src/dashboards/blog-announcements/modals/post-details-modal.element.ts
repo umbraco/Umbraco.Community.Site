@@ -1,11 +1,20 @@
 import { html, css, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { getPostsById, postPostsByIdReset } from "../../../api/sdk.gen.js";
+import { getPostsById, postPostsByIdReset, postPostsByIdSuppress, postPostsByIdUnsuppress } from "../../../api/sdk.gen.js";
 import type { PostDetail } from "../../../api/types.gen.js";
 import { errorMessage } from "../blog-announcements.errors.js";
 import type { PostDetailsModalData, PostDetailsModalValue } from "./post-details-modal.token.js";
-import { PostStatus, STATUS_LABELS, statusColor, TRIGGER_LABELS, absoluteTime, relativeTime } from "../blog-announcements.helpers.js";
+import {
+  PostStatus,
+  STATUS_LABELS,
+  SUPPRESS_CONFIRM,
+  UNSUPPRESS_CONFIRM,
+  statusColor,
+  TRIGGER_LABELS,
+  absoluteTime,
+  relativeTime,
+} from "../blog-announcements.helpers.js";
 
 @customElement("blog-announcements-post-details-modal")
 export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElement<
@@ -15,6 +24,7 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
   @state() private detail: PostDetail | null = null;
   @state() private loading = false;
   @state() private resetting = false;
+  @state() private suppressing = false;
   @state() private error: string | null = null;
 
   static styles = css`
@@ -118,7 +128,36 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
     }
   }
 
+  /** Suppresses (hides from listings, RSS feed and search; never announced) or unsuppresses the post. */
+  private async toggleSuppressed(suppress: boolean) {
+    if (!this.data) return;
+    try {
+      await umbConfirmModal(this, suppress ? { ...SUPPRESS_CONFIRM, color: "danger" } : UNSUPPRESS_CONFIRM);
+    } catch {
+      return; // cancelled
+    }
+
+    this.suppressing = true;
+    this.error = null;
+    try {
+      const options = { path: { id: this.data.platformPostId } };
+      await (suppress ? postPostsByIdSuppress(options) : postPostsByIdUnsuppress(options));
+      const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+      notifications?.peek("positive", {
+        data: suppress
+          ? { headline: "Post suppressed", message: "It's hidden from the community blog listings, RSS feed and search." }
+          : { headline: "Post unsuppressed", message: "It's shown in the community blog listings, RSS feed and search again." },
+      });
+      await this.load();
+    } catch (e) {
+      this.error = errorMessage(e);
+    } finally {
+      this.suppressing = false;
+    }
+  }
+
   render() {
+    const status = this.detail?.status;
     return html`
       <umb-body-layout headline="Post details">
         <uui-box>
@@ -138,6 +177,20 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
                 label=${this.resetting ? "Resetting…" : "Mark as not announced"}
                 ?disabled=${this.resetting}
                 @click=${() => this.resetAnnounced()}
+              ></uui-button>
+            `
+          : nothing}
+        ${this.detail && status !== PostStatus.Claimed
+          ? html`
+              <uui-button
+                slot="actions"
+                look="secondary"
+                color=${status === PostStatus.Suppressed ? "default" : "danger"}
+                label=${status === PostStatus.Suppressed
+                  ? this.suppressing ? "Unsuppressing…" : "Unsuppress"
+                  : this.suppressing ? "Suppressing…" : "Suppress"}
+                ?disabled=${this.suppressing}
+                @click=${() => this.toggleSuppressed(status !== PostStatus.Suppressed)}
               ></uui-button>
             `
           : nothing}

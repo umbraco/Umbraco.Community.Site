@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using Xunit;
 
@@ -16,7 +17,8 @@ public class CommunityBlogsServiceTests : IDisposable
     private CommunityBlogsService CreateService(
         CommunityBlogsApiClient client,
         CommunityBlogsOptions options,
-        ICommunityBlogsIndexer? indexer = null)
+        ICommunityBlogsIndexer? indexer = null,
+        ISuppressedBlogPosts? suppressed = null)
     {
         Directory.CreateDirectory(_tempRoot);
         var env = new Mock<IHostEnvironment>();
@@ -35,6 +37,7 @@ public class CommunityBlogsServiceTests : IDisposable
             new TestOptionsMonitor<CommunityBlogsOptions>(options),
             env.Object,
             indexer ?? Mock.Of<ICommunityBlogsIndexer>(),
+            suppressed ?? new FakeSuppressedBlogPosts(),
             NullLogger<CommunityBlogsService>.Instance);
     }
 
@@ -214,7 +217,7 @@ public class CommunityBlogsServiceTests : IDisposable
             NullLogger<CommunityBlogsAggregator>.Instance);
         var service2 = new CommunityBlogsService(aggregator, CreateDownloader(), new MemoryCache(new MemoryCacheOptions()),
             new TestOptionsMonitor<CommunityBlogsOptions>(new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" }),
-            env.Object, Mock.Of<ICommunityBlogsIndexer>(), NullLogger<CommunityBlogsService>.Instance);
+            env.Object, Mock.Of<ICommunityBlogsIndexer>(), new FakeSuppressedBlogPosts(), NullLogger<CommunityBlogsService>.Instance);
 
         await service2.RefreshAsync(); // fails -> must not wipe disk
 
@@ -279,6 +282,133 @@ public class CommunityBlogsServiceTests : IDisposable
 
         // Rebuilt exactly twice, and the fallback rebuild used the cached posts.
         indexer.Verify(i => i.Rebuild(It.Is<CommunityBlogsData>(d => d.Posts.Count > 0)), Times.Exactly(2));
+    }
+
+    // Upstream post ids are GUIDs (the Blog Announcements store keys on them).
+    private const string IdA = "0b5a3c8e-1111-4a6b-9c1d-000000000001";
+    private const string IdB = "0b5a3c8e-1111-4a6b-9c1d-000000000002";
+    private const string IdC = "0b5a3c8e-1111-4a6b-9c1d-000000000003";
+    private const string IdD = "0b5a3c8e-1111-4a6b-9c1d-000000000004";
+    private const string IdE = "0b5a3c8e-1111-4a6b-9c1d-000000000005";
+
+    private static string FiveGuidPosts() => $$"""
+    {
+      "data": [
+        { "id": "{{IdA}}", "type": "blog_post", "title": "PA", "url": "https://x/a", "content": null, "coverImageUrl": null, "publishedAt": "2026-06-05T00:00:00Z", "author": null },
+        { "id": "{{IdB}}", "type": "blog_post", "title": "PB", "url": "https://x/b", "content": null, "coverImageUrl": null, "publishedAt": "2026-06-04T00:00:00Z", "author": null },
+        { "id": "{{IdC}}", "type": "blog_post", "title": "PC", "url": "https://x/c", "content": null, "coverImageUrl": null, "publishedAt": "2026-06-03T00:00:00Z", "author": null },
+        { "id": "{{IdD}}", "type": "blog_post", "title": "PD", "url": "https://x/d", "content": null, "coverImageUrl": null, "publishedAt": "2026-06-02T00:00:00Z", "author": null },
+        { "id": "{{IdE}}", "type": "blog_post", "title": "PE", "url": "https://x/e", "content": null, "coverImageUrl": null, "publishedAt": "2026-06-01T00:00:00Z", "author": null }
+      ],
+      "pagination": { "nextCursor": null, "hasMore": false }
+    }
+    """;
+
+    [Fact]
+    public async Task GetData_leaves_out_suppressed_posts()
+    {
+        var suppressed = new FakeSuppressedBlogPosts(IdB, IdD);
+        var service = CreateService(ClientReturning(FiveGuidPosts()),
+            new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" },
+            suppressed: suppressed);
+        await service.RefreshAsync();
+
+        service.GetData().Posts.Select(p => p.Id).Should().Equal(IdA, IdC, IdE);
+    }
+
+    [Fact]
+    public async Task GetPage_leaves_out_suppressed_posts_before_paging()
+    {
+        var suppressed = new FakeSuppressedBlogPosts(IdA, IdC);
+        var service = CreateService(ClientReturning(FiveGuidPosts()),
+            new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" },
+            suppressed: suppressed);
+        await service.RefreshAsync();
+
+        var page1 = service.GetPage(1, 2);
+        var page2 = service.GetPage(2, 2);
+
+        page1.TotalItems.Should().Be(3);
+        page1.TotalPages.Should().Be(2);
+        page1.Items.Select(p => p.Id).Should().Equal(IdB, IdD);
+        page2.Items.Select(p => p.Id).Should().Equal(IdE);
+    }
+
+    [Fact]
+    public async Task GetPage_combines_suppression_with_excluded_hosts()
+    {
+        var suppressed = new FakeSuppressedBlogPosts(IdB);
+        var service = CreateService(ClientReturning(FiveGuidPosts().Replace("https://x/a", "https://community.umbraco.com/blog/a")),
+            new CommunityBlogsOptions
+            {
+                ApiKey = "psk_test",
+                ApiBaseUrl = "https://test.local/api/v1/",
+                ExcludedListingHosts = ["community.umbraco.com"],
+            },
+            suppressed: suppressed);
+        await service.RefreshAsync();
+
+        var page = service.GetPage(1, 10);
+
+        page.TotalItems.Should().Be(3);
+        page.Items.Select(p => p.Id).Should().Equal(IdC, IdD, IdE);
+        // The RSS feed (GetData) keeps the excluded-host post but not the suppressed one.
+        service.GetData().Posts.Select(p => p.Id).Should().Equal(IdA, IdC, IdD, IdE);
+    }
+
+    [Fact]
+    public async Task Unsuppressing_shows_the_post_again_without_a_refresh()
+    {
+        var suppressed = new FakeSuppressedBlogPosts(IdC);
+        var service = CreateService(ClientReturning(FiveGuidPosts()),
+            new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" },
+            suppressed: suppressed);
+        await service.RefreshAsync();
+        service.GetData().Posts.Should().HaveCount(4);
+
+        suppressed.Ids.Remove(Guid.Parse(IdC));
+
+        service.GetData().Posts.Should().HaveCount(5);
+        service.GetPage(1, 10).TotalItems.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task Search_index_keeps_suppressed_posts()
+    {
+        // Search drops suppressed posts at query time, so the index itself keeps every post.
+        var indexer = new Mock<ICommunityBlogsIndexer>();
+        var service = CreateService(ClientReturning(FiveGuidPosts()),
+            new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" },
+            indexer.Object, new FakeSuppressedBlogPosts(IdA));
+
+        await service.RefreshAsync();
+
+        indexer.Verify(i => i.Rebuild(It.Is<CommunityBlogsData>(d => d.Posts.Count == 5)), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(IdB, true)]
+    [InlineData("0B5A3C8E-1111-4A6B-9C1D-000000000002", true)]
+    [InlineData(IdA, false)]
+    [InlineData("not-a-guid", false)]
+    [InlineData(null, false)]
+    public void IsSuppressed_matches_post_ids(string? postId, bool expected)
+    {
+        var service = CreateService(ClientReturning(FiveGuidPosts()), new CommunityBlogsOptions(),
+            suppressed: new FakeSuppressedBlogPosts(IdB));
+
+        service.IsSuppressed(postId).Should().Be(expected);
+    }
+
+    private sealed class FakeSuppressedBlogPosts : ISuppressedBlogPosts
+    {
+        public FakeSuppressedBlogPosts(params string[] ids) => Ids = ids.Select(Guid.Parse).ToHashSet();
+
+        public HashSet<Guid> Ids { get; }
+
+        public bool IsSuppressed(Guid platformPostId) => Ids.Contains(platformPostId);
+
+        public IReadOnlySet<Guid> GetSuppressedPostIds() => Ids;
     }
 
     public void Dispose()

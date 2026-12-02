@@ -8,6 +8,7 @@ using UmbracoCommunity.BlogAnnouncements.Dashboard;
 using UmbracoCommunity.BlogAnnouncements.Delivery;
 using UmbracoCommunity.BlogAnnouncements.Infrastructure;
 using UmbracoCommunity.BlogAnnouncements.Models.Entities;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 using Xunit;
 
 namespace UmbracoCommunity.BlogAnnouncements.Tests;
@@ -17,6 +18,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
     private static readonly DateTimeOffset Now = new(2026, 6, 15, 10, 0, 0, TimeSpan.Zero);
 
     private readonly SqliteContextFactory _factory = new();
+    private readonly SuppressedBlogPosts _suppressed;
+
+    public BlogAnnouncementDashboardServiceTests()
+        => _suppressed = new SuppressedBlogPosts(_factory, new FrozenTime(Now), NullLogger<SuppressedBlogPosts>.Instance);
 
     private BlogAnnouncementDashboardService CreateService(
         IDiscordAnnouncer announcer,
@@ -26,13 +31,15 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
             announcer,
             new OptionsMonitorStub<BlogAnnouncementsOptions>(options ?? new BlogAnnouncementsOptions()),
             new FrozenTime(Now),
+            _suppressed,
             NullLogger<BlogAnnouncementDashboardService>.Instance);
 
     private AnnouncedBlogPost Seed(
         AnnouncementStatus status,
         DateTime? publishedAtUtc = null,
         string title = "A Post",
-        string? author = "Jane")
+        string? author = "Jane",
+        DateTime? announcedUtc = null)
     {
         var post = new AnnouncedBlogPost
         {
@@ -44,6 +51,7 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
             FirstSeenUtc = Now.UtcDateTime,
             Status = status,
             AuthorName = author,
+            AnnouncedUtc = announcedUtc,
         };
         using var db = _factory.CreateDbContext();
         db.AnnouncedBlogPosts.Add(post);
@@ -272,6 +280,167 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         gate.Release.SetResult(DeliveryResult.Ok(204));
         (await delivery).Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
+    }
+
+    [Theory]
+    [InlineData(AnnouncementStatus.Pending)]
+    [InlineData(AnnouncementStatus.Announced)]
+    [InlineData(AnnouncementStatus.SkippedTooOld)]
+    [InlineData(AnnouncementStatus.Failed)]
+    public async Task Suppress_FromAnyNonInFlightStatus_SuppressesAndAppendsAuditRow(AnnouncementStatus status)
+    {
+        var announcedUtc = status == AnnouncementStatus.Announced ? Now.UtcDateTime.AddHours(-2) : (DateTime?)null;
+        var post = Seed(status, announcedUtc: announcedUtc);
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var service = CreateService(announcer);
+
+        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+
+        await using var db = _factory.CreateDbContext();
+        var row = await db.AnnouncedBlogPosts.SingleAsync();
+        row.Status.Should().Be(AnnouncementStatus.Suppressed);
+        row.AnnouncedUtc.Should().Be(announcedUtc); // kept, so unsuppress can restore Announced
+        var attempt = await db.AnnouncementAttempts.SingleAsync();
+        attempt.Trigger.Should().Be(AnnouncementTrigger.Suppress);
+        attempt.Outcome.Should().Be("Suppressed");
+        attempt.HttpStatus.Should().BeNull();
+        attempt.AttemptedUtc.Should().Be(Now.UtcDateTime);
+        announcer.Calls.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Suppress_ClaimedPost_IsRefusedAsInFlight()
+    {
+        var post = Seed(AnnouncementStatus.Claimed);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InFlight);
+
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Claimed);
+        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Suppress_AlreadySuppressed_IsInvalidStatus()
+    {
+        var post = Seed(AnnouncementStatus.Suppressed);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InvalidStatus);
+
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Suppress_UnknownPost_ReturnsNotFound()
+    {
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+        (await service.SuppressAsync(Guid.NewGuid(), default)).Should().Be(SuppressionOutcome.PostNotFound);
+        (await service.UnsuppressAsync(Guid.NewGuid(), default)).Should().Be(SuppressionOutcome.PostNotFound);
+    }
+
+    [Fact]
+    public async Task Suppress_WhileDeliveryInFlight_IsGuarded()
+    {
+        var post = Seed(AnnouncementStatus.Announced);
+        var gate = new GatedAnnouncer();
+        var service = CreateService(gate, new BlogAnnouncementsOptions { DryRun = false });
+
+        var delivery = service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Repost, default);
+        await gate.Entered.Task;
+
+        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InFlight);
+
+        gate.Release.SetResult(DeliveryResult.Ok(204));
+        (await delivery).Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
+    }
+
+    [Fact]
+    public async Task Unsuppress_PreviouslyAnnouncedPost_RestoresAnnounced()
+    {
+        var announcedUtc = Now.UtcDateTime.AddDays(-1);
+        var post = Seed(AnnouncementStatus.Suppressed, announcedUtc: announcedUtc);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        (await service.UnsuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+
+        await using var db = _factory.CreateDbContext();
+        var row = await db.AnnouncedBlogPosts.SingleAsync();
+        row.Status.Should().Be(AnnouncementStatus.Announced);
+        row.AnnouncedUtc.Should().Be(announcedUtc);
+        var attempt = await db.AnnouncementAttempts.SingleAsync();
+        attempt.Trigger.Should().Be(AnnouncementTrigger.Unsuppress);
+        attempt.Outcome.Should().Be("Unsuppressed");
+    }
+
+    [Fact]
+    public async Task Unsuppress_NeverAnnouncedPost_BecomesSkippedTooOld_NotPending()
+    {
+        var post = Seed(AnnouncementStatus.Suppressed);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        (await service.UnsuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.SkippedTooOld);
+    }
+
+    [Theory]
+    [InlineData(AnnouncementStatus.Pending)]
+    [InlineData(AnnouncementStatus.Announced)]
+    [InlineData(AnnouncementStatus.SkippedTooOld)]
+    [InlineData(AnnouncementStatus.Failed)]
+    [InlineData(AnnouncementStatus.Claimed)]
+    public async Task Unsuppress_NotSuppressedPost_IsRefused(AnnouncementStatus status)
+    {
+        var post = Seed(status);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        var outcome = await service.UnsuppressAsync(post.PlatformPostId, default);
+
+        outcome.Should().Be(status == AnnouncementStatus.Claimed ? SuppressionOutcome.InFlight : SuppressionOutcome.InvalidStatus);
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(status);
+        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SuppressAndUnsuppress_UpdateTheSuppressedSetStraightAway()
+    {
+        var post = Seed(AnnouncementStatus.Announced, announcedUtc: Now.UtcDateTime.AddDays(-1));
+        var other = Seed(AnnouncementStatus.Suppressed);
+        var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
+
+        // Loaded from the database (the time is frozen, so it would never reload by itself).
+        _suppressed.GetSuppressedPostIds().Should().BeEquivalentTo([other.PlatformPostId]);
+
+        await service.SuppressAsync(post.PlatformPostId, default);
+        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeTrue();
+        _suppressed.IsSuppressed(other.PlatformPostId).Should().BeTrue();
+
+        await service.UnsuppressAsync(post.PlatformPostId, default);
+        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeFalse();
+        _suppressed.IsSuppressed(other.PlatformPostId).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(AnnouncementTrigger.Repost)]
+    [InlineData(AnnouncementTrigger.PostNow)]
+    public async Task Announce_SuppressedPost_IsRefused(AnnouncementTrigger trigger)
+    {
+        var post = Seed(AnnouncementStatus.Suppressed);
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var service = CreateService(announcer, new BlogAnnouncementsOptions { DryRun = false });
+
+        var result = await service.AnnounceAsync(post.PlatformPostId, trigger, default);
+
+        result.Outcome.Should().Be(ManualAnnounceOutcome.PostSuppressed);
+        announcer.Calls.Should().Be(0);
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Suppressed);
     }
 
     [Fact]

@@ -9,6 +9,14 @@ on:
 permissions:
   contents: read
 
+# Umbraco Cloud allows only one deployment at a time (HTTP 409 otherwise), so
+# queue deploys instead of running them in parallel. A running deploy is never
+# cancelled; if several pushes land while one is running, only the newest one
+# is kept waiting, and it contains all the earlier commits anyway.
+concurrency:
+  group: deploy-to-umbraco-cloud
+  cancel-in-progress: false
+
 jobs:
   # Pack and upload the deployment Artifact
   cloud-artifact:

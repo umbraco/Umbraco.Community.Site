@@ -41,7 +41,8 @@ public class CommunityBlogsOptions
     /// as regular search hits. This is the only source of that filtering, and it applies to every
     /// tenant. Matched case-insensitively, ignoring a leading "www."; a scheme/port/path is
     /// tolerated and ignored (see <see cref="ListingHostFilter"/>). Never affects the cache file,
-    /// Discord announcements or the community blogs RSS feed, which always carry every post.
+    /// Discord announcements or the community blogs RSS feed, which carry every post except those
+    /// suppressed in the Blog Announcements dashboard (see <see cref="ICommunityBlogsService.IsSuppressed"/>).
     /// Default: empty.
     /// </summary>
     public string[] ExcludedListingHosts { get; set; } = [];

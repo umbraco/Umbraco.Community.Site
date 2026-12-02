@@ -230,6 +230,84 @@ export type PostPostsByIdResetResponses = {
 
 export type PostPostsByIdResetResponse = PostPostsByIdResetResponses[keyof PostPostsByIdResetResponses];
 
+export type PostPostsByIdSuppressData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppress';
+};
+
+export type PostPostsByIdSuppressErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type PostPostsByIdSuppressError = PostPostsByIdSuppressErrors[keyof PostPostsByIdSuppressErrors];
+
+export type PostPostsByIdSuppressResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type PostPostsByIdSuppressResponse = PostPostsByIdSuppressResponses[keyof PostPostsByIdSuppressResponses];
+
+export type PostPostsByIdUnsuppressData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/unsuppress';
+};
+
+export type PostPostsByIdUnsuppressErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
+};
+
+export type PostPostsByIdUnsuppressError = PostPostsByIdUnsuppressErrors[keyof PostPostsByIdUnsuppressErrors];
+
+export type PostPostsByIdUnsuppressResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type PostPostsByIdUnsuppressResponse = PostPostsByIdUnsuppressResponses[keyof PostPostsByIdUnsuppressResponses];
+
 export type GetRunsData = {
     body?: never;
     path?: never;
