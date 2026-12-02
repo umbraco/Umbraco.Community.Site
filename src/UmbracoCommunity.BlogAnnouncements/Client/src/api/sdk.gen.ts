@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetPostsByIdData, GetPostsByIdErrors, GetPostsByIdResponses, GetPostsData, GetPostsErrors, GetPostsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, PostPostsByIdAnnounceData, PostPostsByIdAnnounceErrors, PostPostsByIdAnnounceResponses, PostPostsByIdResetData, PostPostsByIdResetErrors, PostPostsByIdResetResponses, PostTestMessageData, PostTestMessageErrors, PostTestMessageResponses } from './types.gen';
+import type { GetPostsByIdData, GetPostsByIdErrors, GetPostsByIdResponses, GetPostsData, GetPostsErrors, GetPostsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, PostPostsByIdAnnounceData, PostPostsByIdAnnounceErrors, PostPostsByIdAnnounceResponses, PostPostsByIdResetData, PostPostsByIdResetErrors, PostPostsByIdResetResponses, PostPostsByIdSuppressData, PostPostsByIdSuppressErrors, PostPostsByIdSuppressResponses, PostPostsByIdUnsuppressData, PostPostsByIdUnsuppressErrors, PostPostsByIdUnsuppressResponses, PostTestMessageData, PostTestMessageErrors, PostTestMessageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -43,6 +43,18 @@ export const postPostsByIdAnnounce = <ThrowOnError extends boolean = true>(optio
 export const postPostsByIdReset = <ThrowOnError extends boolean = true>(options: Options<PostPostsByIdResetData, ThrowOnError>): RequestResult<PostPostsByIdResetResponses, PostPostsByIdResetErrors, ThrowOnError> => (options.client ?? client).post<PostPostsByIdResetResponses, PostPostsByIdResetErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/umbraco/blogannouncements/api/v1/posts/{id}/reset',
+    ...options
+});
+
+export const postPostsByIdSuppress = <ThrowOnError extends boolean = true>(options: Options<PostPostsByIdSuppressData, ThrowOnError>): RequestResult<PostPostsByIdSuppressResponses, PostPostsByIdSuppressErrors, ThrowOnError> => (options.client ?? client).post<PostPostsByIdSuppressResponses, PostPostsByIdSuppressErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppress',
+    ...options
+});
+
+export const postPostsByIdUnsuppress = <ThrowOnError extends boolean = true>(options: Options<PostPostsByIdUnsuppressData, ThrowOnError>): RequestResult<PostPostsByIdUnsuppressResponses, PostPostsByIdUnsuppressErrors, ThrowOnError> => (options.client ?? client).post<PostPostsByIdUnsuppressResponses, PostPostsByIdUnsuppressErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/unsuppress',
     ...options
 });
 

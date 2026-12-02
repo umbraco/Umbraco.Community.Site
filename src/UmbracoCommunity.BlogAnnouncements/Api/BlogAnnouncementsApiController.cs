@@ -9,8 +9,8 @@ namespace UmbracoCommunity.BlogAnnouncements.Api;
 
 /// <summary>
 /// Management API for the Blog Announcements dashboard: browse tracked posts and their delivery
-/// history, inspect detection runs, view the effective config, and fire manual repost / post-now /
-/// test deliveries through the same delivery leg the automatic pipeline uses.
+/// history, inspect detection runs, view the effective config, suppress / unsuppress posts, and
+/// fire manual repost / post-now / test deliveries through the same delivery leg the automatic pipeline uses.
 /// </summary>
 public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControllerBase
 {
@@ -76,6 +76,10 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
             }),
             ManualAnnounceOutcome.PostNotFound => NotFound(),
             ManualAnnounceOutcome.InFlight => DeliveryInFlight(),
+            ManualAnnounceOutcome.PostSuppressed => Problem(
+                title: "This post is suppressed",
+                detail: "Unsuppress the post before posting it to Discord.",
+                statusCode: StatusCodes.Status400BadRequest),
             ManualAnnounceOutcome.InvalidStatusForPostNow => Problem(
                 title: "Can't post this now",
                 detail: "Post now is only available for posts that were never announced (Pending / SkippedTooOld).",
@@ -104,6 +108,54 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
             _ => Problem(
                 title: "Can't mark this post as not announced",
                 detail: "Only announced or failed posts can be marked as not announced.",
+                statusCode: StatusCodes.Status400BadRequest),
+        };
+    }
+
+    /// <summary>
+    /// Suppresses a post: it is never announced, and it's hidden from the community blog
+    /// listings, RSS feed and search. Doesn't delete a message already posted to Discord.
+    /// </summary>
+    [HttpPost("posts/{id:guid}/suppress")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Suppress(Guid id, CancellationToken ct)
+    {
+        var outcome = await _service.SuppressAsync(id, ct);
+        return outcome switch
+        {
+            SuppressionOutcome.Done => NoContent(),
+            SuppressionOutcome.PostNotFound => NotFound(),
+            SuppressionOutcome.InFlight => DeliveryInFlight(),
+            _ => Problem(
+                title: "Can't suppress this post",
+                detail: "The post is already suppressed.",
+                statusCode: StatusCodes.Status400BadRequest),
+        };
+    }
+
+    /// <summary>
+    /// Unsuppresses a post: back to Announced if it was announced before, otherwise to
+    /// SkippedTooOld (never Pending, so it isn't posted to Discord automatically).
+    /// </summary>
+    [HttpPost("posts/{id:guid}/unsuppress")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Unsuppress(Guid id, CancellationToken ct)
+    {
+        var outcome = await _service.UnsuppressAsync(id, ct);
+        return outcome switch
+        {
+            SuppressionOutcome.Done => NoContent(),
+            SuppressionOutcome.PostNotFound => NotFound(),
+            SuppressionOutcome.InFlight => DeliveryInFlight(),
+            _ => Problem(
+                title: "Can't unsuppress this post",
+                detail: "Only suppressed posts can be unsuppressed.",
                 statusCode: StatusCodes.Status400BadRequest),
         };
     }

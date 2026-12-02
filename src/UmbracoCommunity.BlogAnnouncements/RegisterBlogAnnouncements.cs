@@ -13,6 +13,7 @@ using UmbracoCommunity.BlogAnnouncements.Dashboard;
 using UmbracoCommunity.BlogAnnouncements.Delivery;
 using UmbracoCommunity.BlogAnnouncements.Detection;
 using UmbracoCommunity.BlogAnnouncements.Infrastructure;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 
 namespace UmbracoCommunity.BlogAnnouncements;
 
@@ -80,6 +81,11 @@ public sealed class RegisterBlogAnnouncements : IComposer
         // Dashboard query + manual-dispatch service. Singleton so its in-flight guard is shared
         // across requests; it opens a fresh DbContext per call via the factory.
         builder.Services.AddSingleton<BlogAnnouncementDashboardService>();
+
+        // Suppressed-post ids for the host (RSS feed, blog listings, search). Singleton cache,
+        // reloaded once a minute and updated by the dashboard service on suppress/unsuppress.
+        builder.Services.AddSingleton<SuppressedBlogPosts>();
+        builder.Services.AddSingleton<ISuppressedBlogPosts>(sp => sp.GetRequiredService<SuppressedBlogPosts>());
 
         // OpenAPI document for the backoffice management API (mirrors NotFoundTracker /
         // BlockRestrictions on Umbraco 18). WithBackOfficeAuthentication() wires up the Umbraco

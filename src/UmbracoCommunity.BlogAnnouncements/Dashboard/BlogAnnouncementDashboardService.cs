@@ -6,6 +6,7 @@ using UmbracoCommunity.BlogAnnouncements.Api.Models;
 using UmbracoCommunity.BlogAnnouncements.Delivery;
 using UmbracoCommunity.BlogAnnouncements.Infrastructure;
 using UmbracoCommunity.BlogAnnouncements.Models.Entities;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 
 namespace UmbracoCommunity.BlogAnnouncements.Dashboard;
 
@@ -26,6 +27,9 @@ public enum ManualAnnounceOutcome
     InFlight,
     InvalidTrigger,
     InvalidStatusForPostNow,
+
+    /// <summary>The post is suppressed; it must be unsuppressed before it can be posted.</summary>
+    PostSuppressed,
 }
 
 /// <summary>Outcome of a manual "mark as not announced" reset request.</summary>
@@ -34,6 +38,20 @@ public enum ResetOutcome
     Reset,
     PostNotFound,
     InFlight,
+    InvalidStatus,
+}
+
+/// <summary>Outcome of a manual suppress / unsuppress request.</summary>
+public enum SuppressionOutcome
+{
+    /// <summary>The post was suppressed or unsuppressed.</summary>
+    Done,
+    PostNotFound,
+
+    /// <summary>A delivery for the post is in flight (or the row changed under us); try again.</summary>
+    InFlight,
+
+    /// <summary>Suppress on an already-suppressed post, or unsuppress on one that isn't suppressed.</summary>
     InvalidStatus,
 }
 
@@ -59,15 +77,15 @@ public sealed class BlogAnnouncementDashboardService
     private readonly ConcurrentDictionary<Guid, byte> _inFlight = new();
 
     /// <summary>
-    /// The states a manual delivery may claim a row out of — anything but an in-flight one. Repost
-    /// deliberately includes already-announced rows; that's the point of it.
+    /// The states a manual delivery may claim a row out of — anything but an in-flight or a
+    /// suppressed one. Repost deliberately includes already-announced rows; that's the point of
+    /// it. A suppressed post has to be unsuppressed first, so a repost can't quietly undo it.
     /// </summary>
     private static readonly AnnouncementStatus[] ManuallyClaimableStatuses =
     [
         AnnouncementStatus.Pending,
         AnnouncementStatus.Announced,
         AnnouncementStatus.SkippedTooOld,
-        AnnouncementStatus.Suppressed,
         AnnouncementStatus.Failed,
     ];
 
@@ -75,6 +93,7 @@ public sealed class BlogAnnouncementDashboardService
     private readonly IDiscordAnnouncer _announcer;
     private readonly IOptionsMonitor<BlogAnnouncementsOptions> _options;
     private readonly TimeProvider _time;
+    private readonly SuppressedBlogPosts _suppressed;
     private readonly ILogger<BlogAnnouncementDashboardService> _logger;
 
     public BlogAnnouncementDashboardService(
@@ -82,12 +101,14 @@ public sealed class BlogAnnouncementDashboardService
         IDiscordAnnouncer announcer,
         IOptionsMonitor<BlogAnnouncementsOptions> options,
         TimeProvider time,
+        SuppressedBlogPosts suppressed,
         ILogger<BlogAnnouncementDashboardService> logger)
     {
         _contextFactory = contextFactory;
         _announcer = announcer;
         _options = options;
         _time = time;
+        _suppressed = suppressed;
         _logger = logger;
     }
 
@@ -255,6 +276,11 @@ public sealed class BlogAnnouncementDashboardService
                 return new ManualAnnounceResult(ManualAnnounceOutcome.PostNotFound);
             }
 
+            if (post.Status == AnnouncementStatus.Suppressed)
+            {
+                return new ManualAnnounceResult(ManualAnnounceOutcome.PostSuppressed);
+            }
+
             if (trigger == AnnouncementTrigger.PostNow &&
                 post.Status is not (AnnouncementStatus.Pending or AnnouncementStatus.SkippedTooOld))
             {
@@ -371,6 +397,104 @@ public sealed class BlogAnnouncementDashboardService
             await db.SaveChangesAsync(ct);
             _logger.LogInformation("Post '{Title}' was manually reset to not-announced.", post.Title);
             return ResetOutcome.Reset;
+        }
+        finally
+        {
+            _inFlight.TryRemove(platformPostId, out _);
+        }
+    }
+
+    /// <summary>
+    /// Suppresses a post: it is never announced, and the host hides it from the community blog
+    /// listings, RSS feed and search (via <see cref="ISuppressedBlogPosts"/>, updated here straight
+    /// away). Allowed from any status except Claimed (a delivery in flight would overwrite it) and
+    /// Suppressed. <c>AnnouncedUtc</c> is kept so <see cref="UnsuppressAsync"/> can restore the
+    /// post. Appends an attempt-history row (Outcome "Suppressed"). Doesn't touch any message
+    /// already posted to Discord.
+    /// </summary>
+    public Task<SuppressionOutcome> SuppressAsync(Guid platformPostId, CancellationToken ct)
+        => ChangeSuppressionAsync(platformPostId, suppress: true, ct);
+
+    /// <summary>
+    /// Unsuppresses a post: back to Announced when it was announced before, otherwise to
+    /// SkippedTooOld — never Pending, so unsuppressing can't cause a surprise Discord post (the
+    /// editor can still use Post now). Only allowed from Suppressed. Appends an attempt-history row
+    /// (Outcome "Unsuppressed").
+    /// </summary>
+    public Task<SuppressionOutcome> UnsuppressAsync(Guid platformPostId, CancellationToken ct)
+        => ChangeSuppressionAsync(platformPostId, suppress: false, ct);
+
+    private async Task<SuppressionOutcome> ChangeSuppressionAsync(Guid platformPostId, bool suppress, CancellationToken ct)
+    {
+        if (!_inFlight.TryAdd(platformPostId, 0))
+        {
+            return SuppressionOutcome.InFlight;
+        }
+
+        try
+        {
+            await using var db = await _contextFactory.CreateDbContextAsync(ct);
+
+            var post = await db.AnnouncedBlogPosts.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.PlatformPostId == platformPostId, ct);
+            if (post is null)
+            {
+                return SuppressionOutcome.PostNotFound;
+            }
+
+            // Claimed means a delivery is in flight (possibly from another instance) — its outcome
+            // would overwrite the change moments later.
+            if (post.Status == AnnouncementStatus.Claimed)
+            {
+                return SuppressionOutcome.InFlight;
+            }
+
+            if (suppress == (post.Status == AnnouncementStatus.Suppressed))
+            {
+                return SuppressionOutcome.InvalidStatus;
+            }
+
+            var newStatus = suppress
+                ? AnnouncementStatus.Suppressed
+                : post.AnnouncedUtc is not null
+                    ? AnnouncementStatus.Announced
+                    : AnnouncementStatus.SkippedTooOld;
+
+            // Conditional on the status we just read: if the automatic cycle (maybe on another
+            // instance) claimed the row in between, it must not be overwritten.
+            var observedStatus = post.Status;
+            var affected = await db.AnnouncedBlogPosts
+                .Where(p => p.PlatformPostId == platformPostId && p.Status == observedStatus)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, newStatus), ct);
+            if (affected != 1)
+            {
+                return SuppressionOutcome.InFlight;
+            }
+
+            if (suppress)
+            {
+                _suppressed.MarkSuppressed(platformPostId);
+            }
+            else
+            {
+                _suppressed.MarkUnsuppressed(platformPostId);
+            }
+
+            db.AnnouncementAttempts.Add(new AnnouncementAttempt
+            {
+                PlatformPostId = post.PlatformPostId,
+                AttemptedUtc = _time.GetUtcNow().UtcDateTime,
+                HttpStatus = null,
+                Trigger = suppress ? AnnouncementTrigger.Suppress : AnnouncementTrigger.Unsuppress,
+                Destination = "Discord",
+                Outcome = suppress ? "Suppressed" : "Unsuppressed",
+            });
+            await db.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Post '{Title}' was manually {Action} (status {From} -> {To}).",
+                post.Title, suppress ? "suppressed" : "unsuppressed", observedStatus, newStatus);
+            return SuppressionOutcome.Done;
         }
         finally
         {

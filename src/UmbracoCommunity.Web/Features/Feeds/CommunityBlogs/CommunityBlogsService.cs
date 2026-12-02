@@ -3,6 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 using UmbracoCommunity.Web.Utilities;
 
 namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
@@ -18,6 +19,7 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
     private readonly IMemoryCache _cache;
     private readonly IOptionsMonitor<CommunityBlogsOptions> _options;
     private readonly ICommunityBlogsIndexer _indexer;
+    private readonly ISuppressedBlogPosts _suppressed;
     private readonly ILogger<CommunityBlogsService> _logger;
     private readonly string _cacheFilePath;
 
@@ -28,6 +30,7 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
         IOptionsMonitor<CommunityBlogsOptions> options,
         IHostEnvironment hostEnvironment,
         ICommunityBlogsIndexer indexer,
+        ISuppressedBlogPosts suppressed,
         ILogger<CommunityBlogsService> logger)
     {
         _aggregator = aggregator;
@@ -35,6 +38,7 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
         _cache = cache;
         _options = options;
         _indexer = indexer;
+        _suppressed = suppressed;
         _logger = logger;
 
         var cacheDir = Path.Combine(hostEnvironment.ContentRootPath, "umbraco", "Data", "TEMP", "CommunityBlogsCache");
@@ -69,7 +73,8 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
             // block still serves posts from the disk/stale cache via GetData(). Rebuild the
             // search index from that fallback so search results don't diverge from what the
             // block renders. (Rebuild is idempotent and cheap — the set is capped at ~60.)
-            var fallback = GetData();
+            // Suppressed posts stay in the index; search drops them at query time.
+            var fallback = GetCachedData();
             if (fallback.Posts.Count > 0)
             {
                 _indexer.Rebuild(fallback);
@@ -91,6 +96,32 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
     }
 
     public CommunityBlogsData GetData()
+    {
+        var data = GetCachedData();
+        if (data.Posts.Count == 0)
+        {
+            return data;
+        }
+
+        // The caches (memory, disk, search index) keep every post, so unsuppressing a post shows it
+        // again without a refetch; suppressed ones are only left out here, on the way out.
+        var suppressed = _suppressed.GetSuppressedPostIds();
+        if (suppressed.Count == 0)
+        {
+            return data;
+        }
+
+        var visible = data.Posts.Where(p => !IsSuppressed(p.Id, suppressed)).ToArray();
+        return visible.Length == data.Posts.Count ? data : data with { Posts = visible };
+    }
+
+    public bool IsSuppressed(string? postId) => IsSuppressed(postId, _suppressed.GetSuppressedPostIds());
+
+    private static bool IsSuppressed(string? postId, IReadOnlySet<Guid> suppressed)
+        => suppressed.Count > 0 && Guid.TryParse(postId, out var id) && suppressed.Contains(id);
+
+    /// <summary>Every cached post, suppressed ones included: memory, then disk, then stale, then empty.</summary>
+    private CommunityBlogsData GetCachedData()
     {
         if (_cache.TryGetValue(PrimaryCacheKey, out CommunityBlogsData? primary) && primary is not null)
         {
@@ -124,6 +155,7 @@ public sealed class CommunityBlogsService : ICommunityBlogsService
         pageSize = Math.Max(1, pageSize);
 
         // Filtered before paging, so totals and page counts reflect what's actually shown.
+        // GetData() has already left out suppressed posts.
         var posts = GetData().Posts
             .Where(p => !IsExcludedFromListings(p.Url))
             .ToArray();

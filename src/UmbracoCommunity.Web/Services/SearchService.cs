@@ -165,6 +165,8 @@ internal sealed class SearchService : ISearchService
         // Community blog posts are external and only searched on the Community site (root `Home`), not
         // Codegarden. Posts on a host in CommunityBlogs:ExcludedListingHosts (the aggregator also picks up
         // the site's own blog RSS) are already content hits above, so they're dropped to avoid duplicates.
+        // Posts suppressed in the Blog Announcements dashboard are dropped too (by the ValueSet id, which is
+        // the post id), so suppressing takes effect without rebuilding the index.
         // Filtered in memory before the combined set is counted/paged, so totals stay accurate. A missing
         // index is not an error — it just contributes nothing.
         if (currentPage.Root() is Home
@@ -183,6 +185,7 @@ internal sealed class SearchService : ISearchService
                     var title = result.GetValues(CommunityBlogsSearchIndexer.FieldTitle).FirstOrDefault();
                     if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(title)) continue;
                     if (_communityBlogsService.IsExcludedFromListings(url)) continue;
+                    if (_communityBlogsService.IsSuppressed(result.Id)) continue;
 
                     combined.Add((result.Score, new SearchResultItem
                     {
