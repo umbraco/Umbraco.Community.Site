@@ -86,6 +86,8 @@
     .plus-icon {
         width: var(--unit);
         height: var(--unit);
+        flex-shrink: 0;
+        margin-left: var(--unit-xxs);
         transition: transform ease-in-out .2s;
     }
 
