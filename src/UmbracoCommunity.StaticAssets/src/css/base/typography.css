@@ -52,6 +52,11 @@ a {
   color: var(--link-color);
 }
 
+/* Dark blocks: in-text links follow the text colour (zero specificity, so a block can still override). */
+:where(.bg-dark) {
+  --link-color: currentColor;
+}
+
 #main-content a:not(.btn):not(:has(img, svg, picture, video, div)) {
   text-decoration: none;
   background-image: linear-gradient(var(--color-pink), var(--color-pink));
