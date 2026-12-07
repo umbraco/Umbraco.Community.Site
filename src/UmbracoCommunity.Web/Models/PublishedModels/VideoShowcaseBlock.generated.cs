@@ -58,7 +58,7 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
 		public virtual global::Umbraco.Cms.Core.Models.Link MoreVideosLink => this.Value<global::Umbraco.Cms.Core.Models.Link>(_publishedValueFallback, "moreVideosLink");
 
 		///<summary>
-		/// Videos: Up to 12 videos, shown in this order.
+		/// Videos: Up to 6 videos, shown in this order.
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]

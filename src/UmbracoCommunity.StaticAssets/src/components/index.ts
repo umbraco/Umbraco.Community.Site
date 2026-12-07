@@ -13,6 +13,8 @@ export * from "./sessionize/index.js";
 export * from "./event-schedule/index.js";
 export * from "./timeline/dc-timeline.element.js";
 export * from "./persona-picker/dc-persona-picker.element.js";
+export * from "./profile-directory/dc-profile-directory.element.js";
+export * from "./community-activity/dc-community-activity.element.js";
 export * from "./video-showcase/dc-video-showcase.element.js";
 export * from "./video-hero/dc-video-hero.element.js";
 export * from "./feed-submission/dc-feed-submission.element.js";

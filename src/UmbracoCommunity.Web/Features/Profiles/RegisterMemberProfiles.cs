@@ -1,3 +1,4 @@
+using Examine;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -74,7 +75,13 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<ProfileAccessService>();
         builder.Services.AddScoped<UmbracoCommunity.Web.Features.Members.MemberAreaAccess>();
         builder.Services.AddScoped<AccountProfileIdentityService>();
-        builder.Services.AddScoped<ProfileSitemapService>();
+        builder.Services.AddScoped<VisibleProfilesService>();
+        builder.Services.AddScoped<ProfileDirectory.ProfileDirectoryService>();
+        builder.Services.AddExamineLuceneIndex(Search.CommunityProfilesIndex.IndexName);
+        builder.Services.ConfigureOptions<Search.ConfigureCommunityProfilesIndexOptions>();
+        builder.Services.AddScoped<Search.CommunityProfilesIndexer>();
+        builder.Services.AddScoped<Search.ProfileSearchService>();
+        builder.Services.AddRecurringBackgroundJob<Search.CommunityProfilesIndexJob>();
         // Everything asks the platform through PausableProfileSyncClient, which skips members who started over after
         // deleting their account (MemberProfileEntity.PlatformLookupPaused).
         builder.Services.AddScoped<PlatformProfileSyncClient>();
@@ -151,6 +158,11 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ProfileActivityLinkLookupThrottle>();
         builder.Services.AddScoped<ProfileActivityLinkLookupService>();
+
+        // The community activity feed: filled every half hour on the publisher, read with today's visibility rules.
+        builder.Services.AddScoped<Feed.ProfileFeedStore>();
+        builder.Services.AddScoped<Feed.ProfileFeedService>();
+        builder.Services.AddRecurringBackgroundJob<Feed.ProfileFeedJob>();
 
         // Append so built-in content finders match first. Ours only fires under the tenant's
         // Community Profile page for a plausible-handle trailing segment (e.g. /community/profiles/octocat).

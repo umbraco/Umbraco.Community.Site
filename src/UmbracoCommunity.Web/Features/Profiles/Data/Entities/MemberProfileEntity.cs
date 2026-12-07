@@ -99,6 +99,13 @@ public class MemberProfileEntity
     /// </summary>
     public bool IsProfileVisible { get; set; }
 
+    /// <summary>
+    /// Whether the member's profile is listed in the tenant's profile directory while it is shown. On by default; a member
+    /// who wants a public profile but no listing switches it off on the account page. It only affects where people find
+    /// the profile (the directory, the site search and the community activity feed): the profile itself and links to it are unchanged. A hidden profile is never listed, whatever this says.
+    /// </summary>
+    public bool IsListedInDirectory { get; set; } = true;
+
     /// <summary>The external platform's internal profile id, once it has a real claim endpoint. Null today.</summary>
     public string? PlatformProfileId { get; set; }
 

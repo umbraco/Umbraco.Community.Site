@@ -1,0 +1,121 @@
+@using UmbracoCommunity.Web.Features.Profiles
+@using UmbracoCommunity.Web.Features.Profiles.Feed
+@model CommunityActivityFeedView
+@*
+    A page of the community activity feed: the days, then "Load more". Rendered by the Community activity block for the
+    first page and by CommunityActivityApiController for the next ones; <dc-community-activity> takes the
+    [data-activity-days] content and the [data-activity-more] link out of the API's copy, so keep both here.
+*@
+@{
+    var feed = Model.Feed;
+    var headingTag = Model.DayHeadingLevel == 2 ? "h2" : "h3";
+}
+
+<div class="community-activity__days" data-activity-days>
+    @if (!Model.ListsProfiles)
+    {
+        <p class="community-activity__empty">There's no community activity to show yet.</p>
+    }
+    else if (feed.Entries.Count == 0)
+    {
+        <div class="community-activity__empty">
+            @if (Model.Before != null)
+            {
+                <p>Nothing older to show.</p>
+            }
+            else
+            {
+                <p>Nothing new yet. Check back soon.</p>
+            }
+        </div>
+    }
+    @foreach (var (day, entries) in ProfileFeed.ByDay(feed.Entries))
+    {
+        var dayId = Model.DayId(day);
+        <section class="community-activity__day" aria-labelledby="@dayId">
+            @* The day heading takes focus after "Load more", so tabindex -1. *@
+            @if (headingTag == "h2")
+            {
+                <h2 class="community-activity__day-title" id="@dayId" tabindex="-1">
+                    <time datetime="@day.ToString("yyyy-MM-dd")">@ProfileFeed.DayLabel(day, Model.Today)</time>
+                </h2>
+            }
+            else
+            {
+                <h3 class="community-activity__day-title" id="@dayId" tabindex="-1">
+                    <time datetime="@day.ToString("yyyy-MM-dd")">@ProfileFeed.DayLabel(day, Model.Today)</time>
+                </h3>
+            }
+            <ol class="community-activity__list">
+                @foreach (var entry in entries)
+                {
+                    var sectionLabel = ProfileDisplay.SectionLabel(entry.Group);
+                    var single = entry.Items.Count == 1 ? entry.Items[0] : null;
+                    <li class="community-activity__entry">
+                        <img class="community-activity__avatar" src="@entry.Person.AvatarUrl" alt="" width="48" height="48" loading="lazy" />
+                        <div class="community-activity__body">
+                            <p class="community-activity__summary">
+                                <a class="community-activity__person" href="@entry.Person.ProfileUrl">@entry.Person.Name</a>
+                                @entry.Summary
+                            </p>
+                            @if (single != null)
+                            {
+                                <p class="community-activity__item">
+                                    @if (!string.IsNullOrEmpty(single.Url))
+                                    {
+                                        <a href="@single.Url" target="_blank" rel="noopener">@single.Title</a>
+                                    }
+                                    else
+                                    {
+                                        <span>@single.Title</span>
+                                    }
+                                    @if (!string.IsNullOrEmpty(single.Meta))
+                                    {
+                                        <span class="community-activity__meta">· @single.Meta</span>
+                                    }
+                                </p>
+                            }
+                            else
+                            {
+                                <ul class="community-activity__items">
+                                    @foreach (var item in entry.Items)
+                                    {
+                                        <li class="community-activity__item">
+                                            @if (!string.IsNullOrEmpty(item.Url))
+                                            {
+                                                <a href="@item.Url" target="_blank" rel="noopener">@item.Title</a>
+                                            }
+                                            else
+                                            {
+                                                <span>@item.Title</span>
+                                            }
+                                            @if (!string.IsNullOrEmpty(item.Meta))
+                                            {
+                                                <span class="community-activity__meta">· @item.Meta</span>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        @if (single?.ImageUrl is { Length: > 0 } image)
+                        {
+                            <img class="community-activity__picture" src="@image" alt="" width="96" height="64" loading="lazy" />
+                        }
+                        <span class="community-activity__icon" title="@sectionLabel">
+                            @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", entry.IconKey)
+                            <span class="sr-only">@sectionLabel</span>
+                        </span>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+</div>
+
+<div class="community-activity__more" data-activity-more>
+    @if (Model.NextPageUrl is { } next)
+    {
+        <a class="btn is-blue community-activity__more-link" href="@next" data-activity-more-link data-api-url="@Model.NextApiUrl">Load more</a>
+    }
+</div>

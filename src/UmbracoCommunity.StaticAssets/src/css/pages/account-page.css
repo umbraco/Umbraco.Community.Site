@@ -577,6 +577,11 @@ main:has(.account-page) {
   opacity: 0.6;
 }
 
+/* The directory listing switch sits under the profile link, with the same gap as between sections of a panel. */
+.dc-profile-visibility-toggle__label--listing {
+  margin-top: var(--unit);
+}
+
 .dc-profile-visibility-toggle__hint {
   margin: var(--unit-xs) 0 0;
   font-size: var(--font-size-sm);

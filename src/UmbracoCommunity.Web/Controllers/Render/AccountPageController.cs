@@ -105,6 +105,8 @@ public class AccountPageController : RenderController
             AvatarUrl = handle != null ? _avatarUrlResolver.Resolve(profile?.AvatarMediaKey, handle) : null,
             OnboardingCompleted = onboardingCompleted,
             IsProfileVisible = profile?.IsProfileVisible ?? false,
+            IsListedInDirectory = profile?.IsListedInDirectory ?? true,
+            DirectoryUrl = currentPage.GetSingletonPage<CommunityDirectoryPage>()?.Url(_publishedUrlProvider),
             PrivacyPolicyAcceptedUtc = profile?.PrivacyPolicyAcceptedUtc,
             HasCustomAvatar = profile?.AvatarMediaKey.HasValue ?? false,
             Headline = profile?.Headline,

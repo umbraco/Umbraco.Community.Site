@@ -273,6 +273,18 @@
         "groupKey": "58854c83-8a13-458e-8fe2-d27bbfa7ea5f"
       },
       {
+        "contentElementTypeKey": "cec1e283-49e2-461b-81ee-33a07d1d84f1",
+        "settingsElementTypeKey": "d9037321-8e1f-4e25-87be-a0c7226433eb",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "columnSpanOptions": [
+          {
+            "columnSpan": 12
+          }
+        ],
+        "groupKey": "58854c83-8a13-458e-8fe2-d27bbfa7ea5f"
+      },
+      {
         "contentElementTypeKey": "58b66287-d573-4883-a87f-7e8efed122ed",
         "allowAtRoot": true,
         "allowInAreas": true,
@@ -508,6 +520,9 @@
       "Udi": "umb://document-type/cdca4cc35b164081906873e30005add5"
     },
     {
+      "Udi": "umb://document-type/cec1e28349e2461b81ee33a07d1d84f1"
+    },
+    {
       "Udi": "umb://document-type/cf29263f836d4c3c9260c408365fa346"
     },
     {
@@ -515,6 +530,9 @@
     },
     {
       "Udi": "umb://document-type/d772969ac9e84809b9525d17ae4a899d"
+    },
+    {
+      "Udi": "umb://document-type/d90373218e1f4e2587bea0c7226433eb"
     },
     {
       "Udi": "umb://document-type/e5b3d35689c044438fe45b26c52117a2"

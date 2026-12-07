@@ -19,6 +19,7 @@ public class MemberProfilesDbContext : DbContext
     public DbSet<ProfileTimelinePreviewEntity> ProfileTimelinePreviews { get; set; } = null!;
     public DbSet<SocialPostJudgmentEntity> SocialPostJudgments { get; set; } = null!;
     public DbSet<DeletedAccountEntity> DeletedAccounts { get; set; } = null!;
+    public DbSet<ProfileFeedItemEntity> ProfileFeedItems { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -124,6 +125,23 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.PlatformProfileId).HasMaxLength(DeletedAccountEntity.MaxPlatformProfileIdLength);
 
             entity.HasIndex(e => e.GitHubHandle);
+        });
+
+        modelBuilder.Entity<ProfileFeedItemEntity>(entity =>
+        {
+            entity.ToTable("ProfileFeedItems");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.ActivityId).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxActivityIdLength);
+            entity.Property(e => e.Group).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxGroupLength);
+            entity.Property(e => e.IconKey).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxIconKeyLength);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxTitleLength);
+            entity.Property(e => e.Url).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+            entity.Property(e => e.Meta).HasMaxLength(ProfileFeedItemEntity.MaxMetaLength);
+            entity.Property(e => e.ImageUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+
+            entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
+            entity.HasIndex(e => new { e.DateUtc, e.Id });
         });
 
         modelBuilder.Entity<MemberFeedEntity>(entity =>

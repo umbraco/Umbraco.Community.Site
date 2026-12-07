@@ -1,0 +1,206 @@
+using FluentAssertions;
+using UmbracoCommunity.Web.Features.Profiles;
+using UmbracoCommunity.Web.Features.Profiles.Feed;
+using UmbracoCommunity.Web.Features.Profiles.Models;
+using Xunit;
+
+namespace UmbracoCommunity.Web.Tests.Features.Profiles.Feed;
+
+/// <summary>The community activity feed's rules: what goes in, what may be shown, and how items are put together.</summary>
+public class ProfileFeedTests
+{
+    private static readonly Guid Ada = Guid.Parse("00000000-0000-4000-8000-00000000000a");
+    private static readonly Guid Bo = Guid.Parse("00000000-0000-4000-8000-00000000000b");
+    private static readonly DateTimeOffset Day = new(2026, 12, 7, 10, 0, 0, TimeSpan.Zero);
+
+    private static CommunityProfile Profile() =>
+        ProfileFeedJob.Bare(new VisibleProfile(Ada, "ada", "ada", "Ada", null, null, DateTime.UtcNow));
+
+    private static ProfileFeedItem Item(string id, string group = PlatformActivityGroups.PullRequests, DateTime? date = null, Guid? member = null, string? url = null, string icon = "pullrequest") =>
+        new(member ?? Ada, id, group, icon, "Title " + id, url ?? $"https://example.com/{id}", null, null, date ?? Day.UtcDateTime);
+
+    private static ProfileFeedPerson Person(Guid key, string name) => new(key, name, $"/profiles/{name.ToLowerInvariant()}/", "/avatar.png");
+
+    // Inclusion
+
+    [Fact]
+    public void Takes_what_the_highlights_show()
+    {
+        var profile = Profile() with
+        {
+            BlogPosts = [new ProfileBlogPost("A post", "https://blog.example/post", Day, null, ActivityId: "blog-1")],
+            Packages =
+            [
+                new ProfilePackage("New.Package", "https://www.nuget.org/packages/New.Package/1.0.0", ["1.0.0"], ActivityId: "pkg-new", Date: Day, IsNew: true),
+                new ProfilePackage("Old.Package", "https://www.nuget.org/packages/Old.Package/2.3.1", ["2.3.1"], ActivityId: "pkg-routine", Date: Day),
+            ],
+            PullRequests = [new ProfileGitHubItem("Fix a bug", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", Day, "pr-1")],
+            Issues = [new ProfileGitHubItem("Report a bug", "https://github.com/umbraco/Umbraco-CMS/issues/2", "umbraco/Umbraco-CMS", Day, "issue-1")],
+            Codegarden = [new ProfileCodegarden("Codegarden 2026", "In person", Day, "cg-2026")],
+        };
+
+        var ids = ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId);
+
+        ids.Should().BeEquivalentTo("blog-1", "pkg-new", "pr-1", "cg-2026");
+    }
+
+    [Fact]
+    public void Leaves_out_LinkedIn_and_Discord_posts()
+    {
+        var profile = Profile() with
+        {
+            SocialPosts =
+            [
+                new ProfileSocialPost("bluesky", "https://bsky.app/post/1", "Hello from Bluesky", Day, "social-bsky"),
+                new ProfileSocialPost("linkedin", "https://www.linkedin.com/posts/1", "Hello from LinkedIn", Day.AddHours(-1), "social-li"),
+                new ProfileSocialPost("Discord", "https://discord.com/channels/1", "Hello from Discord", Day.AddHours(-2), "social-dc"),
+            ],
+        };
+
+        ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId).Should().Equal("social-bsky");
+    }
+
+    [Fact]
+    public void Leaves_out_a_shared_post_that_was_also_on_LinkedIn()
+    {
+        var merged = new ProfileTimelineEntry(PlatformActivityGroups.Social, "social-1", "Hello", "https://bsky.app/post/1", null, Day, "bluesky, linkedin", null);
+
+        ProfileFeed.IsIncluded(merged).Should().BeFalse();
+        ProfileFeed.IsIncluded(merged with { Meta = "bluesky, mastodon" }).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Leaves_out_entries_without_an_activity_id()
+    {
+        var entry = new ProfileTimelineEntry(PlatformActivityGroups.Blog, null, "A post", "https://blog.example/post", null, Day, null, null);
+
+        ProfileFeed.IsIncluded(entry).Should().BeFalse();
+    }
+
+    // Visibility
+
+    [Fact]
+    public void A_hidden_section_or_item_is_not_shown()
+    {
+        var item = Item("pr-1");
+        var none = ProfileFeedMemberChoices.None;
+
+        ProfileFeed.IsShown(item, none, new HashSet<Guid>(), new HashSet<string>()).Should().BeTrue();
+        ProfileFeed.IsShown(item, none with { HiddenSections = new HashSet<string>(["PullRequests"], StringComparer.OrdinalIgnoreCase) }, new HashSet<Guid>(), new HashSet<string>())
+            .Should().BeFalse();
+        ProfileFeed.IsShown(item, none with { HiddenActivityIds = new HashSet<string>(["pr-1"]) }, new HashSet<Guid>(), new HashSet<string>())
+            .Should().BeFalse();
+    }
+
+    [Fact]
+    public void Activity_from_a_rejected_source_is_not_shown()
+    {
+        var item = Item("blog-1", PlatformActivityGroups.Blog, url: "https://someone-else.example/posts/1", icon: "blog");
+        var choices = ProfileFeedMemberChoices.None with { RejectedSources = ["https://someone-else.example/"] };
+
+        ProfileFeed.IsShown(item, choices, new HashSet<Guid>(), new HashSet<string>()).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_suppressed_blog_post_is_not_shown()
+    {
+        var postId = Guid.NewGuid();
+        var item = Item(postId.ToString(), PlatformActivityGroups.Blog, icon: "blog");
+
+        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { postId }, new HashSet<string>()).Should().BeFalse();
+        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { Guid.NewGuid() }, new HashSet<string>()).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Activity_added_by_hand_is_shown_only_while_it_is_on_the_profile()
+    {
+        var item = Item(ProfileActivityEntry.ActivityId(42), PlatformActivityGroups.Other, icon: "other");
+
+        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string> { "added:42" }).Should().BeTrue();
+        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string>()).Should().BeFalse();
+    }
+
+    // Grouping
+
+    [Fact]
+    public void Several_items_of_one_kind_by_one_person_on_one_day_are_one_entry()
+    {
+        var ada = Person(Ada, "Ada");
+        var shown = Enumerable.Range(1, 4).Select(i => (ada, Item($"pr-{i}", date: Day.UtcDateTime.AddHours(-i)))).ToList();
+
+        var entries = ProfileFeed.Group(shown);
+
+        entries.Should().ContainSingle();
+        entries[0].Summary.Should().Be("merged 4 pull requests");
+        entries[0].Items.Select(i => i.ActivityId).Should().Equal("pr-1", "pr-2", "pr-3", "pr-4");
+    }
+
+    [Fact]
+    public void Other_days_kinds_and_people_are_entries_of_their_own_newest_first()
+    {
+        var ada = Person(Ada, "Ada");
+        var bo = Person(Bo, "Bo");
+        var entries = ProfileFeed.Group(
+        [
+            (ada, Item("pr-1")),
+            (ada, Item("pr-2", date: Day.UtcDateTime.AddDays(-1))),
+            (ada, Item("blog-1", PlatformActivityGroups.Blog, Day.UtcDateTime.AddHours(1), icon: "blog")),
+            (bo, Item("pr-3", member: Bo, date: Day.UtcDateTime.AddHours(-1))),
+        ]);
+
+        entries.Select(e => (e.Person.Name, e.Summary)).Should().Equal(
+            ("Ada", "published a blog post"),
+            ("Ada", "merged a pull request"),
+            ("Bo", "merged a pull request"),
+            ("Ada", "merged a pull request"));
+        entries[^1].Day.Should().Be(new DateOnly(2026, 12, 6));
+    }
+
+    [Fact]
+    public void An_entry_keeps_its_items_icon_or_falls_back_to_its_sections()
+    {
+        var ada = Person(Ada, "Ada");
+        var solved = Item("forum-1", PlatformActivityGroups.Forum, icon: "solved");
+        var post = Item("forum-2", PlatformActivityGroups.Forum, Day.UtcDateTime.AddHours(-1), icon: "forum");
+
+        ProfileFeed.Group([(ada, solved)]).Single().Should().Match<ProfileFeedEntry>(e => e.IconKey == "solved" && e.Summary == "had an answer accepted on the forum");
+        ProfileFeed.Group([(ada, solved), (ada, post)]).Single().Should().Match<ProfileFeedEntry>(e => e.IconKey == "forum" && e.Summary == "posted 2 times on the forum");
+    }
+
+    // Keeping the table in step
+
+    [Fact]
+    public void Removes_items_no_longer_in_the_activity_only_where_it_still_reaches()
+    {
+        var current = new[] { Item("pr-new", date: Day.UtcDateTime), Item("pr-kept", date: Day.UtcDateTime.AddDays(-10)) };
+        var stored = new[]
+        {
+            Item("pr-kept", date: Day.UtcDateTime.AddDays(-10)),
+            Item("pr-gone", date: Day.UtcDateTime.AddDays(-5)), // inside the window, no longer there: deleted
+            Item("pr-old", date: Day.UtcDateTime.AddDays(-400)), // dropped out of the window: kept
+            Item("blog-1", PlatformActivityGroups.Blog, Day.UtcDateTime, icon: "blog"), // nothing listed in its section now: kept
+        };
+
+        ProfileFeed.Removed(stored, current).Select(i => i.ActivityId).Should().Equal("pr-gone");
+    }
+
+    // Query string
+
+    [Theory]
+    [InlineData("2026-12-07", true)]
+    [InlineData("07-12-2026", false)]
+    [InlineData("tomorrow", false)]
+    [InlineData(null, false)]
+    public void Reads_the_load_more_day(string? requested, bool valid) =>
+        ProfileFeed.ParseBefore(requested).HasValue.Should().Be(valid);
+
+    [Fact]
+    public void Labels_days_for_people()
+    {
+        var today = new DateOnly(2026, 12, 7);
+
+        ProfileFeed.DayLabel(today, today).Should().Be("Today");
+        ProfileFeed.DayLabel(today.AddDays(-1), today).Should().Be("Yesterday");
+        ProfileFeed.DayLabel(new DateOnly(2026, 11, 30), today).Should().Be("30-11-2026");
+    }
+}

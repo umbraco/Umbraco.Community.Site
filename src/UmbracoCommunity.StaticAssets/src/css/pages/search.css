@@ -220,3 +220,101 @@
 .search-page__results ~ .dc-page-suggestions {
   margin-top: var(--unit-xl);
 }
+
+/* Community profiles whose names match: a small group above the page results, page 1 only. */
+.search-page__people {
+  margin: 0 0 var(--unit-lg);
+  padding-bottom: var(--unit-lg);
+  border-bottom: 1px solid var(--color-light-grey);
+}
+
+.search-page__people-title {
+  margin: 0 0 var(--unit);
+  font-size: 1.125rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-blue);
+}
+
+.search-page__people-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--unit);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (--sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.search-page__person {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit-sm);
+  padding: var(--unit-sm);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+  border: 1px solid var(--color-light-grey);
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 3px;
+  }
+}
+
+.search-page__person-avatar {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-page-surface);
+}
+
+.search-page__person-body {
+  min-width: 0;
+}
+
+.search-page__person-name {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.search-page__person-link {
+  color: var(--color-blue);
+  text-decoration: none;
+
+  /* The whole card is the link. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.search-page__person:hover .search-page__person-link {
+  text-decoration: underline;
+}
+
+.search-page__person-kind {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-light-blue);
+}
+
+.search-page__person-headline {
+  margin: var(--unit-xxs) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--color-dark);
+  overflow-wrap: anywhere;
+}
