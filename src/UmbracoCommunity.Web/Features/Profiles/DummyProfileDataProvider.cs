@@ -265,5 +265,12 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
                 "Bristol Umbraco Meetup group",
                 new DateTimeOffset(2026, 3, 12, 18, 30, 0, TimeSpan.Zero),
                 null),
-        });
+        })
+    {
+        Codegarden =
+        [
+            new ProfileCodegarden("Codegarden 2026", "In person", new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2026"),
+            new ProfileCodegarden("Codegarden 2024", "Online", new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2024"),
+        ],
+    };
 }

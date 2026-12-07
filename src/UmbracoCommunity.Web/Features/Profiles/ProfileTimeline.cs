@@ -5,7 +5,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 
 /// <summary>
 /// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages, GitHub
-/// pull requests and issues, meet-ups, forum and social posts, and activity added by hand), newest first and grouped by month. Talks
+/// pull requests and issues, meet-ups, Codegardens attended, forum and social posts, and activity added by hand), newest
+/// first and grouped by month. Talks
 /// are not an activity section and stay out of it. A package with no known date is left out, since it can't be
 /// placed. Expects a profile that <see cref="ProfileDisplay.Apply"/> has already run on, so hidden sections and
 /// items are already gone.
@@ -50,6 +51,7 @@ public static class ProfileTimeline
         PlatformActivityGroups.Social => "social",
         PlatformActivityGroups.PullRequests => "pullrequest",
         PlatformActivityGroups.Issues => "issue",
+        PlatformActivityGroups.Codegarden => "codegarden",
         _ => "other",
     };
 
@@ -96,6 +98,10 @@ public static class ProfileTimeline
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
             null)));
+
+        // No link: a Codegarden has no page of the member's own, so it is drawn as a plain card.
+        entries.AddRange(profile.Codegarden.Select(c => new ProfileTimelineEntry(
+            PlatformActivityGroups.Codegarden, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)));
 
         entries.AddRange(profile.ForumPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Forum,
@@ -262,7 +268,7 @@ public static class ProfileTimeline
 /// <summary>One item on the profile's timeline.</summary>
 /// <param name="Group">The activity section it comes from (see <see cref="PlatformActivityGroups"/>).</param>
 /// <param name="ActivityId">Its activity id, when it has one (what hidden, pinned and no-card items refer to).</param>
-/// <param name="Url">Where it links to. Null for a meet-up without a page.</param>
+/// <param name="Url">Where it links to. Null for a meet-up without a page, and for a Codegarden attended.</param>
 /// <param name="Meta">A short line of context, e.g. the blog it was posted on or the meet-up action.</param>
 /// <param name="ImageUrl">A picture already known for it (a video's thumbnail), at its address on its own site; only our stored copy is shown.</param>
 public sealed record ProfileTimelineEntry(

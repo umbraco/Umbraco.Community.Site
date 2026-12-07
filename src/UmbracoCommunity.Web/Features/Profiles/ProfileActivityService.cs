@@ -76,6 +76,7 @@ public sealed class ProfileActivityService
                 Meetups = activity.Meetups,
                 PullRequests = activity.PullRequests,
                 Issues = activity.Issues,
+                Codegarden = activity.Codegarden,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
@@ -276,9 +277,9 @@ public sealed class ProfileActivityService
                 var window = await GetWindowAsync(platformProfile.Id, group, newest, limit, windowStart, handle, cancellationToken);
                 return (Group: group, Newest: newest, Window: window);
             }
-            catch (Exception ex) when (IsGitHubGroup(group) && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+            catch (Exception ex) when (IsNewerGroup(group) && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
             {
-                // The GitHub groups are newer than the rest: losing them must not lose the profile's other activity.
+                // The GitHub and Codegarden groups are newer than the rest: losing them must not lose the profile's other activity.
                 _logger.LogWarning(ex, "Could not load the {Group} activity of {Handle} from the content platform", group, handle);
                 return (Group: group, Newest: (IReadOnlyList<PlatformActivity>)[], Window: (IReadOnlyList<PlatformActivity>)[]);
             }
@@ -298,8 +299,8 @@ public sealed class ProfileActivityService
                 groups[socialIndex].Window.Concat(AsSocial(linkedIn.Window)).ToList());
         }
 
-        IReadOnlyList<PlatformActivity> Newest(string group) => Usable(groups.First(g => g.Group == group).Newest, limit);
-        IReadOnlyList<PlatformActivity> Window(string group) => Usable(groups.First(g => g.Group == group).Window, int.MaxValue);
+        IReadOnlyList<PlatformActivity> Newest(string group) => Usable(group, groups.First(g => g.Group == group).Newest, limit);
+        IReadOnlyList<PlatformActivity> Window(string group) => Usable(group, groups.First(g => g.Group == group).Window, int.MaxValue);
 
         // What the profile holds: everything from the last 12 months, plus the newest few of a quiet section, which may
         // be older (so a profile with little recent activity still has something to show).
@@ -326,6 +327,7 @@ public sealed class ProfileActivityService
             // The platform's exact GitHub counts when it has them (no cap), else what was listed in the window.
             [PlatformActivityGroups.PullRequests] = gitHubStats?.PullRequestsMerged ?? counted.PullRequests.Count,
             [PlatformActivityGroups.Issues] = gitHubStats?.IssuesOpened ?? counted.Issues.Count,
+            [PlatformActivityGroups.Codegarden] = counted.Codegarden.Count,
         };
         if (gitHubStats != null)
         {
@@ -433,9 +435,14 @@ public sealed class ProfileActivityService
         }
     }
 
-    private static IReadOnlyList<PlatformActivity> Usable(IReadOnlyList<PlatformActivity> items, int limit) =>
+    /// <summary>
+    /// The items that can be shown: with a title, and a web address to link to. Codegarden items have no address, so
+    /// for them none is needed (but one they do have must still be a web address).
+    /// </summary>
+    private static IReadOnlyList<PlatformActivity> Usable(string group, IReadOnlyList<PlatformActivity> items, int limit) =>
         items
-            .Where(a => !string.IsNullOrWhiteSpace(a.Title) && IsWebUrl(a.Url))
+            .Where(a => !string.IsNullOrWhiteSpace(a.Title)
+                && (IsWebUrl(a.Url) || (group == PlatformActivityGroups.Codegarden && a.Url == null)))
             .OrderByDescending(a => a.OccurredAt)
             .Take(limit)
             .ToList();
@@ -473,10 +480,36 @@ public sealed class ProfileActivityService
         {
             PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),
             Issues = GitHubItems(items(PlatformActivityGroups.Issues)),
+            Codegarden = CodegardenItems(items(PlatformActivityGroups.Codegarden)),
         };
 
-    private static bool IsGitHubGroup(string group) =>
-        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues;
+    /// <summary>The groups added to the platform after the others, whose failing must not lose the rest of the activity.</summary>
+    private static bool IsNewerGroup(string group) =>
+        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues or PlatformActivityGroups.Codegarden;
+
+    /// <summary>
+    /// The Codegardens attended, newest first. The platform sends at most one per event; should it send two (in person
+    /// and online), the one in person is kept.
+    /// </summary>
+    private static IReadOnlyList<ProfileCodegarden> CodegardenItems(IReadOnlyList<PlatformActivity> items) =>
+        items
+            .GroupBy(a => a.Title!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(a => CodegardenAttendance(a) == InPerson).ThenByDescending(a => a.OccurredAt).First())
+            .OrderByDescending(a => a.OccurredAt)
+            .Select(a => new ProfileCodegarden(a.Title!.Trim(), CodegardenAttendance(a), a.OccurredAt, a.Id))
+            .ToList();
+
+    private const string InPerson = "In person";
+
+    /// <summary>
+    /// How the member took part in a Codegarden: from the type (<c>event:attended:in_person</c> or
+    /// <c>event:attended:online</c>), else the platform's own summary.
+    /// </summary>
+    internal static string? CodegardenAttendance(PlatformActivity activity) =>
+        activity.Type.EndsWith(":in_person", StringComparison.OrdinalIgnoreCase) ? InPerson
+        : activity.Type.EndsWith(":online", StringComparison.OrdinalIgnoreCase) ? "Online"
+        : string.IsNullOrWhiteSpace(activity.Summary) ? null
+        : activity.Summary.Trim();
 
     private static IReadOnlyList<ProfileGitHubItem> GitHubItems(IReadOnlyList<PlatformActivity> items) =>
         items
@@ -630,6 +663,8 @@ public sealed class ProfileActivityService
         public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
 
         public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
+
+        public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
 
         public IReadOnlyDictionary<string, int>? ActivityCounts { get; init; }
 

@@ -31,6 +31,7 @@ public static class ProfileFeatured
                 PlatformActivityGroups.Meetups => "Meet-up",
                 PlatformActivityGroups.PullRequests => "Pull request",
                 PlatformActivityGroups.Issues => "Issue",
+                PlatformActivityGroups.Codegarden => "Codegarden",
                 PlatformActivityGroups.Other => item.Source ?? "Activity",
                 _ => "Social post",
             };

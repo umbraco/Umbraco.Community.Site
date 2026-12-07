@@ -34,6 +34,7 @@ public static class ProfileDisplay
         PlatformActivityGroups.Social => "Social activity",
         PlatformActivityGroups.PullRequests => "Pull requests",
         PlatformActivityGroups.Issues => "Issues",
+        PlatformActivityGroups.Codegarden => "Codegarden",
         PlatformActivityGroups.Other => "Other activity",
         _ => group,
     };
@@ -219,6 +220,7 @@ public static class ProfileDisplay
             OtherActivities = Shown(PlatformActivityGroups.Other, profile.OtherActivities, a => a.ActivityId),
             PullRequests = Shown(PlatformActivityGroups.PullRequests, profile.PullRequests, p => p.ActivityId),
             Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
+            Codegarden = Shown(PlatformActivityGroups.Codegarden, profile.Codegarden, c => c.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
             ActivityCounts = profile.ActivityCounts?
                 .Where(c => !hiddenSections.Contains(ProfileActivityGraph.SectionOf(c.Key)))
@@ -288,6 +290,10 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Issues => profile.Issues
                     .Where(i => i.ActivityId != null)
                     .Select(i => new ProfileFeaturedItem(group, i.ActivityId!, i.Title, i.Url, null, i.Date, i.Repository, null)),
+                // No page to link to, so pinned it is a card without a link.
+                PlatformActivityGroups.Codegarden => profile.Codegarden
+                    .Where(c => c.ActivityId != null)
+                    .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null)),
                 PlatformActivityGroups.Other => profile.OtherActivities
                     .Where(a => a.ActivityId != null)
                     .Select(a => new ProfileFeaturedItem(group, a.ActivityId!, a.Title, a.Url, a.Description, a.Date, a.Kind, null)),
@@ -379,7 +385,7 @@ public static class ProfileDisplay
     }
 
     private static ProfileFeaturedItem? StoredSnapshot(MemberPinnedItemEntity pin) =>
-        pin is { Group: not null, Title: not null, Url: not null }
+        pin is { Group: not null, Title: not null }
             ? new ProfileFeaturedItem(
                 pin.Group,
                 pin.ActivityId,
@@ -394,7 +400,7 @@ public static class ProfileDisplay
     /// <summary>The item cut to fit what a pin stores, or null when its address is too long to keep.</summary>
     private static ProfileFeaturedItem? Snapshot(ProfileFeaturedItem item)
     {
-        if (item.Url.Length > MemberPinnedItemEntity.MaxUrlLength || item.Group.Length > MemberPinnedItemEntity.MaxGroupLength)
+        if (item.Url?.Length > MemberPinnedItemEntity.MaxUrlLength || item.Group.Length > MemberPinnedItemEntity.MaxGroupLength)
         {
             return null;
         }

@@ -192,6 +192,49 @@ public class ProfileTimelineTests
     }
 
     [Fact]
+    public void A_Codegarden_attended_is_a_highlight_without_a_link()
+    {
+        var profile = Profile(blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2025, 6, 2), null)]) with
+        {
+            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", On(2025, 6, 11), "cg25")],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+        var codegarden = entries.Single(e => e.Group == PlatformActivityGroups.Codegarden);
+
+        codegarden.Title.Should().Be("Attended Codegarden 2025");
+        codegarden.Meta.Should().Be("In person");
+        codegarden.Url.Should().BeNull();
+        codegarden.IconKey.Should().Be("codegarden");
+        ProfileTimelinePreviewService.WantsCard(codegarden).Should().BeFalse();
+        ProfileTimeline.IsShown(codegarden, null).Should().BeTrue();
+        ProfileTimeline.IsShown(codegarden, PlatformActivityGroups.Codegarden).Should().BeTrue();
+        ProfileTimeline.Types(entries).Select(t => (t.Key, t.Label)).Should().Equal(
+            (PlatformActivityGroups.Blog, "Blog posts"), (PlatformActivityGroups.Codegarden, "Codegarden"));
+    }
+
+    [Fact]
+    public void Codegarden_can_be_switched_off_or_hidden_one_year_at_a_time()
+    {
+        var profile = Profile() with
+        {
+            Codegarden =
+            [
+                new ProfileCodegarden("Codegarden 2025", "Online", On(2025, 6, 11), "cg25"),
+                new ProfileCodegarden("Codegarden 2024", "In person", On(2024, 6, 12), "cg24"),
+            ],
+            ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.Codegarden] = 1 },
+        };
+
+        ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["cg24"], []) })
+            .Codegarden.Select(c => c.ActivityId).Should().Equal("cg25");
+
+        var switchedOff = ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Codegarden], [], []) });
+        switchedOff.Codegarden.Should().BeEmpty();
+        switchedOff.ActivityCounts.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Switching_issues_off_also_drops_the_issue_comment_count()
     {
         var profile = Profile() with

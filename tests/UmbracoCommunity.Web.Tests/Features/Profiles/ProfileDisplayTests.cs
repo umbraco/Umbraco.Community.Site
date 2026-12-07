@@ -206,6 +206,40 @@ public class ProfileDisplayTests
     }
 
     [Fact]
+    public void A_Codegarden_attended_can_be_pinned_and_its_copy_has_no_link()
+    {
+        var profile = Profile with
+        {
+            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", Now, "cg25")],
+        };
+
+        ProfileDisplay.ActivityItems(profile).Should().ContainSingle(i => i.Group == PlatformActivityGroups.Codegarden)
+            .Which.Should().Be(new ProfileFeaturedItem(PlatformActivityGroups.Codegarden, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null));
+
+        ProfileDisplay.TryTakeSnapshots(new ProfileDisplayChoices([], [], [new ProfilePin("cg25", null)]), ProfileDisplay.ActivityItems(profile), ProfileDisplayChoices.None, out var saved, out _)
+            .Should().BeTrue();
+        saved!.Pins.Single().Snapshot.Should().NotBeNull();
+
+        // The copy kept with the pin survives being stored without a link.
+        var entity = new MemberProfileEntity
+        {
+            PinnedItems =
+            [
+                new MemberPinnedItemEntity
+                {
+                    ActivityId = "cg25",
+                    SortOrder = 1,
+                    Group = PlatformActivityGroups.Codegarden,
+                    Title = "Attended Codegarden 2025",
+                    Url = null,
+                    Source = "In person",
+                },
+            ],
+        };
+        ProfileDisplay.StoredChoices(entity).Pins.Single().Snapshot!.Title.Should().Be("Attended Codegarden 2025");
+    }
+
+    [Fact]
     public void A_copy_is_cut_to_fit_what_a_pin_stores()
     {
         var profile = Profile with
