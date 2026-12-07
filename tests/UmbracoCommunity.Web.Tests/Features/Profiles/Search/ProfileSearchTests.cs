@@ -286,4 +286,12 @@ public class ProfileSearchTests : IDisposable
         results.Should().HaveCount(6);
         results[0].Name.Should().Be("Anna");
     }
+
+    [Fact]
+    public void ForLog_puts_the_query_on_one_line_and_caps_its_length()
+    {
+        ProfileSearchService.ForLog("anna\r\nFAKE ENTRY").Should().Be("anna  FAKE ENTRY");
+        ProfileSearchService.ForLog(new string('a', 250)).Should().Be(new string('a', 200) + "…");
+        ProfileSearchService.ForLog("Sebastiaan").Should().Be("Sebastiaan");
+    }
 }

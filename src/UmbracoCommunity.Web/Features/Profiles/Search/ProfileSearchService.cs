@@ -61,8 +61,9 @@ public sealed class ProfileSearchService(
         }
         catch (Exception ex)
         {
-            // The query is visitor input (and may be a person's name), so it isn't logged.
-            logger.LogWarning(ex, "Search: community profiles query failed");
+            // Logged so odd or hostile queries can be spotted and filtered. Line breaks are removed and the
+            // length capped so a query can't forge or flood log entries.
+            logger.LogWarning(ex, "Search: community profiles query failed for '{Query}'", ForLog(query));
             return [];
         }
 
@@ -84,6 +85,13 @@ public sealed class ProfileSearchService(
                 p.Headline,
                 avatarUrlResolver.Resolve(p.AvatarMediaKey, p.Handle, AvatarSize),
                 tenant.ProfileUrl(p.Slug) ?? string.Empty))];
+    }
+
+    /// <summary>The query on one line and at most 200 characters, for the log.</summary>
+    internal static string ForLog(string query)
+    {
+        var oneLine = query.Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
+        return oneLine.Length <= 200 ? oneLine : oneLine[..200] + "…";
     }
 }
 
