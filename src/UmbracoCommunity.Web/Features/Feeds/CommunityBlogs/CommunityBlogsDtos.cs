@@ -7,6 +7,11 @@ public sealed record PostsResponseDto(
     IReadOnlyList<PublicPostDto> Data,
     PaginationDto Pagination);
 
+/// <summary>
+/// A post from GET /v1/blog-posts (and the feed preview). <see cref="Author"/> is the first author;
+/// <see cref="Authors"/> lists every author in order. Older versions of the API only send
+/// <see cref="Author"/>, so <see cref="Authors"/> can be missing.
+/// </summary>
 public sealed record PublicPostDto(
     string Id,
     string Type,
@@ -16,7 +21,8 @@ public sealed record PublicPostDto(
     string? Content,
     string? CoverImageUrl,
     DateTimeOffset PublishedAt,
-    PublicAuthorDto? Author);
+    PublicAuthorDto? Author,
+    IReadOnlyList<PublicAuthorDto>? Authors = null);
 
 public sealed record PublicAuthorDto(
     string? Name,

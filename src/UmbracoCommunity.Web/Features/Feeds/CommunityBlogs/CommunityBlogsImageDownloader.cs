@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 
 /// <summary>
-/// Downloads community blog post images (cover + author avatar) to a web-served folder under
+/// Downloads community blog post images (cover + every author's avatar) to a web-served folder under
 /// wwwroot and rewrites each post's image URLs to the local path, so they load from 'self'
 /// (no CSP relaxation needed). Failed/invalid downloads become null. Unreferenced files are pruned.
 /// </summary>
@@ -65,8 +65,14 @@ public sealed class CommunityBlogsImageDownloader
             Uri.TryCreate(post.Url, UriKind.Absolute, out var postUri);
 
             var cover = await EnsureLocalAsync(post.CoverImageUrl, postUri, dir, used, cancellationToken);
-            var avatar = await EnsureLocalAsync(post.AuthorAvatarUrl, postUri, dir, used, cancellationToken);
-            localized.Add(post with { CoverImageUrl = cover, AuthorAvatarUrl = avatar });
+            var authors = new List<CommunityBlogAuthor>(post.Authors.Count);
+            foreach (var author in post.Authors)
+            {
+                var avatar = await EnsureLocalAsync(author.AvatarUrl, postUri, dir, used, cancellationToken);
+                authors.Add(author with { AvatarUrl = avatar });
+            }
+
+            localized.Add(post with { CoverImageUrl = cover, Authors = authors });
         }
 
         Prune(dir, used);

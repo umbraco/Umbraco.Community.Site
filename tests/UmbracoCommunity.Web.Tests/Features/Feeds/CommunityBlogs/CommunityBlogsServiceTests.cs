@@ -400,6 +400,80 @@ public class CommunityBlogsServiceTests : IDisposable
         service.IsSuppressed(postId).Should().Be(expected);
     }
 
+    private string CacheFilePath => Path.Combine(_tempRoot, "umbraco", "Data", "TEMP", "CommunityBlogsCache", "community-blogs.json");
+
+    [Fact]
+    public void GetData_reads_a_cache_file_written_before_posts_had_an_author_list()
+    {
+        // The service creates the cache folder; the file is the shape the site wrote before authors.
+        var service = CreateService(ClientReturning(FivePosts()), new CommunityBlogsOptions());
+        File.WriteAllText(CacheFilePath, """
+        {
+          "posts": [
+            {
+              "id": "a", "title": "Solo", "url": "https://blog.example/a", "excerpt": null, "coverImageUrl": null,
+              "publishedAt": "2026-06-01T00:00:00+00:00",
+              "authorName": "Jane Doe", "authorAvatarUrl": "/community-blog-images/jane.png", "authorProfileUrl": "https://jane.example"
+            },
+            {
+              "id": "b", "title": "Nobody", "url": "https://blog.example/b", "excerpt": null, "coverImageUrl": null,
+              "publishedAt": "2026-05-01T00:00:00+00:00",
+              "authorName": null, "authorAvatarUrl": null, "authorProfileUrl": null
+            }
+          ],
+          "lastUpdatedUtc": "2026-06-15T10:00:00+00:00"
+        }
+        """);
+
+        var posts = service.GetData().Posts;
+
+        posts.Should().HaveCount(2);
+        posts[0].Authors.Should().Equal(new CommunityBlogAuthor("Jane Doe", "/community-blog-images/jane.png", "https://jane.example"));
+        posts[0].AuthorNames.Should().Be("Jane Doe");
+        posts[1].Authors.Should().BeEmpty();
+        posts[1].AuthorName.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Cache_file_keeps_every_author_and_the_first_authors_fields()
+    {
+        var json = """
+        {
+          "data": [
+            {
+              "id": "d7f6ab2c-56f4-405e-b573-9a3a2d6f3512", "type": "blog_post",
+              "title": "From Someone Should Organise Something to a Festival",
+              "url": "https://24days.in/umbraco-cms/2026/someone-should-organise/",
+              "publishedAt": "2026-12-05T00:00:00Z",
+              "author": { "name": "Bernadet Goey", "profileUrl": "https://24days.in/umbraco-cms/authors/bernadet-goey", "avatarUrl": null, "type": "person" },
+              "authors": [
+                { "name": "Bernadet Goey", "profileUrl": "https://24days.in/umbraco-cms/authors/bernadet-goey", "avatarUrl": null, "type": "person" },
+                { "name": "Dutch Umbraco Alliance", "profileUrl": null, "avatarUrl": null, "type": "person" }
+              ]
+            }
+          ],
+          "pagination": { "nextCursor": null, "hasMore": false }
+        }
+        """;
+        var service = CreateService(ClientReturning(json),
+            new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" });
+        await service.RefreshAsync();
+
+        // What other readers (the Blog Announcements poll, an older build) find in the file.
+        using var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(CacheFilePath));
+        var written = file.RootElement.GetProperty("posts")[0];
+        written.GetProperty("authors").GetArrayLength().Should().Be(2);
+        written.GetProperty("authorName").GetString().Should().Be("Bernadet Goey");
+        written.GetProperty("authorProfileUrl").GetString().Should().Be("https://24days.in/umbraco-cms/authors/bernadet-goey");
+        written.GetProperty("authorNames").GetString().Should().Be("Bernadet Goey & Dutch Umbraco Alliance");
+
+        // And a fresh service reads it back with both authors.
+        var reread = CreateService(ClientReturning(json), new CommunityBlogsOptions()).GetData().Posts.Single();
+        reread.Authors.Should().Equal(
+            new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
+            new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null));
+    }
+
     private sealed class FakeSuppressedBlogPosts : ISuppressedBlogPosts
     {
         public FakeSuppressedBlogPosts(params string[] ids) => Ids = ids.Select(Guid.Parse).ToHashSet();

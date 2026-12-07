@@ -28,13 +28,14 @@ public sealed class CommunityBlogsSearchIndexer : ICommunityBlogsIndexer
     {
         foreach (var post in data.Posts)
         {
-            var values = new Dictionary<string, object>
+            // One value per author, so a search for any of them finds the post.
+            var values = new Dictionary<string, IEnumerable<object>>
             {
-                [FieldTitle] = post.Title ?? string.Empty,
-                [FieldExcerpt] = post.Excerpt ?? string.Empty,
-                [FieldAuthor] = post.AuthorName ?? string.Empty,
-                [FieldUrl] = post.Url ?? string.Empty,
-                [FieldPublishedAt] = post.PublishedAt.UtcDateTime.ToString("o", CultureInfo.InvariantCulture),
+                [FieldTitle] = [post.Title ?? string.Empty],
+                [FieldExcerpt] = [post.Excerpt ?? string.Empty],
+                [FieldAuthor] = post.Authors.Count > 0 ? post.Authors.Select(a => (object)a.Name).ToArray() : [string.Empty],
+                [FieldUrl] = [post.Url ?? string.Empty],
+                [FieldPublishedAt] = [post.PublishedAt.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)],
             };
             yield return new ValueSet(post.Id, Category, values);
         }

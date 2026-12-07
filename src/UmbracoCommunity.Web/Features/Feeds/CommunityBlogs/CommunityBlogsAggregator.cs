@@ -122,10 +122,43 @@ public sealed class CommunityBlogsAggregator
             Excerpt: DecodeText(dto.Content),
             CoverImageUrl: string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl!.Trim(),
             PublishedAt: dto.PublishedAt,
-            AuthorName: DecodeText(dto.Author?.Name),
-            AuthorAvatarUrl: string.IsNullOrWhiteSpace(dto.Author?.AvatarUrl) ? null : dto.Author!.AvatarUrl!.Trim(),
-            AuthorProfileUrl: string.IsNullOrWhiteSpace(dto.Author?.ProfileUrl) ? null : dto.Author!.ProfileUrl!.Trim());
+            Authors: MapAuthors(dto));
     }
+
+    /// <summary>
+    /// Every author, in order. Falls back to the single <see cref="PublicPostDto.Author"/> when the
+    /// API doesn't send an author list (older versions of it). Authors without a name and repeats
+    /// are left out.
+    /// </summary>
+    internal static IReadOnlyList<CommunityBlogAuthor> MapAuthors(PublicPostDto dto)
+    {
+        IEnumerable<PublicAuthorDto?> source = dto.Authors is { Count: > 0 } ? dto.Authors : [dto.Author];
+        return CommunityBlogAuthor.Distinct(source.Select(MapAuthor));
+    }
+
+    private static CommunityBlogAuthor? MapAuthor(PublicAuthorDto? dto)
+    {
+        var name = DecodeText(dto?.Name);
+        if (name is null)
+        {
+            return null;
+        }
+
+        return new CommunityBlogAuthor(
+            name,
+            string.IsNullOrWhiteSpace(dto!.AvatarUrl) ? null : dto.AvatarUrl.Trim(),
+            WebUrlOrNull(dto.ProfileUrl));
+    }
+
+    /// <summary>
+    /// The profile URL is rendered as a link, so only an absolute http(s) URL is kept (never e.g. a
+    /// <c>javascript:</c> one).
+    /// </summary>
+    private static string? WebUrlOrNull(string? value)
+        => Uri.TryCreate(value?.Trim(), UriKind.Absolute, out var uri)
+           && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? value!.Trim()
+            : null;
 
     /// <summary>
     /// Trims display text and HTML-decodes it. The upstream feed sometimes returns

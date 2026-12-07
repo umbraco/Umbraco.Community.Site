@@ -229,4 +229,71 @@ public class CommunityBlogsAggregatorTests
         post.Excerpt.Should().Be("Here's how I did it & more");
         post.AuthorName.Should().Be("Joe 'Dev'");
     }
+
+    private static PublicPostDto Dto(PublicAuthorDto? author, IReadOnlyList<PublicAuthorDto>? authors) =>
+        new("id", "blog_post", null, "Title", "https://blog.example/post", null, null,
+            DateTimeOffset.Parse("2026-06-01T00:00:00Z"), author, authors);
+
+    private static PublicAuthorDto Author(string? name, string? profileUrl = null, string? avatarUrl = null) =>
+        new(name, profileUrl, avatarUrl, "person");
+
+    [Fact]
+    public void Map_keeps_every_author_in_order()
+    {
+        var bernadet = Author("Bernadet Goey", "https://24days.in/umbraco-cms/authors/bernadet-goey");
+        var alliance = Author("Dutch Umbraco Alliance");
+
+        var post = CommunityBlogsAggregator.Map(Dto(bernadet, [bernadet, alliance]))!;
+
+        post.Authors.Should().Equal(
+            new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
+            new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null));
+        post.AuthorName.Should().Be("Bernadet Goey");
+        post.AuthorNames.Should().Be("Bernadet Goey & Dutch Umbraco Alliance");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Map_falls_back_to_the_single_author_without_an_author_list(bool emptyList)
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(Author("Jane", "https://jane.example", "https://jane.example/a.png"), emptyList ? [] : null))!;
+
+        post.Authors.Should().Equal(new CommunityBlogAuthor("Jane", "https://jane.example/a.png", "https://jane.example"));
+    }
+
+    [Fact]
+    public void Map_has_no_authors_when_none_is_sent()
+    {
+        CommunityBlogsAggregator.Map(Dto(null, null))!.Authors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Map_skips_nameless_and_repeated_authors_and_decodes_names()
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(null,
+        [
+            Author("Tom &amp; Jerry", "https://tj.example"),
+            Author("  "),
+            Author(null, "https://nobody.example"),
+            Author("tom & jerry", "https://tj.example"),
+            Author("Kim"),
+        ]))!;
+
+        post.Authors.Select(a => a.Name).Should().Equal("Tom & Jerry", "Kim");
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("/authors/jane", null)]
+    [InlineData(" https://jane.example/ ", "https://jane.example/")]
+    [InlineData("http://jane.example", "http://jane.example")]
+    public void Map_keeps_only_web_profile_urls(string? profileUrl, string? expected)
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(null, [Author("Jane", profileUrl)]))!;
+
+        post.Authors.Single().ProfileUrl.Should().Be(expected);
+    }
 }

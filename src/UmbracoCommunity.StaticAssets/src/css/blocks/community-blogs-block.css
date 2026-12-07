@@ -56,6 +56,33 @@
   outline-offset: var(--focus-outline-offset);
 }
 
+/* The title link covers the whole card, so the card stays one click target while the author
+   links (raised above it) stay separate links. The focus ring goes round the card. */
+.dc-community-blogs__link {
+  color: inherit;
+}
+
+.dc-community-blogs__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.dc-community-blogs .dc-community-blogs__link:focus-visible {
+  outline: none;
+}
+
+.dc-community-blogs__link:focus-visible::after {
+  outline: var(--focus-outline);
+  outline-offset: calc(-1 * var(--focus-outline-width));
+  border-radius: var(--cb-card-radius);
+}
+
+.dc-community-blogs__author a {
+  position: relative;
+  z-index: 1;
+}
+
 .dc-community-blogs__media {
   margin: 0;
   aspect-ratio: 16 / 9;
@@ -76,7 +103,6 @@
 }
 
 .dc-community-blogs__content {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -84,18 +110,45 @@
   flex: 1;
 }
 
-/* Author avatar "owner" badge, overlapping the media/content boundary. */
+/* Author avatar "owner" badges, overlapping the media/content boundary: a zero-height row
+   between the two, positioned so it paints above the (transformed) cover image. Several authors
+   overlap from the right. */
+.dc-community-blogs__avatars {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  height: 0;
+  padding-inline: 1.25rem;
+}
+
 .dc-community-blogs__avatar {
-  position: absolute;
-  top: -22px;
-  right: 1.25rem;
+  flex: none;
+  margin-top: -22px;
   width: 44px;
   height: 44px;
   border-radius: 50%;
   object-fit: cover;
   background: var(--color-white);
-  border: 2px solid var(--color-white);
+  border: 2px solid var(--cb-card-bg);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* Several authors: each avatar sits slightly over the previous one; the ring in the card's
+   colour keeps them apart. */
+.dc-community-blogs__avatar + .dc-community-blogs__avatar {
+  margin-left: -12px;
+}
+
+/* Initials for an author without an avatar, and the "+N" bubble for authors past the third. */
+.dc-community-blogs__avatar--text {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-blue);
+  color: var(--color-white);
+  font-size: 14px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
 }
 
 .dc-community-blogs__title {

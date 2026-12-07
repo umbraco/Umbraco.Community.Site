@@ -39,9 +39,10 @@ public partial class CommunityBlogsFeedController : Controller
                 item.Add(new XElement("description", StripHtmlTags(post.Excerpt)));
             }
 
-            if (!string.IsNullOrWhiteSpace(post.AuthorName))
+            // One dc:creator per author (Dublin Core allows the element to repeat).
+            foreach (var author in post.Authors)
             {
-                item.Add(new XElement(dc + "creator", post.AuthorName));
+                item.Add(new XElement(dc + "creator", author.Name));
             }
 
             if (!string.IsNullOrWhiteSpace(post.CoverImageUrl))

@@ -16,7 +16,10 @@ export interface FeedSubmissionPost {
   content?: string;
   coverImageUrl?: string;
   publishedAt: string;
+  /** The first author. */
   author?: FeedSubmissionAuthor;
+  /** Every author, in order. Older versions of the API only send `author`. */
+  authors?: FeedSubmissionAuthor[] | null;
 }
 
 export type FeedSubmissionStatus = "pending" | "already_exists" | "rejected";
