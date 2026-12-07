@@ -159,6 +159,11 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddSingleton<ProfileActivityLinkLookupThrottle>();
         builder.Services.AddScoped<ProfileActivityLinkLookupService>();
 
+        // The community activity feed: filled every half hour on the publisher, read with today's visibility rules.
+        builder.Services.AddScoped<Feed.ProfileFeedStore>();
+        builder.Services.AddScoped<Feed.ProfileFeedService>();
+        builder.Services.AddRecurringBackgroundJob<Feed.ProfileFeedJob>();
+
         // Append so built-in content finders match first. Ours only fires under the tenant's
         // Community Profile page for a plausible-handle trailing segment (e.g. /community/profiles/octocat).
         builder.ContentFinders().Append<CommunityProfileContentFinder>();

@@ -17,7 +17,7 @@ let instanceCount = 0;
  * link below it, follow the switch so they never describe the old state.
  *
  * When the tenant has a profile directory (directory-url), a second switch, "List me in the community directory", lets
- * a member with a public profile stay out of the directory and the site search. It is on by default and only changes
+ * a member with a public profile stay out of the directory, the site search and the community activity feed. It is on by default and only changes
  * where people can find the profile: it stays public. A hidden profile is never listed, whatever this switch says.
  */
 @customElement(elementName)
@@ -134,8 +134,8 @@ export class ProfileVisibilityToggleElement extends LitElement {
     try {
       await ProfileOnboardingService.setListedInDirectory(next);
       this._statusMessage = next
-        ? "Your profile is now listed in the community directory and site search."
-        : "Your profile is no longer listed in the community directory or site search.";
+        ? "Your profile is now listed in the community directory, site search and activity feed."
+        : "Your profile is no longer listed in the community directory, site search or activity feed.";
     } catch (error) {
       this._listed = previous;
       input.checked = previous;
@@ -154,8 +154,8 @@ export class ProfileVisibilityToggleElement extends LitElement {
     const hint = !this._visible
       ? "Your profile is hidden, so it isn't in the directory either. This choice applies once you show your profile."
       : this._listed
-        ? html`People can find you in the <a href=${this.directoryUrl}>community directory</a> and the site search.`
-        : "You're not in the community directory or the site search. Your profile is still public: anyone with the link can see it.";
+        ? html`People can find you in the <a href=${this.directoryUrl}>community directory</a>, the site search and the activity feed.`
+        : "You're not in the community directory, the site search or the activity feed. Your profile is still public: anyone with the link can see it.";
 
     return html`
       <label class="dc-profile-visibility-toggle__label dc-profile-visibility-toggle__label--listing" for=${this.#listingInputId}>

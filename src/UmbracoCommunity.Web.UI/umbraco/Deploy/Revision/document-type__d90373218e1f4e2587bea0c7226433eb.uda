@@ -1,0 +1,48 @@
+{
+  "Name": "Settings - community activity",
+  "Alias": "settingsCommunityActivityBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-settings",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/8dcdcd6b2f0b491087882d31f81a9237",
+  "CompositionContentTypes": [
+    "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+    "umb://document-type/a7706b68c3a3411d9550557f83a5d97d"
+  ],
+  "PropertyGroups": [],
+  "PropertyTypes": [
+    {
+      "Key": "3b491386-3fa8-484c-8cd7-b9f3aeda43d8",
+      "Alias": "showLoadMore",
+      "DataType": "umb://data-type/efa3434a4f3849ae90a77b7c82a3a965",
+      "ValueType": "System.Boolean",
+      "Name": "Show \u0027Load more\u0027"
+    }
+  ],
+  "Udi": "umb://document-type/d90373218e1f4e2587bea0c7226433eb",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/efa3434a4f3849ae90a77b7c82a3a965",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/8dcdcd6b2f0b491087882d31f81a9237",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/a7706b68c3a3411d9550557f83a5d97d",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

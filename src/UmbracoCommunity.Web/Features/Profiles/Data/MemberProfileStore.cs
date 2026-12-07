@@ -482,8 +482,8 @@ public class MemberProfileStore
     }
 
     /// <summary>
-    /// Deletes the member's profile row and everything stored with it: links, pinned items, activity they added by hand
-    /// and link matches. Each is deleted explicitly rather than left to the database's cascades, and all of it in one
+    /// Deletes the member's profile row and everything stored with it: links, pinned items, activity they added by hand,
+    /// link matches and their items in the community activity feed. Each is deleted explicitly rather than left to the database's cascades, and all of it in one
     /// <c>SaveChanges</c>, so one transaction: either everything goes or nothing does. Returns what the caller still has
     /// to clean up outside the database (the uploaded avatar and the pictures attached to activity), or null when the
     /// member has no profile row.
@@ -500,7 +500,9 @@ public class MemberProfileStore
 
         var activityEntries = await context.MemberActivityEntries.Where(e => e.MemberProfileId == entity.Id).ToListAsync(ct);
         var matches = await context.ProfileMatches.Where(m => m.MemberProfileId == entity.Id).ToListAsync(ct);
+        var feedItems = await context.ProfileFeedItems.Where(f => f.MemberKey == memberKey).ToListAsync(ct);
 
+        context.ProfileFeedItems.RemoveRange(feedItems);
         context.MemberActivityEntries.RemoveRange(activityEntries);
         context.ProfileMatches.RemoveRange(matches);
         context.MemberFeeds.RemoveRange(entity.Feeds);

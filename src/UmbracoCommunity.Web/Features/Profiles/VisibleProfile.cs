@@ -9,8 +9,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// <param name="Headline">The member's own headline, null when they have none.</param>
 /// <param name="AvatarMediaKey">An uploaded photo, null for the GitHub one; turn it into a URL with <see cref="ProfileAvatarUrlResolver"/>.</param>
 /// <param name="IsListedInDirectory">
-/// The member's choice to appear in the profile directory (<c>MemberProfileEntity.IsListedInDirectory</c>). Only the
-/// directory reads it: the profile is public either way.
+/// The member's choice to appear in the profile directory (<c>MemberProfileEntity.IsListedInDirectory</c>). The
+/// directory, the site search and the community activity feed leave out members who switched it off; the profile is public either way.
 /// </param>
 public sealed record VisibleProfile(
     Guid MemberKey,
