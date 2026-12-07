@@ -116,4 +116,43 @@ public class MemberProfilesMigrationsTests
         profile.Slug.Should().Be("OctoCat");
         profile.SlugNeedsChoosing.Should().BeFalse();
     }
+
+    /// <summary>
+    /// GitHub previews were saved with one layer of HTML entities left (<c>twitter:description</c> won over
+    /// <c>og:description</c>); <c>DecodeGitHubPreviewDescriptions</c> removes that layer and leaves other sites alone.
+    /// </summary>
+    [Fact]
+    public async Task GitHub_preview_descriptions_lose_their_leftover_entities()
+    {
+        using var database = new MemberProfilesTestDatabase();
+        await using (var context = database.CreateDbContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("AddProfileHighlightChoices");
+        }
+
+        await using (var command = database.Connection.CreateCommand())
+        {
+            command.CommandText = """
+                INSERT INTO ProfileTimelinePreviews (PageUrlHash, PageUrl, ImageUrl, Description, CheckedUtc)
+                VALUES
+                    ('a', 'https://github.com/umbraco/Site/pull/413', '/media/a.png', 'their profile&#39;s &quot;Highlights&quot; &amp;lt;b&amp;gt; &amp; more', '2026-12-07'),
+                    ('b', 'https://example.org/post', '/media/b.png', 'Writing about &amp; entities', '2026-12-07'),
+                    ('c', 'https://github.com/umbraco/Site/pull/1', '/media/c.png', NULL, '2026-12-07');
+                """;
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await using (var context = database.CreateDbContext())
+        {
+            await context.Database.MigrateAsync();
+        }
+
+        await using (var context = database.CreateDbContext())
+        {
+            var descriptions = await context.ProfileTimelinePreviews.ToDictionaryAsync(p => p.PageUrlHash, p => p.Description);
+            descriptions["a"].Should().Be("their profile's \"Highlights\" &lt;b&gt; & more");
+            descriptions["b"].Should().Be("Writing about &amp; entities");
+            descriptions["c"].Should().BeNull();
+        }
+    }
 }
