@@ -5,6 +5,7 @@ using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using UmbracoCommunity.Web.Features.Members;
+using UmbracoCommunity.Web.Services;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
@@ -31,6 +32,7 @@ public class ProfileActivityEntryApiController : ControllerBase
     private readonly ProfileActivityEntryService _activityEntryService;
     private readonly ProfileActivityImageStore _imageStore;
     private readonly ProfileActivityLinkLookupService _linkLookupService;
+    private readonly IMediaImageResizer _imageResizer;
 
     public ProfileActivityEntryApiController(
         IMemberManager memberManager,
@@ -38,7 +40,8 @@ public class ProfileActivityEntryApiController : ControllerBase
         ProfileAccessService profileAccessService,
         ProfileActivityEntryService activityEntryService,
         ProfileActivityImageStore imageStore,
-        ProfileActivityLinkLookupService linkLookupService)
+        ProfileActivityLinkLookupService linkLookupService,
+        IMediaImageResizer imageResizer)
     {
         _linkLookupService = linkLookupService;
         _memberManager = memberManager;
@@ -46,6 +49,7 @@ public class ProfileActivityEntryApiController : ControllerBase
         _profileAccessService = profileAccessService;
         _activityEntryService = activityEntryService;
         _imageStore = imageStore;
+        _imageResizer = imageResizer;
     }
 
     /// <summary>The member's entries that are shown, (legacy) waiting or removed by a moderator, newest first.</summary>
@@ -111,7 +115,8 @@ public class ProfileActivityEntryApiController : ControllerBase
             return failure!;
         }
 
-        return Ok(await _linkLookupService.LookUpAsync(profile.MemberKey, request?.Url, cancellationToken));
+        var details = await _linkLookupService.LookUpAsync(profile.MemberKey, request?.Url, cancellationToken);
+        return Ok(details.ImageUrl == null ? details : details with { ImageUrl = Picture(details.ImageUrl) });
     }
 
     /// <summary>
@@ -230,6 +235,12 @@ public class ProfileActivityEntryApiController : ControllerBase
             entry.Description,
             entry.State.ToString(),
             entry.RejectionReason,
-            _activityEntryService.ImageUrl(entry),
-            pageImageUrl);
+            Picture(_activityEntryService.ImageUrl(entry)),
+            Picture(pageImageUrl));
+
+    /// <summary>
+    /// A picture as the editor shows it, on a timeline card or as a small preview: resized, while the stored copy stays
+    /// as it is. The client never sends these addresses back.
+    /// </summary>
+    private string? Picture(string? url) => _imageResizer.Resize(url, ProfileImageSizes.TimelineCardWidth);
 }

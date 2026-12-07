@@ -107,7 +107,9 @@ export class ProfileTimelineElement extends HTMLElement {
       button.title = "Show the picture enlarged";
       button.setAttribute("aria-label", title ? `Show the picture enlarged: ${title}` : "Show the picture enlarged");
       button.innerHTML = enlargeIcon;
-      button.addEventListener("click", () => openPicture(picture.currentSrc || picture.src, title, button));
+      // The card shows a resized copy; `data-full-src` is the picture at its own size, for the dialog.
+      const full = picture.dataset.fullSrc || picture.currentSrc || picture.src;
+      button.addEventListener("click", () => openPicture(full, title, button));
       card.after(button);
     });
   }

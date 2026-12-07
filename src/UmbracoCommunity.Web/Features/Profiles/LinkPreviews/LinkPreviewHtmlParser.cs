@@ -28,6 +28,7 @@ public static partial class LinkPreviewHtmlParser
         string? image = null;
         string? icon = null;
         string? description = null;
+        string? twitterDescription = null;
         string? metaDescription = null;
         string? twitterTitle = null;
         string? pageType = null;
@@ -62,9 +63,15 @@ public static partial class LinkPreviewHtmlParser
                 {
                     published ??= ParseDate(content);
                 }
-                else if (key is "og:description" or "twitter:description")
+                else if (key is "og:description")
                 {
                     description ??= Clean(content, MaxDescriptionLength);
+                }
+                else if (key is "twitter:description")
+                {
+                    // Only a fallback, as for the title: GitHub puts it before og:description and encodes it once
+                    // more, so taking whichever came first showed "&#39;" on pull request cards.
+                    twitterDescription ??= Clean(content, MaxDescriptionLength);
                 }
                 else if (key is "description")
                 {
@@ -84,7 +91,7 @@ public static partial class LinkPreviewHtmlParser
         published ??= JsonLdDatePattern().Match(html) is { Success: true } jsonLd ? ParseDate(jsonLd.Groups[1].Value) : null;
         published ??= TimePattern().Match(html) is { Success: true } time ? ParseDate(time.Groups[1].Success ? time.Groups[1].Value : time.Groups[2].Value) : null;
 
-        return new LinkPreview(LinkPreviewStatus.Available, title, image, icon, description ?? metaDescription, published, pageType);
+        return new LinkPreview(LinkPreviewStatus.Available, title, image, icon, description ?? twitterDescription ?? metaDescription, published, pageType);
     }
 
     /// <summary>

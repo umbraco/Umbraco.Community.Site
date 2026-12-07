@@ -118,11 +118,13 @@ catch
 {
     Write-Host "---Error---"
     Write-Host $_.Exception.Message
+    # PowerShell 7 (pwsh) throws an HttpResponseException whose Response is an HttpResponseMessage, which has no
+    # GetResponseStream(); the response body is in ErrorDetails instead.
     if ($null -ne $_.Exception.Response) {
-        $responseStream = $_.Exception.Response.GetResponseStream()
-        $reader = New-Object System.IO.StreamReader($responseStream)
-        $responseBody = $reader.ReadToEnd()
-        Write-Host "Response Body: $responseBody"
+        Write-Host "Status: $([int]$_.Exception.Response.StatusCode) $($_.Exception.Response.ReasonPhrase)"
+    }
+    if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
+        Write-Host "Response Body: $($_.ErrorDetails.Message)"
     }
     exit 1
 }

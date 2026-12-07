@@ -3,7 +3,9 @@
 @using UmbracoCommunity.Web.Features.Profiles
 @using UmbracoCommunity.Web.Features.Profiles.Models
 @using UmbracoCommunity.Web.Models.Pages
+@using UmbracoCommunity.Web.Services
 @using UmbracoCommunity.Web.Utilities
+@inject IMediaImageResizer ImageResizer
 @{
     Layout = "Layout.cshtml";
     var profile = Model.Profile;
@@ -98,7 +100,7 @@ else
                             @if (highlight.HasImage)
                             {
                                 <a class="community-profile__highlight-media" href="@highlight.Url" target="_blank" rel="noopener">
-                                    <img src="@highlight.ImageUrl" alt="" loading="lazy" />
+                                    <img src="@ImageResizer.Resize(highlight.ImageUrl, ProfileImageSizes.HighlightWidth)" alt="" loading="lazy" />
                                     @if (highlight.IsVideo)
                                     {
                                         <span class="community-profile__play" aria-hidden="true">
@@ -252,8 +254,8 @@ else
                                             {
                                                 <a class="community-profile__timeline-card no-link-animation" href="@entry.Url" target="_blank" rel="noopener">
                                                     <span class="community-profile__timeline-card-image">
-                                                        <img class="community-profile__timeline-card-backdrop" src="@card.ImageUrl" alt="" aria-hidden="true" loading="lazy" />
-                                                        <img class="community-profile__timeline-card-picture" src="@card.ImageUrl" alt="" loading="lazy" />
+                                                        <img class="community-profile__timeline-card-backdrop" src="@ImageResizer.Resize(card.ImageUrl, ProfileImageSizes.TimelineCardBackdropWidth)" alt="" aria-hidden="true" loading="lazy" />
+                                                        <img class="community-profile__timeline-card-picture" src="@ImageResizer.Resize(card.ImageUrl, ProfileImageSizes.TimelineCardWidth)" data-full-src="@card.ImageUrl" alt="" loading="lazy" />
                                                     </span>
                                                     <span class="community-profile__timeline-card-text">
                                                         <span class="community-profile__timeline-title">@card.Title</span>

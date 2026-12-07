@@ -3,6 +3,7 @@ using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Extensions;
+using UmbracoCommunity.Web.Services;
 
 namespace UmbracoCommunity.Web.Features.Profiles;
 
@@ -43,15 +44,29 @@ public class ProfileAvatarUrlResolver
             if (media != null)
             {
                 var url = media.Url(_publishedUrlProvider);
+
+                // Served as WebP (a 512px PNG avatar was about 400 KB). GIFs stay GIFs so an animated one
+                // keeps animating, and SVGs and WebPs keep their format.
+                var extension = Path.GetExtension(url.Split('?')[0]).TrimStart('.').ToLowerInvariant();
+                var convert = extension is not ("gif" or "svg" or "webp");
                 return _imageUrlGenerator.GetImageUrl(new ImageUrlGenerationOptions(url)
                 {
                     Width = size,
                     Height = size,
                     ImageCropMode = ImageCropMode.Crop,
+                    Format = convert ? "webp" : null,
+                    Quality = convert ? MediaImageResizer.Quality : null,
                 }) ?? url;
             }
         }
 
-        return $"https://github.com/{gitHubHandle}.png";
+        return GitHubAvatarUrl(gitHubHandle, size);
     }
+
+    /// <summary>
+    /// The member's GitHub avatar at <paramref name="size"/> pixels square. GitHub resizes it itself; without
+    /// <c>size</c> it sends its full image (usually 460px), even for a 36px header avatar.
+    /// </summary>
+    public static string GitHubAvatarUrl(string gitHubHandle, int size = DefaultSize) =>
+        $"https://github.com/{gitHubHandle}.png?size={size}";
 }

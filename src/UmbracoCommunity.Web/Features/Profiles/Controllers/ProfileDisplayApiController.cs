@@ -5,6 +5,7 @@ using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using UmbracoCommunity.Web.Features.Members;
+using UmbracoCommunity.Web.Services;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
@@ -30,6 +31,7 @@ public class ProfileDisplayApiController : ControllerBase
     private readonly IProfileDataProvider _profileDataProvider;
     private readonly ProfileActivityService _profileActivityService;
     private readonly ProfileTimelinePreviewService _timelinePreviewService;
+    private readonly IMediaImageResizer _imageResizer;
 
     public ProfileDisplayApiController(
         IMemberManager memberManager,
@@ -37,7 +39,8 @@ public class ProfileDisplayApiController : ControllerBase
         ProfileAccessService profileAccessService,
         IProfileDataProvider profileDataProvider,
         ProfileActivityService profileActivityService,
-        ProfileTimelinePreviewService timelinePreviewService)
+        ProfileTimelinePreviewService timelinePreviewService,
+        IMediaImageResizer imageResizer)
     {
         _memberManager = memberManager;
         _store = store;
@@ -45,6 +48,7 @@ public class ProfileDisplayApiController : ControllerBase
         _profileDataProvider = profileDataProvider;
         _profileActivityService = profileActivityService;
         _timelinePreviewService = timelinePreviewService;
+        _imageResizer = imageResizer;
     }
 
     /// <summary>
@@ -86,7 +90,12 @@ public class ProfileDisplayApiController : ControllerBase
         // the rest show as plain lines until a later visit has their cards ready.
         timeline = await _timelinePreviewService.AddCardsAsync(timeline, cancellationToken);
 
-        var items = ProfileDisplay.DisplayItems(activity, timeline);
+        // Card pictures are drawn as small as on the profile, so they're sent resized (the stored copies stay as they are).
+        var items = ProfileDisplay.DisplayItems(activity, timeline)
+            .Select(i => i.Card is { } card
+                ? i with { Card = card with { ImageUrl = _imageResizer.Resize(card.ImageUrl, ProfileImageSizes.TimelineCardWidth)! } }
+                : i)
+            .ToList();
         var sections = PlatformActivityGroups.All
             .Select(group => new ProfileDisplaySection(
                 group,

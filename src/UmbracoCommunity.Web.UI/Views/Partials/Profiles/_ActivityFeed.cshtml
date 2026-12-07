@@ -1,5 +1,7 @@
 @using UmbracoCommunity.Web.Features.Profiles
 @using UmbracoCommunity.Web.Features.Profiles.Feed
+@using UmbracoCommunity.Web.Services
+@inject IMediaImageResizer ImageResizer
 @model CommunityActivityFeedView
 @*
     A page of the community activity feed: the days, then "Load more". Rendered by the Community activity block for the
@@ -100,7 +102,7 @@
                         </div>
                         @if (single?.ImageUrl is { Length: > 0 } image)
                         {
-                            <img class="community-activity__picture" src="@image" alt="" width="96" height="64" loading="lazy" />
+                            <img class="community-activity__picture" src="@ImageResizer.Resize(image, ProfileImageSizes.ActivityFeedPictureWidth, ProfileImageSizes.ActivityFeedPictureHeight)" alt="" width="96" height="64" loading="lazy" />
                         }
                         <span class="community-activity__icon" title="@sectionLabel">
                             @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", entry.IconKey)

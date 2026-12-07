@@ -281,7 +281,8 @@ public class ProfileActivityLinkLookupTests : IDisposable
             new ProfileAccessService(memberManager.Object, provider, NullLogger<ProfileAccessService>.Instance),
             entries,
             images,
-            lookup);
+            lookup,
+            TestImageResizer.Unchanged());
     }
 
     [Fact]

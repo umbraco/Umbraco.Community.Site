@@ -95,31 +95,13 @@ try {
 catch {
     Write-Host "---Error---"
     Write-Host $_.Exception.Message
-
-    if ($_.Exception.Response -is [System.Net.HttpWebResponse]) {
-        $responseStream = $_.Exception.Response.GetResponseStream()
-        if ($null -ne $responseStream) {
-            $reader = New-Object System.IO.StreamReader($responseStream)
-            try {
-                $responseBody = $reader.ReadToEnd()
-                Write-Host "Response Body: $responseBody"
-            }
-            finally {
-                $reader.Dispose()
-            }
-        }
+    # PowerShell 7 (pwsh) throws an HttpResponseException whose Response is an HttpResponseMessage, which has no
+    # GetResponseStream(); the response body is in ErrorDetails instead.
+    if ($null -ne $_.Exception.Response) {
+        Write-Host "Status: $([int]$_.Exception.Response.StatusCode) $($_.Exception.Response.ReasonPhrase)"
     }
-    else {
-
-        try {
-             $details = $_.ErrorDetails.ToString() | ConvertFrom-Json
-             $details | Format-List
-        }
-        catch {
-             Write-Host "Could not parse ErrorDetails as JSON."
-        }
-
+    if ($_.ErrorDetails -and $_.ErrorDetails.Message) {
+        Write-Host "Response Body: $($_.ErrorDetails.Message)"
     }
-
     exit 1
 }

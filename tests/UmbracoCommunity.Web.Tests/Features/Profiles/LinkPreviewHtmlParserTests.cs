@@ -61,6 +61,34 @@ public class LinkPreviewHtmlParserTests
     }
 
     [Fact]
+    public void The_share_description_wins_over_an_earlier_twitter_description()
+    {
+        // As GitHub sends a pull request: twitter:description first and encoded once more than og:description.
+        const string html = """
+            <html><head>
+            <meta name="description" content="Contribute to a repository on GitHub.">
+            <meta name="twitter:description" content="Members choose what their profile&amp;amp;#39;s Highlights show">
+            <meta property="og:description" content="Members choose what their profile&amp;#39;s Highlights show">
+            </head><body></body></html>
+            """;
+
+        LinkPreviewHtmlParser.Parse(html, Page).Description.Should().Be("Members choose what their profile's Highlights show");
+    }
+
+    [Fact]
+    public void A_twitter_description_is_used_when_there_is_no_share_description()
+    {
+        const string html = """
+            <html><head>
+            <meta name="description" content="Plain description.">
+            <meta name="twitter:description" content="Twitter&#39;s description.">
+            </head><body></body></html>
+            """;
+
+        LinkPreviewHtmlParser.Parse(html, Page).Description.Should().Be("Twitter's description.");
+    }
+
+    [Fact]
     public void A_long_description_is_cut()
     {
         var html = $"""<head><meta property="og:description" content="{new string('a', 1000)}"></head>""";

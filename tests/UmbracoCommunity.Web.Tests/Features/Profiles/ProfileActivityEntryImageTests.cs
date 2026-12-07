@@ -15,6 +15,7 @@ using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Controllers;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Services;
 using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Profiles;
@@ -67,7 +68,7 @@ public class ProfileActivityEntryImageTests : IDisposable
         await _store.CompleteOnboardingAsync(_memberKey);
     }
 
-    private ProfileActivityEntryApiController CreateController()
+    private ProfileActivityEntryApiController CreateController(IMediaImageResizer? resizer = null)
     {
         var member = new MemberIdentityUser { Key = _memberKey, UserName = Handle };
         var memberManager = new Mock<IMemberManager>();
@@ -81,7 +82,7 @@ public class ProfileActivityEntryImageTests : IDisposable
             TestImageProxy.Create());
         var access = new ProfileAccessService(memberManager.Object, provider, NullLogger<ProfileAccessService>.Instance);
         return new ProfileActivityEntryApiController(
-            memberManager.Object, _store, access, _activityEntryService, _images, ProfileActivityLinkLookupTests.Create(_database, _media));
+            memberManager.Object, _store, access, _activityEntryService, _images, ProfileActivityLinkLookupTests.Create(_database, _media), resizer ?? TestImageResizer.Unchanged());
     }
 
     private ProfileActivityService CreateActivityService() =>
@@ -211,6 +212,17 @@ public class ProfileActivityEntryImageTests : IDisposable
         path.Should().StartWith(ProfileActivityImageStore.Folder + "/").And.EndWith(".png").And.NotContain("evil");
         added.ImageUrl.Should().Be("/media/" + path);
         _media.Files.Should().ContainKey(path!);
+    }
+
+    [Fact]
+    public async Task The_api_hands_out_the_picture_resized_for_the_timeline_card_and_keeps_the_stored_copy()
+    {
+        await CreateProfileAsync();
+
+        var added = Added(await CreateController(TestImageResizer.Marking()).Add(Form(Upload(Png))));
+
+        var path = await StoredImagePathAsync(added.Id);
+        added.ImageUrl.Should().Be($"/media/{path}?w={ProfileImageSizes.TimelineCardWidth}");
     }
 
     [Fact]
