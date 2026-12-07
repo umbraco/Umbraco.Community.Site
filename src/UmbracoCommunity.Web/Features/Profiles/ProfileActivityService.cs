@@ -29,7 +29,7 @@ public sealed class ProfileActivityService
     private readonly AppCaches _appCaches;
     private readonly IOptionsMonitor<ProfileActivityOptions> _options;
     private readonly ILogger<ProfileActivityService> _logger;
-    private readonly IPackageFirstVersionLookup? _firstVersions;
+    private readonly IPackageVersionLookup? _packageVersions;
     private readonly ICrossPostJudge? _crossPostJudge;
 
     public ProfileActivityService(
@@ -40,10 +40,10 @@ public sealed class ProfileActivityService
         AppCaches appCaches,
         IOptionsMonitor<ProfileActivityOptions> options,
         ILogger<ProfileActivityService> logger,
-        IPackageFirstVersionLookup? firstVersions = null,
+        IPackageVersionLookup? packageVersions = null,
         ICrossPostJudge? crossPostJudge = null)
     {
-        _firstVersions = firstVersions;
+        _packageVersions = packageVersions;
         _crossPostJudge = crossPostJudge;
         _syncClient = syncClient;
         _activityEntryService = activityEntryService;
@@ -309,10 +309,10 @@ public sealed class ProfileActivityService
 
         var forumStats = await forumStatsTask;
         var gitHubStats = await gitHubStatsTask;
-        var firstReleases = await FindFirstReleasesAsync(Held(PlatformActivityGroups.Packages), cancellationToken);
+        var releaseKinds = await FindReleaseKindsAsync(Held(PlatformActivityGroups.Packages), cancellationToken);
 
-        var shown = BuildActivity(platformProfile, Held, firstReleases);
-        var counted = BuildActivity(platformProfile, Window, firstReleases);
+        var shown = BuildActivity(platformProfile, Held, releaseKinds);
+        var counted = BuildActivity(platformProfile, Window, releaseKinds);
         var activityCounts = new Dictionary<string, int>
         {
             [PlatformActivityGroups.Blog] = counted.BlogPosts.Count,
@@ -455,7 +455,7 @@ public sealed class ProfileActivityService
             .ToList();
 
     private static ProfileActivity BuildActivity(
-        PlatformProfile platformProfile, Func<string, IReadOnlyList<PlatformActivity>> items, HashSet<string> firstReleases) =>
+        PlatformProfile platformProfile, Func<string, IReadOnlyList<PlatformActivity>> items, ReleaseKinds releaseKinds) =>
         new(
             MvpYears: platformProfile.MvpYears,
             BlogPosts: items(PlatformActivityGroups.Blog)
@@ -469,7 +469,10 @@ public sealed class ProfileActivityService
                 .ToList(),
             Packages: items(PlatformActivityGroups.Packages)
                 .DistinctBy(a => a.Url)
-                .Select(a => new ProfilePackage(a.Title!, a.Url!, [], Truncate(a.Summary), a.Id, a.OccurredAt, firstReleases.Contains(a.Id)))
+                .Select(a => new ProfilePackage(
+                    a.Title!, a.Url!, [], Truncate(a.Summary), a.Id, a.OccurredAt,
+                    IsNew: releaseKinds.First.Contains(a.Id),
+                    IsMajor: releaseKinds.Major.Contains(a.Id)))
                 .ToList(),
             SocialPosts: items(PlatformActivityGroups.Social)
                 .Select(a => new ProfileSocialPost(a.Platform ?? "Social", a.Url!, Truncate(a.Title)!, a.OccurredAt, a.Id))
@@ -546,16 +549,18 @@ public sealed class ProfileActivityService
     private const int MaxConcurrentLookups = 4;
 
     /// <summary>
-    /// The ids of the release activities that are a package's very first release: the version released is the first
-    /// version NuGet lists for the package. A package NuGet can't be asked about, or that can't be reached, is
-    /// treated as a routine release.
+    /// The ids of the release activities that are a package's very first release (the version released is the first
+    /// version NuGet lists for the package) and of those that are a major release (see
+    /// <see cref="PackageReleases.IsMajorRelease"/>, against the versions NuGet lists). The content platform sends only
+    /// the version of each release, not the one before it, so NuGet's list is what tells them apart. A package NuGet
+    /// can't be asked about, or that can't be reached, is treated as a routine release.
     /// </summary>
-    private async Task<HashSet<string>> FindFirstReleasesAsync(IReadOnlyList<PlatformActivity> releases, CancellationToken cancellationToken)
+    private async Task<ReleaseKinds> FindReleaseKindsAsync(IReadOnlyList<PlatformActivity> releases, CancellationToken cancellationToken)
     {
-        var firstReleases = new HashSet<string>(StringComparer.Ordinal);
-        if (_firstVersions == null)
+        var kinds = new ReleaseKinds(new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        if (_packageVersions == null)
         {
-            return firstReleases;
+            return kinds;
         }
 
         var byPackage = releases
@@ -564,12 +569,12 @@ public sealed class ProfileActivityService
             .Take(MaxPackagesLookedUp)
             .ToList();
         using var gate = new SemaphoreSlim(MaxConcurrentLookups);
-        var firstVersions = await Task.WhenAll(byPackage.Select(async g =>
+        var versionLists = await Task.WhenAll(byPackage.Select(async g =>
         {
             await gate.WaitAsync(cancellationToken);
             try
             {
-                return (Releases: g, First: await _firstVersions.GetFirstVersionAsync(g.Key, cancellationToken));
+                return (Releases: g, Versions: await _packageVersions.GetVersionsAsync(g.Key, cancellationToken));
             }
             finally
             {
@@ -577,16 +582,32 @@ public sealed class ProfileActivityService
             }
         }));
 
-        foreach (var (group, first) in firstVersions)
+        foreach (var (group, versions) in versionLists)
         {
-            foreach (var release in group.Where(r => PackageReleases.SameVersion(PackageReleases.VersionOf(r.Url), first)))
+            if (versions is not { Count: > 0 })
             {
-                firstReleases.Add(release.Id);
+                continue;
+            }
+
+            foreach (var release in group)
+            {
+                var version = PackageReleases.VersionOf(release.Url);
+                if (PackageReleases.SameVersion(version, versions[0]))
+                {
+                    kinds.First.Add(release.Id);
+                }
+                else if (PackageReleases.IsMajorRelease(version, versions))
+                {
+                    kinds.Major.Add(release.Id);
+                }
             }
         }
 
-        return firstReleases;
+        return kinds;
     }
+
+    /// <summary>The ids of the releases that are a package's first, and of those that are a major release.</summary>
+    private sealed record ReleaseKinds(HashSet<string> First, HashSet<string> Major);
 
     /// <summary>The months the forum counts cover; matches the 12-month activity graph.</summary>
     private const int ForumStatsMonths = 12;
