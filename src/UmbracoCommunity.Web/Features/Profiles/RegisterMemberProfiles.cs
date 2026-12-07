@@ -94,8 +94,8 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.Configure<ProfileMatchingOptions>(builder.Config.GetSection(ProfileMatchingOptions.SectionName));
         builder.Services.AddScoped<ProfileLinkMatchingService>();
 
-        // NuGet's package index, to tell a package's first release from a routine one.
-        builder.Services.AddHttpClient<IPackageFirstVersionLookup, NuGetFirstVersionLookup>(client =>
+        // NuGet's package index, to tell a package's first release and its major releases from routine ones.
+        builder.Services.AddHttpClient<IPackageVersionLookup, NuGetVersionLookup>(client =>
         {
             client.BaseAddress = new Uri("https://api.nuget.org/");
             client.Timeout = TimeSpan.FromSeconds(3);

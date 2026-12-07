@@ -201,6 +201,21 @@ describe("ProfileDisplayEditorElement", () => {
     expect(item(element, "p1").textContent).toContain("v2.0.0");
   });
 
+  it("keeps a major package release in the highlights, with its label", async () => {
+    const initial = display();
+    initial.sections[2].items[0] = {
+      ...initial.sections[2].items[0],
+      isRoutineRelease: false,
+      isOutsideHighlights: false,
+      meta: "v5.0.0, major release",
+    };
+    const element = await mount(initial);
+
+    expect(itemIds(element)).toContain("p1");
+    expect(item(element, "p1").textContent).toContain("v5.0.0, major release");
+    expect(element.textContent).not.toContain("Highlights leave out routine package releases");
+  });
+
   it("shows a long history a page at a time", async () => {
     const many: ProfileDisplayItem[] = Array.from({ length: TIMELINE_PAGE_SIZE + 5 }, (_, i) => ({
       id: `b${i}`,

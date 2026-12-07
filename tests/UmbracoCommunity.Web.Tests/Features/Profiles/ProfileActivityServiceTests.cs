@@ -30,7 +30,7 @@ public class ProfileActivityServiceTests
         IMvpDataService? mvp = null,
         ProfileActivityEntryService? activityEntryService = null,
         MemberProfilesTestDatabase? database = null,
-        IPackageFirstVersionLookup? firstVersions = null)
+        IPackageVersionLookup? packageVersions = null)
     {
         database ??= CreateDatabase();
         return new(
@@ -41,13 +41,13 @@ public class ProfileActivityServiceTests
             new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
             new TestOptionsMonitor(options ?? new ProfileActivityOptions()),
             NullLogger<ProfileActivityService>.Instance,
-            firstVersions);
+            packageVersions);
     }
 
-    private sealed class FakeFirstVersions(Dictionary<string, string> firstVersions) : IPackageFirstVersionLookup
+    private sealed class FakePackageVersions(Dictionary<string, string[]> versions) : IPackageVersionLookup
     {
-        public Task<string?> GetFirstVersionAsync(string packageId, CancellationToken cancellationToken = default) =>
-            Task.FromResult(firstVersions.GetValueOrDefault(packageId));
+        public Task<IReadOnlyList<string>?> GetVersionsAsync(string packageId, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<string>?>(versions.GetValueOrDefault(packageId));
     }
 
     [Fact]
@@ -66,11 +66,43 @@ public class ProfileActivityServiceTests
                 ],
             },
         };
-        var firstVersions = new FakeFirstVersions(new() { ["new.thing"] = "1.0.0", ["old.thing"] = "2.0.0" });
+        var packageVersions = new FakePackageVersions(new()
+        {
+            ["new.thing"] = ["1.0.0"],
+            ["old.thing"] = ["2.0.0", "5.0.0", "5.5.1", "5.5.2"],
+        });
 
-        var result = await CreateService(client, firstVersions: firstVersions).EnrichAsync(Profile);
+        var result = await CreateService(client, packageVersions: packageVersions).EnrichAsync(Profile);
 
         result.Packages.Select(p => p.IsNew).Should().Equal(true, false, false);
+        result.Packages.Select(p => p.IsMajor).Should().Equal(false, false, false);
+    }
+
+    [Fact]
+    public async Task A_packages_major_release_is_marked_major_and_others_are_not()
+    {
+        // As the platform sends them: one activity per release, the version only in the NuGet address.
+        var client = new FakeSyncClient
+        {
+            Profile = new PlatformProfile("p1", []),
+            Activities =
+            {
+                [PlatformActivityGroups.Packages] =
+                [
+                    Activity("Released Thing v5.0.0", "https://www.nuget.org/packages/Thing/5.0.0", DateTimeOffset.UtcNow, "umbraco-marketplace:package:version_released"),
+                    Activity("Released Thing v5.0.0-beta", "https://www.nuget.org/packages/Thing/5.0.0-beta", DateTimeOffset.UtcNow.AddDays(-1), "umbraco-marketplace:package:version_released"),
+                    Activity("Released Thing v4.2.1", "https://www.nuget.org/packages/Thing/4.2.1", DateTimeOffset.UtcNow.AddDays(-2), "umbraco-marketplace:package:version_released"),
+                    Activity("Released Unknown v2.0.0", "https://www.nuget.org/packages/Unknown/2.0.0", DateTimeOffset.UtcNow.AddDays(-3), "umbraco-marketplace:package:version_released"),
+                ],
+            },
+        };
+        var packageVersions = new FakePackageVersions(new() { ["thing"] = ["1.0.0", "4.2.0", "4.2.1", "5.0.0-beta", "5.0.0"] });
+
+        var result = await CreateService(client, packageVersions: packageVersions).EnrichAsync(Profile);
+
+        // A package NuGet doesn't know (here "unknown") stays a routine release.
+        result.Packages.Select(p => p.IsMajor).Should().Equal(true, false, false, false);
+        result.Packages.Should().OnlyContain(p => !p.IsNew);
     }
 
     [Fact]
