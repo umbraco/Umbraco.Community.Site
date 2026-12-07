@@ -147,6 +147,12 @@ export class ProfileOnboardingService extends ServiceBase {
     );
   }
 
+  /** Lists the current member's profile in the profile directory or keeps it out; the profile stays as public as it is. */
+  static async setListedInDirectory(listed: boolean): Promise<void> {
+    const response = await ServiceBase.put(`${this.BASE_URL}/directory-listing`, { listed });
+    if (!response.ok) throw new Error(await this.#errorMessage(response));
+  }
+
   static async uploadAvatar(file: File): Promise<{ avatarUrl: string; hasCustomAvatar: boolean }> {
     const formData = new FormData();
     formData.append("file", file);

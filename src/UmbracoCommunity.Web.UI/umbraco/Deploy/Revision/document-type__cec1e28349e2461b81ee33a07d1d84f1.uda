@@ -1,0 +1,52 @@
+{
+  "Name": "Community activity",
+  "Alias": "communityActivityBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-activity",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/8dcdcd6b2f0b491087882d31f81a9237",
+  "CompositionContentTypes": [
+    "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "da8038a0-c528-487c-a353-000f23265c1b",
+      "Name": "Content",
+      "Type": 1,
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "4ae27cd2-f895-4275-ac83-148ebc6984d2",
+          "Alias": "numberOfEntries",
+          "DataType": "umb://data-type/16475fdf08f14127be207dfad649583e",
+          "ValueType": "System.Int32",
+          "Description": "How many entries to show at first and each time \u0027Load more\u0027 is pressed. Defaults to 10, at most 40.",
+          "Name": "Number of entries"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/cec1e28349e2461b81ee33a07d1d84f1",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/16475fdf08f14127be207dfad649583e",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/8dcdcd6b2f0b491087882d31f81a9237",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

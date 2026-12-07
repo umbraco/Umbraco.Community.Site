@@ -179,6 +179,13 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.PrimitiveCollection<string>("HiddenSections")
                         .IsRequired();
 
+                    b.PrimitiveCollection<string>("HighlightSections");
+
+                    b.PrimitiveCollection<string>("HighlightedActivityIds")
+                        .IsRequired();
+
+                    b.Property<bool>("IsListedInDirectory");
+
                     b.Property<bool>("IsProfileVisible");
 
                     b.Property<Guid>("MemberKey");
@@ -313,6 +320,54 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.HasIndex("State");
 
                     b.ToTable("MemberActivityEntries", (string)null);
+                });
+
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileFeedItemEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<string>("ActivityId")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<DateTime>("DateUtc");
+
+                    b.Property<DateTime>("FirstSeenUtc");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(50);
+
+                    b.Property<string>("IconKey")
+                        .IsRequired()
+                        .HasMaxLength(50);
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048);
+
+                    b.Property<Guid>("MemberKey");
+
+                    b.Property<string>("Meta")
+                        .HasMaxLength(200);
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500);
+
+                    b.Property<DateTime>("UpdatedUtc");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2048);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DateUtc", "Id");
+
+                    b.HasIndex("MemberKey", "ActivityId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileFeedItems", (string)null);
                 });
 
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileTimelinePreviewEntity", b =>

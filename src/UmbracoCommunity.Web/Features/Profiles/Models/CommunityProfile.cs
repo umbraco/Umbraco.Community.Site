@@ -31,6 +31,9 @@ public sealed record CommunityProfile(
     /// <summary>What the member has chosen the activity sections show. Applied by <see cref="ProfileDisplay.Apply"/>.</summary>
     public ProfileDisplayChoices DisplayChoices { get; init; } = ProfileDisplayChoices.None;
 
+    /// <summary>What the member has chosen their timeline's highlights are made of (see <see cref="ProfileHighlights"/>).</summary>
+    public ProfileHighlightChoices HighlightChoices { get; init; } = ProfileHighlightChoices.Default;
+
     /// <summary>
     /// The member's forum counts over the last 12 months (topics, replies, accepted solutions) as the platform counts them,
     /// or null when the platform has none. Replies are only ever counted, never listed.
@@ -136,6 +139,7 @@ public sealed record ProfileForumPost(
 
 /// <summary>A released package and its published versions (newest first).</summary>
 /// <param name="IsNew">True when this is the package's first release ever (its first version), not a routine one.</param>
+/// <param name="IsMajor">True when this release is a major version (e.g. 4.x to 5.0.0, see <see cref="PackageReleases.IsMajorRelease"/>).</param>
 /// <param name="Date">When the package was last active (its latest release, or the date the member gave). Null when not known.</param>
 public sealed record ProfilePackage(
     string Name,
@@ -144,7 +148,8 @@ public sealed record ProfilePackage(
     string? Description = null,
     string? ActivityId = null,
     DateTimeOffset? Date = null,
-    bool IsNew = false);
+    bool IsNew = false,
+    bool IsMajor = false);
 
 /// <summary>A talk given by the member, sourced from Sessionize.</summary>
 public sealed record ProfileTalk(

@@ -99,6 +99,13 @@ public class MemberProfileEntity
     /// </summary>
     public bool IsProfileVisible { get; set; }
 
+    /// <summary>
+    /// Whether the member's profile is listed in the tenant's profile directory while it is shown. On by default; a member
+    /// who wants a public profile but no listing switches it off on the account page. It only affects where people find
+    /// the profile (the directory, the site search and the community activity feed): the profile itself and links to it are unchanged. A hidden profile is never listed, whatever this says.
+    /// </summary>
+    public bool IsListedInDirectory { get; set; } = true;
+
     /// <summary>The external platform's internal profile id, once it has a real claim endpoint. Null today.</summary>
     public string? PlatformProfileId { get; set; }
 
@@ -110,6 +117,18 @@ public class MemberProfileEntity
 
     /// <summary>The ids of single activities from the external content platform the member has hidden.</summary>
     public List<string> HiddenActivityIds { get; set; } = [];
+
+    /// <summary>
+    /// The sections (see <see cref="ProfileHighlights"/> for the keys) the member chose to make up their timeline's
+    /// highlights. Null = the default highlights; empty = none of the sections, only <see cref="HighlightedActivityIds"/>.
+    /// </summary>
+    public List<string>? HighlightSections { get; set; }
+
+    /// <summary>
+    /// The ids of single activities the member added to their timeline's highlights, whatever their section. A hidden
+    /// item stays hidden; an id that is no longer in the member's activity is ignored.
+    /// </summary>
+    public List<string> HighlightedActivityIds { get; set; } = [];
 
     /// <summary>
     /// The ids of the Umbraco forum badges the member chose to show on their profile (see

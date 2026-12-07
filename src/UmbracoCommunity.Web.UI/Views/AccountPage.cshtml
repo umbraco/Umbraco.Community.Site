@@ -113,7 +113,9 @@
                         <section class="account-page__section">
                             <h3 class="account-page__section-title">Your public profile</h3>
                             <dc-profile-visibility-toggle profile-visible="@Model.IsProfileVisible"
-                                                          profile-url="@Model.ProfileUrl"></dc-profile-visibility-toggle>
+                                                          profile-url="@Model.ProfileUrl"
+                                                          listed-in-directory="@Model.IsListedInDirectory"
+                                                          directory-url="@Model.DirectoryUrl"></dc-profile-visibility-toggle>
                         </section>
 
                         <section class="account-page__section">

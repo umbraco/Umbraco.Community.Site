@@ -98,6 +98,7 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
             Meetups: [])
         {
             DisplayChoices = ProfileDisplay.StoredChoices(entity),
+            HighlightChoices = ProfileHighlights.StoredChoices(entity),
         };
     }
 }

@@ -194,7 +194,7 @@ public class ProfileSlugTests : IDisposable
     }
 
     [Fact]
-    public async Task The_sitemap_lists_profiles_by_their_address()
+    public async Task Visible_profiles_are_listed_by_their_address()
     {
         var key = await CreateProfileAsync("octocat");
         await _store.ChangeSlugAsync(key, "octo");

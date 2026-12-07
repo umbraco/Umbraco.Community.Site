@@ -155,4 +155,95 @@ describe("ProfileVisibilityToggleElement", () => {
     expect(element.querySelector(".dc-profile-visibility-toggle__url-label")).toBeNull();
     expect(element.querySelector("a")).toBeNull();
   });
+
+  describe("directory listing", () => {
+    async function mountWithDirectory(profileVisible: boolean, listed: boolean, directoryUrl = "/people/") {
+      const element = new ProfileVisibilityToggleElement();
+      element.profileVisible = profileVisible;
+      element.listedInDirectory = listed;
+      element.directoryUrl = directoryUrl;
+      document.body.appendChild(element);
+      await element.updateComplete;
+      return element;
+    }
+
+    const listing = (element: ProfileVisibilityToggleElement) =>
+      element.querySelector<HTMLInputElement>("input[data-directory-listing]");
+
+    const listingHint = (element: ProfileVisibilityToggleElement) =>
+      element.querySelector(`#${listing(element)!.getAttribute("aria-describedby")}`)?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+
+    async function flip(element: ProfileVisibilityToggleElement) {
+      listing(element)!.click();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await element.updateComplete;
+    }
+
+    // As the account page renders it: Razor leaves the boolean attribute out when the member opted out.
+    async function mountFromMarkup(listedAttribute: string) {
+      const host = document.createElement("div");
+      host.innerHTML = `<dc-profile-visibility-toggle profile-visible="profile-visible" ${listedAttribute} directory-url="/people/"></dc-profile-visibility-toggle>`;
+      document.body.appendChild(host);
+      const element = host.querySelector<ProfileVisibilityToggleElement>("dc-profile-visibility-toggle")!;
+      await element.updateComplete;
+      return element;
+    }
+
+    it("is off after a reload when the member opted out (no attribute)", async () => {
+      const element = await mountFromMarkup("");
+      expect(listing(element)!.checked).toBe(false);
+    });
+
+    it("is on when the page says the member is listed", async () => {
+      const element = await mountFromMarkup('listed-in-directory="listed-in-directory"');
+      expect(listing(element)!.checked).toBe(true);
+    });
+
+    it("isn't offered when the site has no directory", async () => {
+      const element = await mountWithDirectory(true, true, "");
+      expect(listing(element)).toBeNull();
+    });
+
+    it("is a labelled switch, on by default, linking to the directory", async () => {
+      const element = await mountWithDirectory(true, true);
+      const input = listing(element)!;
+      expect(input.getAttribute("role")).toBe("switch");
+      expect(input.checked).toBe(true);
+      expect(input.labels?.[0]?.textContent).toContain("List me in the community directory");
+      expect(listingHint(element)).toBe("People can find you in the community directory, the site search and the activity feed.");
+      expect(element.querySelector('a[href="/people/"]')).not.toBeNull();
+    });
+
+    it("keeps a public profile out of the directory when switched off", async () => {
+      const spy = vi.spyOn(ProfileOnboardingService, "setListedInDirectory").mockResolvedValue();
+      const element = await mountWithDirectory(true, true);
+
+      await flip(element);
+
+      expect(spy).toHaveBeenCalledWith(false);
+      expect(listing(element)!.checked).toBe(false);
+      expect(listingHint(element)).toContain("Your profile is still public");
+      expect(element.querySelector('[role="status"]')!.textContent).toContain("no longer listed");
+    });
+
+    it("moves back and shows the error when saving fails", async () => {
+      vi.spyOn(ProfileOnboardingService, "setListedInDirectory").mockRejectedValue(new Error("Something went wrong"));
+      const element = await mountWithDirectory(true, false);
+
+      await flip(element);
+
+      expect(listing(element)!.checked).toBe(false);
+      expect(element.querySelector('[role="alert"]')!.textContent).toContain("Something went wrong");
+    });
+
+    it("explains that a hidden profile isn't listed either", async () => {
+      const element = await mountWithDirectory(false, true);
+      expect(listingHint(element)).toContain("Your profile is hidden, so it isn't in the directory either");
+    });
+
+    it("leaves the visibility switch as the first switch", async () => {
+      const element = await mountWithDirectory(true, false);
+      expect(getSwitch(element).hasAttribute("data-directory-listing")).toBe(false);
+    });
+  });
 });

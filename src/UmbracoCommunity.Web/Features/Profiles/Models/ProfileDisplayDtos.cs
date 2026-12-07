@@ -25,7 +25,23 @@ public sealed record ProfileDisplayChoicesResponse(
 /// <summary>The member's activity sections, with every item in them (hidden ones too), and their stored choices.</summary>
 public sealed record ProfileDisplayResponse(
     IReadOnlyList<ProfileDisplaySection> Sections,
-    ProfileDisplayChoicesResponse Choices);
+    ProfileDisplayChoicesResponse Choices,
+    ProfileHighlightsResponse? Highlights = null);
+
+/// <summary>
+/// What the member's timeline highlights are made of (see <see cref="ProfileHighlights"/>). Replaces what was stored
+/// before. <paramref name="Sections"/> null = the default highlights; empty = only the items added one by one.
+/// </summary>
+public sealed record UpdateProfileHighlightsRequest(IReadOnlyList<string>? Sections, IReadOnlyList<string>? ItemIds);
+
+/// <summary>The member's highlight choices as stored, with the default as ticked keys, so the editor can show it.</summary>
+/// <param name="Sections">The ticked keys, or null for the default.</param>
+/// <param name="ItemIds">The ids of the single items added to the highlights.</param>
+/// <param name="DefaultSections">The keys the default highlights amount to (see <see cref="ProfileHighlights.DefaultSections"/>).</param>
+public sealed record ProfileHighlightsResponse(
+    IReadOnlyList<string>? Sections,
+    IReadOnlyList<string> ItemIds,
+    IReadOnlyList<string> DefaultSections);
 
 public sealed record ProfileDisplaySection(string Key, string Label, IReadOnlyList<ProfileDisplayItem> Items);
 
@@ -55,6 +71,9 @@ public sealed record ProfileDisplayItem(string Id, string Title, DateTimeOffset?
 
     /// <summary>True for what the timeline's highlights leave out: routine package releases and GitHub issues (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>).</summary>
     public bool IsOutsideHighlights { get; init; }
+
+    /// <summary>True for a package's first or major release (see <see cref="ProfileTimelineEntry.IsHighlightRelease"/>).</summary>
+    public bool IsHighlightRelease { get; init; }
 
     /// <summary>Its preview card when one is ready. Null when there is no picture (yet).</summary>
     public ProfileTimelineCard? Card { get; init; }

@@ -358,6 +358,7 @@ public static class ProfileDisplay
                     Description = entry != null ? entry.Description : x.Item.Description,
                     IsRoutineRelease = entry?.IsRoutineRelease ?? false,
                     IsOutsideHighlights = entry?.IsOutsideHighlights ?? false,
+                    IsHighlightRelease = entry?.IsHighlightRelease ?? false,
                     Card = entry?.Card,
                     MonthKey = month is { } m ? $"{m.Year:D4}-{m.Month:D2}" : null,
                     MonthLabel = month is { } l ? ProfileTimeline.MonthLabel(l.Year, l.Month) : null,
@@ -367,7 +368,7 @@ public static class ProfileDisplay
             .ToList();
     }
 
-    private static bool TryNormalizeId(
+    internal static bool TryNormalizeId(
         string? value,
         [NotNullWhen(true)] out string? id,
         [NotNullWhen(false)] out string? error)

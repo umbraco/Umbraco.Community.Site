@@ -93,7 +93,24 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
         // binds to it, so the node-derived title above is identical for all of them too.
         await ApplyCommunityProfileOverridesAsync(viewModel, currentPage);
 
+        ApplyProfileDirectoryOverrides(viewModel, currentPage);
+
         return viewModel;
+    }
+
+    /// <summary>
+    /// The profile directory is only indexed once the tenant shows the profile sections to everyone. Until then it lists no
+    /// one and stays out of search engines. Profiles aren't in the sitemap, so this page is how search engines find them.
+    /// </summary>
+    private static void ApplyProfileDirectoryOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)
+    {
+        if (currentPage is not CommunityDirectoryPage
+            || currentPage.GetSiteSettings()?.ShowEnrichedProfileSections == true)
+        {
+            return;
+        }
+
+        viewModel.Robots = "noindex, follow";
     }
 
     private void ApplyDocumentationOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)

@@ -42,17 +42,48 @@ public class MemberProfileStore
             .FirstOrDefaultAsync(p => p.GitHubHandle.ToLower() == handle.ToLower(), ct);
     }
 
-    /// <summary>The address and last change of every profile that finished onboarding and is shown, by address.</summary>
-    public async Task<IReadOnlyList<(string Slug, string Handle, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Every profile that finished onboarding and is shown. With <paramref name="searchWords"/> (lower-case), only those
+    /// whose name, address, GitHub handle or headline contains every word; with <paramref name="memberKeys"/>, only those
+    /// members' profiles. Only the database part of the rule: list
+    /// profiles through <see cref="VisibleProfilesService"/>, which adds the tenant and member area checks.
+    /// </summary>
+    public async Task<IReadOnlyList<VisibleProfile>> ListVisibleAsync(
+        IReadOnlyList<string>? searchWords = null,
+        IReadOnlyCollection<Guid>? memberKeys = null,
+        CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
-        var rows = await context.MemberProfiles
+        var query = context.MemberProfiles
             .AsNoTracking()
-            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed)
-            .OrderBy(p => p.Slug)
-            .Select(p => new { p.Slug, p.GitHubHandle, p.UpdatedUtc })
+            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed);
+
+        if (memberKeys != null)
+        {
+            query = query.Where(p => memberKeys.Contains(p.MemberKey));
+        }
+
+        foreach (var word in searchWords ?? [])
+        {
+            query = query.Where(p =>
+                (p.DisplayNameOverride ?? p.DisplayName).ToLower().Contains(word)
+                || p.Slug.ToLower().Contains(word)
+                || p.GitHubHandle.ToLower().Contains(word)
+                || (p.Headline != null && p.Headline.ToLower().Contains(word)));
+        }
+
+        var rows = await query
+            .Select(p => new { p.MemberKey, p.GitHubHandle, p.Slug, p.DisplayName, p.DisplayNameOverride, p.Headline, p.AvatarMediaKey, p.UpdatedUtc, p.IsListedInDirectory })
             .ToListAsync(ct);
-        return [.. rows.Select(r => (r.Slug, r.GitHubHandle, r.UpdatedUtc))];
+        return [.. rows.Select(r => new VisibleProfile(
+            r.MemberKey,
+            r.GitHubHandle,
+            r.Slug,
+            ProfileText.Normalize(r.DisplayNameOverride) ?? r.DisplayName,
+            ProfileText.Normalize(r.Headline),
+            r.AvatarMediaKey,
+            r.UpdatedUtc,
+            r.IsListedInDirectory))];
     }
 
     /// <summary>
@@ -224,7 +255,7 @@ public class MemberProfileStore
         var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.Id == memberProfileId, ct);
         if (entity is not { PlatformLookupPaused: true }) return false;
 
-        // Not a change to what the profile shows, so UpdatedUtc (the sitemap's last change) stays.
+        // Not a change to what the profile shows, so UpdatedUtc (the profile's last change) stays.
         entity.PlatformLookupPaused = false;
         await context.SaveChangesAsync(ct);
         return true;
@@ -367,6 +398,22 @@ public class MemberProfileStore
     }
 
     /// <summary>
+    /// Lists the member's profile in the profile directory or keeps it out. Their profile stays as public as it is.
+    /// Returns false when the member has no profile row.
+    /// </summary>
+    public async Task<bool> SetListedInDirectoryAsync(Guid memberKey, bool isListed, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null) return false;
+
+        entity.IsListedInDirectory = isListed;
+        entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
     /// Replaces what the member has chosen their profile's activity sections show: the sections switched off,
     /// the hidden items, the pinned items (stored in the order given, each with its copy of the item), the activity
     /// graph switch and the timeline's preview card choices. Expects
@@ -405,6 +452,23 @@ public class MemberProfileStore
     }
 
     /// <summary>
+    /// Replaces what the member's timeline highlights are made of. Expects choices already checked by
+    /// <see cref="ProfileHighlights.TryNormalize"/>. Returns the updated row, or null when the member has no profile row.
+    /// </summary>
+    public async Task<MemberProfileEntity?> SetHighlightChoicesAsync(Guid memberKey, ProfileHighlightChoices choices, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null) return null;
+
+        entity.HighlightSections = choices.Sections is { } sections ? [.. sections] : null;
+        entity.HighlightedActivityIds = [.. choices.ActivityIds];
+        entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return entity;
+    }
+
+    /// <summary>
     /// Replaces the forum badges the member chose to show on their profile. Expects ids already checked by
     /// <see cref="ForumBadges.ForumBadgeService.TryNormalizeChoice"/>. Returns the updated row, or null when the member has no profile row.
     /// </summary>
@@ -435,8 +499,8 @@ public class MemberProfileStore
     }
 
     /// <summary>
-    /// Deletes the member's profile row and everything stored with it: links, pinned items, activity they added by hand
-    /// and link matches. Each is deleted explicitly rather than left to the database's cascades, and all of it in one
+    /// Deletes the member's profile row and everything stored with it: links, pinned items, activity they added by hand,
+    /// link matches and their items in the community activity feed. Each is deleted explicitly rather than left to the database's cascades, and all of it in one
     /// <c>SaveChanges</c>, so one transaction: either everything goes or nothing does. Returns what the caller still has
     /// to clean up outside the database (the uploaded avatar and the pictures attached to activity), or null when the
     /// member has no profile row.
@@ -453,7 +517,9 @@ public class MemberProfileStore
 
         var activityEntries = await context.MemberActivityEntries.Where(e => e.MemberProfileId == entity.Id).ToListAsync(ct);
         var matches = await context.ProfileMatches.Where(m => m.MemberProfileId == entity.Id).ToListAsync(ct);
+        var feedItems = await context.ProfileFeedItems.Where(f => f.MemberKey == memberKey).ToListAsync(ct);
 
+        context.ProfileFeedItems.RemoveRange(feedItems);
         context.MemberActivityEntries.RemoveRange(activityEntries);
         context.ProfileMatches.RemoveRange(matches);
         context.MemberFeeds.RemoveRange(entity.Feeds);

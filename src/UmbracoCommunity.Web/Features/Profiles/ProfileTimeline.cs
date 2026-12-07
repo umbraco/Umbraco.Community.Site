@@ -27,12 +27,35 @@ public static class ProfileTimeline
     /// a page number, or is past the end, gives the nearest real page (so a bad address shows the first or last page).
     /// </summary>
     public static ProfileTimelinePage Paginate(
-        IReadOnlyList<ProfileTimelineEntry> entries, string? selectedType, bool hasTypeFilter, string? requestedPage)
+        IReadOnlyList<ProfileTimelineEntry> entries,
+        string? selectedType,
+        bool hasTypeFilter,
+        string? requestedPage,
+        ProfileHighlightChoices? highlights = null)
     {
-        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter)).ToList();
+        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter, highlights)).ToList();
         var pageCount = Math.Max(1, (matching.Count + PageSize - 1) / PageSize);
         var page = int.TryParse(requestedPage, out var number) ? Math.Clamp(number, 1, pageCount) : 1;
         return new ProfileTimelinePage(matching.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, pageCount, matching.Count);
+    }
+
+    /// <summary>
+    /// The short line a package release shows: "New package" for its first release, "v5.0.0, major release" for a major
+    /// one (its version from its NuGet address), otherwise its newest listed version when there is one.
+    /// </summary>
+    public static string? ReleaseMeta(ProfilePackage package)
+    {
+        if (package.IsNew)
+        {
+            return "New package";
+        }
+
+        if (package.IsMajor)
+        {
+            return PackageReleases.VersionOf(package.Url) is { } version ? $"v{version}, major release" : "Major release";
+        }
+
+        return package.Versions.Count > 0 ? "v" + package.Versions[0] : null;
     }
 
     /// <summary>A month heading with a three-letter month name, e.g. "Mar 2026".</summary>
@@ -75,10 +98,11 @@ public static class ProfileTimeline
                 p.Url,
                 p.Description,
                 p.Date!.Value,
-                p.IsNew ? "New package" : p.Versions.Count > 0 ? "v" + p.Versions[0] : null,
+                ReleaseMeta(p),
                 null)
             {
                 IsNewPackage = p.IsNew,
+                IsMajorRelease = p.IsMajor && !p.IsNew,
             }));
 
         entries.AddRange(profile.PullRequests.Select(p => new ProfileTimelineEntry(
@@ -245,15 +269,20 @@ public static class ProfileTimeline
 
     /// <summary>
     /// True when <paramref name="entry"/> matches the type filter <paramref name="selectedType"/>. With no type selected the
-    /// timeline shows the highlights: everything except routine package releases (many, and not news), which show
-    /// only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected (see
-    /// <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release is a highlight. When
-    /// <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick them
-    /// with) they show anyway.
+    /// timeline shows the highlights. By default (<paramref name="highlights"/> null or
+    /// <see cref="ProfileHighlightChoices.Default"/>) that is everything except routine package releases (many, and not
+    /// news), which show only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected
+    /// (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
+    /// higher major version than every stable release before it, see <see cref="PackageReleases.IsMajorRelease"/>) are
+    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
+    /// highlights are made of and add single items to them instead (see <see cref="ProfileHighlights.IsHighlight"/>).
+    /// When <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick
+    /// the rest with) everything shows anyway. Hidden sections and items are already gone (see <see cref="ProfileDisplay.Apply"/>).
     /// </summary>
-    public static bool IsShown(ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true) =>
+    public static bool IsShown(
+        ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true, ProfileHighlightChoices? highlights = null) =>
         selectedType == null
-            ? !hasTypeFilter || !entry.IsOutsideHighlights
+            ? !hasTypeFilter || ProfileHighlights.IsHighlight(entry, highlights ?? ProfileHighlightChoices.Default)
             : entry.Group == selectedType;
 
     /// <summary>The type filter's options: the sections that have entries, in <see cref="PlatformActivityGroups.All"/> order.</summary>
@@ -292,11 +321,20 @@ public sealed record ProfileTimelineEntry(
     /// </summary>
     public string? OwnImageUrl { get; init; }
 
-    /// <summary>True for the release that is a package's very first (a brand-new package), which is a highlight; other releases are routine.</summary>
+    /// <summary>True for the release that is a package's very first (a brand-new package), which is a highlight.</summary>
     public bool IsNewPackage { get; init; }
 
-    /// <summary>True for a routine package release: left out of the highlights, shown under "Packages".</summary>
-    public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsNewPackage;
+    /// <summary>
+    /// True for a package's major release (e.g. 4.x to 5.0.0; pre-releases never are, see
+    /// <see cref="PackageReleases.IsMajorRelease"/>), which is a highlight. Never set together with <see cref="IsNewPackage"/>.
+    /// </summary>
+    public bool IsMajorRelease { get; init; }
+
+    /// <summary>True for a package release that is a highlight: its first release or a major one.</summary>
+    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease;
+
+    /// <summary>True for a routine package release (not a highlight release): left out of the highlights, shown under "Packages".</summary>
+    public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsHighlightRelease;
 
     /// <summary>
     /// True for what the timeline's highlights leave out: routine package releases and GitHub issues. They show when

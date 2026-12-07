@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ProfileDisplayEditorElement, TIMELINE_PAGE_SIZE } from "./dc-profile-display-editor.element";
 import {
   MAX_PIN_REASON_LENGTH,
+  PACKAGE_HIGHLIGHT_RELEASES,
   ProfileDisplayService,
+  type ProfileHighlightChoices,
   type ProfileDisplay,
   type ProfileDisplayChoices,
   type ProfileDisplayItem,
@@ -12,7 +14,13 @@ if (!customElements.get("dc-profile-display-editor")) {
   customElements.define("dc-profile-display-editor", ProfileDisplayEditorElement);
 }
 
-function display(choices: Partial<ProfileDisplayChoices> = {}): ProfileDisplay {
+const DEFAULT_HIGHLIGHT_SECTIONS = ["blog", "forum", "pullrequests", "meetups", "videos", "social", "other", PACKAGE_HIGHLIGHT_RELEASES];
+const WITHOUT_ITEMS = ["forum", "pullrequests", "meetups", "social", "other"];
+
+function display(
+  choices: Partial<ProfileDisplayChoices> = {},
+  highlights: ProfileHighlightChoices = { sections: null, itemIds: [] }
+): ProfileDisplay {
   return {
     sections: [
       {
@@ -61,7 +69,24 @@ function display(choices: Partial<ProfileDisplayChoices> = {}): ProfileDisplay {
       { key: "forum", label: "Forum highlights", items: [] },
     ],
     choices: { hiddenSections: [], hiddenItemIds: [], pins: [], ...choices },
+    highlights: { ...highlights, defaultSections: DEFAULT_HIGHLIGHT_SECTIONS },
   };
+}
+
+// The highlights save mock answers with what it was sent, as the server does for valid choices.
+function mockSaveHighlights() {
+  return vi
+    .spyOn(ProfileDisplayService, "saveHighlights")
+    .mockImplementation(async (choices) => ({ ...choices, defaultSections: DEFAULT_HIGHLIGHT_SECTIONS }));
+}
+
+function highlightBox(element: ProfileDisplayEditorElement, key: string): HTMLInputElement {
+  return element.querySelector<HTMLInputElement>(`[data-highlight-section="${key}"]`)!;
+}
+
+function tick(box: HTMLInputElement, checked: boolean) {
+  box.checked = checked;
+  box.dispatchEvent(new Event("change"));
 }
 
 // The save mock answers with what it was sent, as the server does for valid choices.
@@ -199,6 +224,21 @@ describe("ProfileDisplayEditorElement", () => {
     await chooseType(element, "packages");
     expect(itemIds(element)).toEqual(["p1"]);
     expect(item(element, "p1").textContent).toContain("v2.0.0");
+  });
+
+  it("keeps a major package release in the highlights, with its label", async () => {
+    const initial = display();
+    initial.sections[2].items[0] = {
+      ...initial.sections[2].items[0],
+      isRoutineRelease: false,
+      isOutsideHighlights: false,
+      meta: "v5.0.0, major release",
+    };
+    const element = await mount(initial);
+
+    expect(itemIds(element)).toContain("p1");
+    expect(item(element, "p1").textContent).toContain("v5.0.0, major release");
+    expect(element.textContent).not.toContain("Highlights leave out routine package releases");
   });
 
   it("shows a long history a page at a time", async () => {
@@ -502,11 +542,11 @@ describe("ProfileDisplayEditorElement", () => {
   it("offers no timeline switches or plain-line choice, and draws every item with a picture as a card", async () => {
     const element = await mount();
 
-    // Only the section switches are left: one box holding the Sections fieldset, with no Timeline column beside it.
-    expect(element.querySelectorAll(".dc-profile-display-editor__switch-list")).toHaveLength(1);
+    // Only the section switches and the highlight boxes: one box holding the Sections and Highlights fieldsets, with no
+    // Timeline column beside it.
+    expect(element.querySelectorAll(".dc-profile-display-editor__switch-list")).toHaveLength(2);
     const settings = element.querySelector(".dc-profile-display-editor__settings")!;
-    expect(settings.children).toHaveLength(1);
-    expect(settings.firstElementChild?.tagName).toBe("FIELDSET");
+    expect([...settings.children].map((c) => c.tagName)).toEqual(["FIELDSET", "FIELDSET"]);
     expect(settings.textContent).not.toContain("Timeline");
     expect(element.textContent).not.toContain("An item whose page has a picture shows as a card.");
     expect(element.textContent).not.toContain("Show preview cards");
@@ -526,4 +566,132 @@ describe("ProfileDisplayEditorElement", () => {
     expect(item(element, "x").querySelector(".community-profile__timeline-icon svg")).not.toBeNull();
     expect(element.querySelector(".community-profile__timeline-month-title")?.textContent).toBe("Jan 2026");
   });
+
+  describe("highlights", () => {
+    it("lists a box per section with items, with packages in two steps, ticked as the default", async () => {
+      const element = await mount();
+
+      const boxes = [...element.querySelectorAll<HTMLInputElement>("[data-highlight-section]")];
+      expect(boxes.map((b) => b.dataset.highlightSection)).toEqual(["blog", "videos", PACKAGE_HIGHLIGHT_RELEASES, "packages"]);
+      expect(boxes.map((b) => b.checked)).toEqual([true, true, true, false]);
+      // Every box has a label, and the group is described by its hint.
+      for (const box of boxes) {
+        expect(element.querySelector(`label[for="${box.id}"]`)?.textContent?.trim()).toBeTruthy();
+      }
+      const fieldset = element.querySelector<HTMLFieldSetElement>(".dc-profile-display-editor__highlights")!;
+      expect(fieldset.querySelector("legend")?.textContent).toBe("Highlights");
+      expect(element.querySelector(`#${fieldset.getAttribute("aria-describedby")}`)?.textContent).toContain("default");
+      expect(button(fieldset, "reset-highlights").getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("saves ticked sections and the Highlights view follows straight away", async () => {
+      const save = mockSaveHighlights();
+      const element = await mount();
+      expect(itemIds(element)).toEqual(["b1", "v1", "b2"]);
+
+      tick(highlightBox(element, "packages"), true);
+      await element.updateComplete;
+
+      expect(itemIds(element)).toEqual(["b1", "v1", "p1", "b2"]);
+      await settle(element);
+      // Sections with no items yet keep their default, in the server's order.
+      expect(save).toHaveBeenCalledWith({
+        sections: ["blog", "forum", "packages", "pullrequests", "meetups", "videos", "social", "other", PACKAGE_HIGHLIGHT_RELEASES],
+        itemIds: [],
+      });
+      expect(element.querySelector('[role="status"]')?.textContent).toContain("Every package release are now in your highlights.");
+
+      tick(highlightBox(element, "blog"), false);
+      await settle(element);
+      expect(itemIds(element)).toEqual(["v1", "p1"]);
+      expect(save.mock.lastCall![0].sections).toEqual(
+        expect.arrayContaining(["videos", "packages", PACKAGE_HIGHLIGHT_RELEASES, ...WITHOUT_ITEMS])
+      );
+      expect(save.mock.lastCall![0].sections).not.toContain("blog");
+    });
+
+    it("resets to the default", async () => {
+      const save = mockSaveHighlights();
+      const element = await mount(display({}, { sections: ["blog"], itemIds: [] }));
+      expect(itemIds(element)).toEqual(["b1", "b2"]);
+      const reset = button(element.querySelector(".dc-profile-display-editor__highlights")!, "reset-highlights");
+      expect(reset.getAttribute("aria-disabled")).toBe("false");
+
+      reset.click();
+      await settle(element);
+
+      expect(save).toHaveBeenCalledWith({ sections: null, itemIds: [] });
+      expect(itemIds(element)).toEqual(["b1", "v1", "b2"]);
+      expect(highlightBox(element, "videos").checked).toBe(true);
+    });
+
+    it("says so when no section is ticked, leaving only the items added one by one", async () => {
+      const element = await mount(display({}, { sections: [], itemIds: ["v1"] }));
+
+      expect(element.querySelector(".dc-profile-display-editor__highlights")?.textContent).toContain(
+        "only the items you add one by one"
+      );
+      expect(itemIds(element)).toEqual(["v1"]);
+    });
+
+    it("adds a single item the rule leaves out, and removes it again", async () => {
+      const save = mockSaveHighlights();
+      const element = await mount();
+      await chooseType(element, "packages");
+      const add = button(item(element, "p1"), "highlight");
+      expect(add.getAttribute("aria-label")).toBe("Add “A package” to highlights");
+      // Items already in the highlights have nothing to add.
+      await chooseType(element, "");
+      expect(button(item(element, "b1"), "highlight")).toBeNull();
+      await chooseType(element, "packages");
+
+      button(item(element, "p1"), "highlight").click();
+      await settle(element);
+
+      expect(save).toHaveBeenCalledWith({ sections: null, itemIds: ["p1"] });
+      expect(item(element, "p1").textContent).toContain("In highlights");
+      // Focus stays on the item, on its new button.
+      expect(document.activeElement).toBe(button(item(element, "p1"), "unhighlight"));
+      await chooseType(element, "");
+      expect(itemIds(element)).toEqual(["b1", "v1", "p1", "b2"]);
+
+      button(item(element, "p1"), "unhighlight").click();
+      await settle(element);
+
+      expect(save).toHaveBeenLastCalledWith({ sections: null, itemIds: [] });
+      expect(itemIds(element)).toEqual(["b1", "v1", "b2"]);
+      // It left the Highlights view: focus moves to the item now in its place.
+      expect(item(element, "b2").contains(document.activeElement)).toBe(true);
+    });
+
+    it("offers no Add to highlights for a hidden item", async () => {
+      const element = await mount(display({ hiddenItemIds: ["p1"] }));
+      await chooseType(element, "packages");
+
+      expect(button(item(element, "p1"), "highlight")).toBeNull();
+    });
+
+    it("goes back to what was saved when saving fails", async () => {
+      vi.spyOn(ProfileDisplayService, "saveHighlights").mockRejectedValue(new Error("That section doesn't exist."));
+      const element = await mount();
+
+      tick(highlightBox(element, "packages"), true);
+      await settle(element);
+
+      expect(highlightBox(element, "packages").checked).toBe(false);
+      expect(itemIds(element)).toEqual(["b1", "v1", "b2"]);
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain("That section doesn't exist.");
+    });
+
+    it("has no highlight choices when there is only one section, as everything shows then", async () => {
+      const element = await mount({
+        sections: [{ key: "blog", label: "Blog posts", items: [{ id: "x", title: "Plain", date: "2026-01-05T00:00:00Z" }] }],
+        choices: display().choices,
+      });
+
+      expect(element.querySelector(".dc-profile-display-editor__highlights")).toBeNull();
+      expect(button(item(element, "x"), "highlight")).toBeNull();
+    });
+  });
 });
+

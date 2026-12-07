@@ -93,7 +93,7 @@ public class CommunityProfilePageController : RenderController
         var timelineType = ProfileTimeline.SelectedType(Request.Query[ProfileTimeline.TypeQueryKey].FirstOrDefault(), timelineTypes);
 
         // Only the entries on the shown page get preview cards, so outside work is spent on what is actually in view.
-        var timelinePage = ProfileTimeline.Paginate(timeline, timelineType, timelineTypes.Count > 1, Request.Query[ProfileTimeline.PageQueryKey].FirstOrDefault());
+        var timelinePage = ProfileTimeline.Paginate(timeline, timelineType, timelineTypes.Count > 1, Request.Query[ProfileTimeline.PageQueryKey].FirstOrDefault(), profile?.HighlightChoices);
 
         // The Featured strip's pictures are found the same way as the timeline's cards, in the same batch (one wait,
         // one budget), Featured first as it is above the fold.
