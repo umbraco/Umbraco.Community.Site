@@ -6,6 +6,7 @@ using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 using UmbracoCommunity.SearchTracker.Recording;
 using UmbracoCommunity.Web.Abstract.Services;
+using UmbracoCommunity.Web.Features.Profiles.Search;
 using UmbracoCommunity.Web.Models.Pages;
 
 namespace UmbracoCommunity.Web.Controllers.Render
@@ -16,10 +17,12 @@ namespace UmbracoCommunity.Web.Controllers.Render
         private const int MaxSuggestions = 4;
         private const int MaxResultsForRelated = 3;
         private const int MaxRelated = 3;
+        private const int MaxPeople = 6;
 
         private readonly ISearchService _searchService;
         private readonly ISearchTermRecorder _searchTermRecorder;
         private readonly IContentSuggestionService _contentSuggestions;
+        private readonly ProfileSearchService _profileSearch;
 
         public SearchPageController(
             ILogger<SearchPageController> logger,
@@ -27,9 +30,11 @@ namespace UmbracoCommunity.Web.Controllers.Render
             IUmbracoContextAccessor umbracoContextAccessor,
             ISearchService searchService,
             ISearchTermRecorder searchTermRecorder,
-            IContentSuggestionService contentSuggestions)
+            IContentSuggestionService contentSuggestions,
+            ProfileSearchService profileSearch)
             : base(logger, compositeViewEngine, umbracoContextAccessor)
         {
+            _profileSearch = profileSearch;
             _searchService = searchService;
             _searchTermRecorder = searchTermRecorder;
             _contentSuggestions = contentSuggestions;
@@ -65,9 +70,15 @@ namespace UmbracoCommunity.Web.Controllers.Render
 
                 viewModel.Results = results;
 
+                // People only on page 1, above the page results and outside their count and paging.
+                if (viewModel.CurrentPage == 1)
+                {
+                    viewModel.People = await _profileSearch.SearchAsync(currentPage, query, MaxPeople, cancellationToken);
+                }
+
                 if (page == 1)
                 {
-                    _searchTermRecorder.Record(currentPage.Root().Key, query, total, HttpContext);
+                    _searchTermRecorder.Record(currentPage.Root().Key, query, viewModel.TotalFound, HttpContext);
                 }
 
                 if (viewModel.CurrentPage == 1)
@@ -81,11 +92,12 @@ namespace UmbracoCommunity.Web.Controllers.Render
 
         private async Task AddSuggestionsAsync(SearchPageViewModel viewModel, IPublishedContent currentPage, CancellationToken cancellationToken)
         {
-            if (viewModel.TotalResults == 0)
+            // A search that only finds people isn't "no results".
+            if (viewModel.TotalFound == 0)
             {
                 viewModel.Suggestions = await _contentSuggestions.GetSuggestionsAsync(currentPage, viewModel.Query, MaxSuggestions, cancellationToken);
             }
-            else if (viewModel.TotalResults <= MaxResultsForRelated)
+            else if (viewModel.TotalFound <= MaxResultsForRelated)
             {
                 var suggestions = await _contentSuggestions.GetSuggestionsAsync(currentPage, viewModel.Query, MaxRelated + viewModel.Results.Count, cancellationToken);
                 viewModel.RelatedResults = SelectRelated(suggestions, viewModel.Results, MaxRelated);

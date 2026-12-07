@@ -4,6 +4,7 @@ using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.Profiles.Search;
 using UmbracoCommunity.Web.Features.Profiles.Slugs;
 using UmbracoCommunity.Web.Features.Members;
 
@@ -25,13 +26,16 @@ public class ProfileApiController : ControllerBase
     private readonly MemberProfileStore _store;
     private readonly ProfileAvatarUrlResolver _avatarUrlResolver;
     private readonly AvatarUploadService _avatarUploadService;
+    private readonly CommunityProfilesIndexer? _profilesIndexer;
 
     public ProfileApiController(
         IMemberManager memberManager,
         MemberProfileStore store,
         ProfileAvatarUrlResolver avatarUrlResolver,
-        AvatarUploadService avatarUploadService)
+        AvatarUploadService avatarUploadService,
+        CommunityProfilesIndexer? profilesIndexer = null)
     {
+        _profilesIndexer = profilesIndexer;
         _memberManager = memberManager;
         _store = store;
         _avatarUrlResolver = avatarUrlResolver;
@@ -113,6 +117,7 @@ public class ProfileApiController : ControllerBase
             return BadRequest(new { error = "Onboarding hasn't been started yet." });
         }
 
+        await RefreshSearchAsync(member.Key, cancellationToken);
         return Ok(ToDetailsResponse(entity));
     }
 
@@ -167,6 +172,30 @@ public class ProfileApiController : ControllerBase
             return BadRequest(new { error = "Onboarding hasn't been started yet." });
         }
 
+        await RefreshSearchAsync(member.Key, cancellationToken);
+        return Ok();
+    }
+
+    /// <summary>
+    /// Lists the current member's profile in the profile directory or keeps it out. A shown profile stays public either
+    /// way; a hidden one is never listed, whatever this says.
+    /// </summary>
+    [HttpPut("directory-listing")]
+    public async Task<IActionResult> UpdateDirectoryListing([FromBody] UpdateDirectoryListingRequest request, CancellationToken cancellationToken)
+    {
+        var member = await _memberManager.GetCurrentMemberAsync();
+        if (member == null)
+        {
+            return Unauthorized();
+        }
+
+        var updated = await _store.SetListedInDirectoryAsync(member.Key, request.Listed, cancellationToken);
+        if (!updated)
+        {
+            return BadRequest(new { error = "Onboarding hasn't been started yet." });
+        }
+
+        await RefreshSearchAsync(member.Key, cancellationToken);
         return Ok();
     }
 
@@ -212,4 +241,8 @@ public class ProfileApiController : ControllerBase
 
     private static ProfileDetailsResponse ToDetailsResponse(MemberProfileEntity entity) =>
         new(entity.EffectiveDisplayName, entity.Headline, entity.Bio);
+
+    /// <summary>Updates the member's entry in the site search's profile index on this server (other servers catch up on their next rebuild).</summary>
+    private Task RefreshSearchAsync(Guid memberKey, CancellationToken cancellationToken) =>
+        _profilesIndexer?.RefreshAsync(memberKey, cancellationToken) ?? Task.CompletedTask;
 }

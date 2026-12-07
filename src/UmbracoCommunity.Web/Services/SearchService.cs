@@ -255,7 +255,7 @@ internal sealed class SearchService : ISearchService
         return Task.FromResult<(IReadOnlyList<SearchResultItem>, int)>((items, total));
     }
 
-    private static IBooleanOperation Match(IQuery examineQuery, string query, string[] fields, string titleField, string[] fuzzyFields)
+    internal static IBooleanOperation Match(IQuery examineQuery, string query, string[] fields, string titleField, string[] fuzzyFields)
     {
         var lucene = SearchQueryBuilder.Build(query, fields, titleField, fuzzyFields);
         return lucene is null ? examineQuery.ManagedQuery(query, fields) : examineQuery.NativeQuery(lucene);

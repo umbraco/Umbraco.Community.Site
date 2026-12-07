@@ -56,6 +56,7 @@ public sealed class AccountDeletionService
     private readonly AppCaches _appCaches;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AccountDeletionService> _logger;
+    private readonly Search.CommunityProfilesIndexer? _profilesIndexer;
 
     public AccountDeletionService(
         MemberProfileStore profiles,
@@ -67,8 +68,10 @@ public sealed class AccountDeletionService
         ProfileActivityImageStore activityImages,
         AppCaches appCaches,
         TimeProvider timeProvider,
-        ILogger<AccountDeletionService> logger)
+        ILogger<AccountDeletionService> logger,
+        Search.CommunityProfilesIndexer? profilesIndexer = null)
     {
+        _profilesIndexer = profilesIndexer;
         _profiles = profiles;
         _deletedAccounts = deletedAccounts;
         _externalMemberService = externalMemberService;
@@ -123,6 +126,9 @@ public sealed class AccountDeletionService
             _logger.LogError(ex, "Could not delete the profile of {Handle} ({MemberKey}); nothing else was deleted", gitHubHandle, memberKey);
             return AccountDeletionStatus.Failed;
         }
+
+        // Search already leaves the profile out (it has no row); this just tidies this server's index entry.
+        _profilesIndexer?.Remove(memberKey);
 
         var completed = await TryDeleteMemberAsync(memberKey, gitHubHandle);
 

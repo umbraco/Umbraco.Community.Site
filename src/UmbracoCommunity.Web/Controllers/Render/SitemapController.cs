@@ -5,7 +5,6 @@ using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 using UmbracoCommunity.Web.Abstract.Services;
 using UmbracoCommunity.Web.Extensions;
-using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Models.ServiceModels;
 
 namespace UmbracoCommunity.Web.Controllers.Render
@@ -15,16 +14,12 @@ namespace UmbracoCommunity.Web.Controllers.Render
         ILogger<SitemapController> logger,
         ICompositeViewEngine compositeViewEngine,
         IUmbracoContextAccessor umbracoContextAccessor,
-        IContentDataService contentDataService,
-        ProfileSitemapService profileSitemapService) : RenderController(logger, compositeViewEngine, umbracoContextAccessor)
+        IContentDataService contentDataService) : RenderController(logger, compositeViewEngine, umbracoContextAccessor)
     {
         private readonly IContentDataService _contentDataService = contentDataService;
         private readonly IUmbracoContextAccessor _umbracoContextAccessor = umbracoContextAccessor;
 
-        [NonAction]
-        public sealed override IActionResult Index() => throw new NotImplementedException();
-
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        public override IActionResult Index()
         {
             if (_umbracoContextAccessor.TryGetUmbracoContext(out IUmbracoContext? context) == false)
             {
@@ -33,11 +28,9 @@ namespace UmbracoCommunity.Web.Controllers.Render
 
             var homeNode = context.PublishedRequest?.PublishedContent?.Root();
 
+            // Community profiles are deliberately left out: there will be too many of them. Search engines find them
+            // through the profile directory instead.
             IReadOnlyList<SitemapElement> siteMap = homeNode != null ? _contentDataService.GetSitemap(homeNode) : [];
-            if (homeNode != null)
-            {
-                siteMap = [.. siteMap, .. await profileSitemapService.GetEntriesAsync(homeNode, cancellationToken)];
-            }
 
             return new ContentResult
             {

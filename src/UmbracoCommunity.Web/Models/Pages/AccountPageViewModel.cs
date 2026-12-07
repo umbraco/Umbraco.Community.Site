@@ -37,6 +37,12 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
     /// <summary>True when the member has chosen to show their profile to everyone. New profiles start hidden.</summary>
     public bool IsProfileVisible { get; set; }
 
+    /// <summary>True when the member wants their profile listed in the profile directory (on by default).</summary>
+    public bool IsListedInDirectory { get; set; } = true;
+
+    /// <summary>The tenant's profile directory page, or null when it has none (then there is no listing choice to make).</summary>
+    public string? DirectoryUrl { get; set; }
+
     /// <summary>When the member last agreed to the privacy policy (UTC), or null when they signed up before it was asked.</summary>
     public DateTime? PrivacyPolicyAcceptedUtc { get; set; }
 

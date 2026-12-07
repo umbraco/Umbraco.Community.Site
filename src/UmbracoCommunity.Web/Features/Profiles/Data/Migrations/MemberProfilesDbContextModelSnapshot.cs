@@ -179,6 +179,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.PrimitiveCollection<string>("HiddenSections")
                         .IsRequired();
 
+                    b.Property<bool>("IsListedInDirectory");
+
                     b.Property<bool>("IsProfileVisible");
 
                     b.Property<Guid>("MemberKey");
