@@ -119,6 +119,18 @@ public class MemberProfileEntity
     public List<string> HiddenActivityIds { get; set; } = [];
 
     /// <summary>
+    /// The sections (see <see cref="ProfileHighlights"/> for the keys) the member chose to make up their timeline's
+    /// highlights. Null = the default highlights; empty = none of the sections, only <see cref="HighlightedActivityIds"/>.
+    /// </summary>
+    public List<string>? HighlightSections { get; set; }
+
+    /// <summary>
+    /// The ids of single activities the member added to their timeline's highlights, whatever their section. A hidden
+    /// item stays hidden; an id that is no longer in the member's activity is ignored.
+    /// </summary>
+    public List<string> HighlightedActivityIds { get; set; } = [];
+
+    /// <summary>
     /// The ids of the Umbraco forum badges the member chose to show on their profile (see
     /// <see cref="ForumBadges.ForumBadgeService"/>). Empty = none. A badge the member no longer holds is skipped when shown.
     /// </summary>

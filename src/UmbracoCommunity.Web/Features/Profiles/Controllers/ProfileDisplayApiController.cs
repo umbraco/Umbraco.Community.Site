@@ -94,7 +94,10 @@ public class ProfileDisplayApiController : ControllerBase
                 items.Where(i => i.Group == group).ToList()))
             .ToList();
 
-        return Ok(new ProfileDisplayResponse(sections, ToChoicesResponse(ProfileDisplay.StoredChoices(entity))));
+        return Ok(new ProfileDisplayResponse(
+            sections,
+            ToChoicesResponse(ProfileDisplay.StoredChoices(entity)),
+            ProfileHighlightsApiController.ToResponse(ProfileHighlights.StoredChoices(entity))));
     }
 
     /// <summary>

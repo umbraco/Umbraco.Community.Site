@@ -565,4 +565,125 @@ public class ProfileDisplayApiControllerTests : IDisposable
         response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items
             .Should().HaveCount(count);
     }
+
+    private ProfileHighlightsApiController CreateHighlightsController(bool inEarlyAccess = true)
+    {
+        var member = new MemberIdentityUser { Key = _memberKey, UserName = Handle };
+        var memberManager = new Mock<IMemberManager>();
+        memberManager.Setup(m => m.IsLoggedIn()).Returns(true);
+        memberManager.Setup(m => m.GetCurrentMemberAsync()).ReturnsAsync(member);
+        memberManager
+            .Setup(m => m.GetRolesAsync(member))
+            .ReturnsAsync(new List<string> { inEarlyAccess ? ProfileAccessService.EarlyAccessGroupName : "Community Members" });
+
+        var accessService = new ProfileAccessService(memberManager.Object, _provider, NullLogger<ProfileAccessService>.Instance);
+        return new ProfileHighlightsApiController(memberManager.Object, _store, accessService);
+    }
+
+    /// <summary>The activity ids the profile's timeline shows with no type picked (its highlights), as the profile page builds it.</summary>
+    private async Task<IEnumerable<string?>> PublicHighlightsAsync()
+    {
+        var profile = await PublicProfileAsync();
+        var entries = ProfileTimeline.Entries(profile);
+        var types = ProfileTimeline.Types(entries);
+        return ProfileTimeline.Paginate(entries, null, types.Count > 1, null, profile.HighlightChoices).Entries.Select(e => e.ActivityId);
+    }
+
+    private static ProfileHighlightsResponse SavedHighlights(IActionResult result) =>
+        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileHighlightsResponse>().Subject;
+
+    [Fact]
+    public async Task The_highlights_follow_the_default_rule_until_the_member_chooses()
+    {
+        await CreateProfileAsync();
+
+        // The package here is a routine release, which the default highlights leave out.
+        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1"]);
+    }
+
+    [Fact]
+    public async Task Chosen_sections_make_up_the_highlights()
+    {
+        await CreateProfileAsync();
+
+        var saved = SavedHighlights(await CreateHighlightsController().Update(
+            new UpdateProfileHighlightsRequest([PlatformActivityGroups.Packages, "BLOG"], []), default));
+
+        saved.Sections.Should().Equal(PlatformActivityGroups.Blog, PlatformActivityGroups.Packages);
+        saved.DefaultSections.Should().Equal(ProfileHighlights.DefaultSections);
+        // Ticking Packages brings in every release, routine ones too.
+        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "p1"]);
+    }
+
+    [Fact]
+    public async Task A_single_item_can_be_added_to_the_default_highlights_and_reset_takes_the_sections_back_to_the_default()
+    {
+        await CreateProfileAsync();
+        var controller = CreateHighlightsController();
+        await controller.Update(new UpdateProfileHighlightsRequest([PlatformActivityGroups.Videos], []), default);
+
+        var saved = SavedHighlights(await controller.Update(new UpdateProfileHighlightsRequest(null, ["p1"]), default));
+
+        saved.Sections.Should().BeNull();
+        saved.ItemIds.Should().Equal("p1");
+        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1", "p1"]);
+    }
+
+    [Fact]
+    public async Task A_highlighted_item_that_is_hidden_stays_hidden()
+    {
+        await CreateProfileAsync();
+        await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest(null, ["p1", "b1"]), default);
+
+        await CreateController().Update(Choices(hiddenItemIds: ["p1"]), default);
+
+        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1"]);
+    }
+
+    [Fact]
+    public async Task Saving_the_display_choices_keeps_the_highlight_choices()
+    {
+        await CreateProfileAsync();
+        await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest([PlatformActivityGroups.Blog], ["v1"]), default);
+
+        await CreateController().Update(Choices(hiddenItemIds: ["b2"]), default);
+
+        var response = (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
+            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        response.Highlights!.Sections.Should().Equal(PlatformActivityGroups.Blog);
+        response.Highlights.ItemIds.Should().Equal("v1");
+        response.Sections.Single(s => s.Key == PlatformActivityGroups.Packages).Items.Single().IsHighlightRelease.Should().BeFalse();
+        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "v1"]);
+    }
+
+    [Fact]
+    public async Task An_unknown_highlight_section_is_rejected_and_nothing_is_saved()
+    {
+        await CreateProfileAsync();
+
+        var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest(["talks"], []), default);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+        (await _store.GetByMemberKeyAsync(_memberKey))!.HighlightSections.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Members_outside_early_access_cannot_choose_their_highlights()
+    {
+        await CreateProfileAsync();
+
+        var result = await CreateHighlightsController(inEarlyAccess: false).Update(new UpdateProfileHighlightsRequest([], []), default);
+
+        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+    }
+
+    [Fact]
+    public async Task Choosing_highlights_before_onboarding_is_complete_is_rejected()
+    {
+        await CreateProfileAsync(completeOnboarding: false);
+
+        var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest([], []), default);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
 }

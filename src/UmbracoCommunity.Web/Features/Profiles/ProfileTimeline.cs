@@ -27,9 +27,13 @@ public static class ProfileTimeline
     /// a page number, or is past the end, gives the nearest real page (so a bad address shows the first or last page).
     /// </summary>
     public static ProfileTimelinePage Paginate(
-        IReadOnlyList<ProfileTimelineEntry> entries, string? selectedType, bool hasTypeFilter, string? requestedPage)
+        IReadOnlyList<ProfileTimelineEntry> entries,
+        string? selectedType,
+        bool hasTypeFilter,
+        string? requestedPage,
+        ProfileHighlightChoices? highlights = null)
     {
-        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter)).ToList();
+        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter, highlights)).ToList();
         var pageCount = Math.Max(1, (matching.Count + PageSize - 1) / PageSize);
         var page = int.TryParse(requestedPage, out var number) ? Math.Clamp(number, 1, pageCount) : 1;
         return new ProfileTimelinePage(matching.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, pageCount, matching.Count);
@@ -265,17 +269,20 @@ public static class ProfileTimeline
 
     /// <summary>
     /// True when <paramref name="entry"/> matches the type filter <paramref name="selectedType"/>. With no type selected the
-    /// timeline shows the highlights: everything except routine package releases (many, and not news), which show
-    /// only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected (see
-    /// <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
+    /// timeline shows the highlights. By default (<paramref name="highlights"/> null or
+    /// <see cref="ProfileHighlightChoices.Default"/>) that is everything except routine package releases (many, and not
+    /// news), which show only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected
+    /// (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
     /// higher major version than every stable release before it, see <see cref="PackageReleases.IsMajorRelease"/>) are
-    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). When
-    /// <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick them
-    /// with) they show anyway.
+    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
+    /// highlights are made of and add single items to them instead (see <see cref="ProfileHighlights.IsHighlight"/>).
+    /// When <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick
+    /// the rest with) everything shows anyway. Hidden sections and items are already gone (see <see cref="ProfileDisplay.Apply"/>).
     /// </summary>
-    public static bool IsShown(ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true) =>
+    public static bool IsShown(
+        ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true, ProfileHighlightChoices? highlights = null) =>
         selectedType == null
-            ? !hasTypeFilter || !entry.IsOutsideHighlights
+            ? !hasTypeFilter || ProfileHighlights.IsHighlight(entry, highlights ?? ProfileHighlightChoices.Default)
             : entry.Group == selectedType;
 
     /// <summary>The type filter's options: the sections that have entries, in <see cref="PlatformActivityGroups.All"/> order.</summary>
