@@ -107,6 +107,9 @@ namespace UmbracoCommunity.Web.Extensions
             builder.Services.AddScoped<ISearchService, SearchService>();
             builder.Services.AddScoped<UmbracoCommunity.SearchTracker.Reporting.ISearchPageUrlProvider, SearchPageUrlProvider>();
             builder.Services.AddScoped<IImageUrlBuilder, ImageUrlBuilder>();
+            builder.Services.AddSingleton<IMediaImageResizer>(sp => new MediaImageResizer(
+                sp.GetRequiredService<Umbraco.Cms.Core.Media.IImageUrlGenerator>(),
+                sp.GetRequiredService<Umbraco.Cms.Core.IO.MediaFileManager>().FileSystem));
 
             builder.Services.AddScoped<IViewModelBuilder<HomePageViewModel>, HomePageViewModelBuilder>();
             builder.Services.AddScoped<IViewModelBuilder<ArticlePageViewModel>, ArticlePageViewModelBuilder>();

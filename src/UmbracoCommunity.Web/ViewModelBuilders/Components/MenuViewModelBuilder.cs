@@ -74,7 +74,7 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
         // Same rule as the account and profile pages: an uploaded avatar first, otherwise the
         // GitHub avatar; the member's chosen display name first, otherwise the one from the
         // sign-in claims. Any failure falls back to the GitHub values so the header always renders.
-        var gitHubAvatarUrl = $"https://github.com/{handle}.png";
+        var gitHubAvatarUrl = ProfileAvatarUrlResolver.GitHubAvatarUrl(handle, ProfileAvatarUrlResolver.SmallSize);
         try
         {
             var member = await _memberManager.GetCurrentMemberAsync();

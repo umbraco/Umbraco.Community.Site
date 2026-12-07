@@ -228,7 +228,7 @@ public class VisibleProfilesServiceTests : IDisposable
         cards["Past MVP"].Should().BeEquivalentTo(new { IsCurrentMvp = false, MvpYears = new[] { 2025 } });
         cards["Never MVP"].MvpYears.Should().BeEmpty();
         cards["Current MVP"].ProfileUrl.Should().Be("/profiles/current/");
-        cards["Current MVP"].AvatarUrl.Should().Be("https://github.com/current.png");
+        cards["Current MVP"].AvatarUrl.Should().Be("https://github.com/current.png?size=128");
     }
 
     [Fact]

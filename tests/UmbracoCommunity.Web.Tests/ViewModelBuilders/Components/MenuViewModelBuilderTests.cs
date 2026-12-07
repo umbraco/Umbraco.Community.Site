@@ -21,7 +21,7 @@ namespace UmbracoCommunity.Web.Tests.ViewModelBuilders.Components;
 public class MenuViewModelBuilderTests : IDisposable
 {
     private const string Handle = "octocat";
-    private const string GitHubAvatarUrl = "https://github.com/octocat.png";
+    private const string GitHubAvatarUrl = "https://github.com/octocat.png?size=128";
     private const string UploadedAvatarUrl = "/media/abc123/octocat.png";
 
     private readonly MemberProfilesTestDatabase _database = new();
