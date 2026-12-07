@@ -170,25 +170,17 @@
 }
 
 .dc-community-blogs__meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
   margin-top: auto;
   padding-top: 0.5rem;
   font-size: 14px;
   color: var(--color-dark-grey);
 }
 
-/* Dot separator between date and author, matching the blog cards. */
-.dc-community-blogs__author {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
+/* Dot separator between date and author, matching the blog cards. The date and authors flow as one
+   line of text, so a long list of authors wraps between names and the dot stays after the date. */
 .dc-community-blogs__author::before {
   content: "·";
+  margin-inline: 0.5rem;
   color: var(--color-dark-grey);
 }
 
