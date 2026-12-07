@@ -82,7 +82,7 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
 		public virtual string Text => this.Value<string>(_publishedValueFallback, "text");
 
 		///<summary>
-		/// Title: Optional heading shown under the image
+		/// Title: Optional, max 40 characters. Shown on a band across the bottom of the image
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
 		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
