@@ -31,6 +31,9 @@ public sealed record CommunityProfile(
     /// <summary>What the member has chosen the activity sections show. Applied by <see cref="ProfileDisplay.Apply"/>.</summary>
     public ProfileDisplayChoices DisplayChoices { get; init; } = ProfileDisplayChoices.None;
 
+    /// <summary>What the member has chosen their timeline's highlights are made of (see <see cref="ProfileHighlights"/>).</summary>
+    public ProfileHighlightChoices HighlightChoices { get; init; } = ProfileHighlightChoices.Default;
+
     /// <summary>
     /// The member's forum counts over the last 12 months (topics, replies, accepted solutions) as the platform counts them,
     /// or null when the platform has none. Replies are only ever counted, never listed.

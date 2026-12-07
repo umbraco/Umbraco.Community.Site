@@ -7,416 +7,525 @@ using UmbracoCommunity.Web.Features.Profiles.Data;
 
 #nullable disable
 
-namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
+namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations;
+
+[DbContext(typeof(MemberProfilesDbContext))]
+partial class MemberProfilesDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(MemberProfilesDbContext))]
-    partial class MemberProfilesDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261207120208_AddProfileHighlightChoices";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.DeletedAccountEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.DeletedAccountEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("DeletedUtc");
+                b.Property<DateTime>("DeletedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("GitHubHandle")
-                        .IsRequired()
-                        .HasMaxLength(100);
+                b.Property<string>("GitHubHandle")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PlatformProfileId")
-                        .HasMaxLength(100);
+                b.Property<string>("PlatformProfileId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.HasIndex("GitHubHandle");
+                b.HasIndex("GitHubHandle");
 
-                    b.ToTable("DeletedAccounts", (string)null);
-                });
+                b.ToTable("DeletedAccounts");
+            });
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberActivityEntryEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("AddedUtc");
+                b.Property<DateTime>("CreatedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("FaviconUrl")
-                        .HasMaxLength(2048);
+                b.Property<DateTime>("DateUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsHidden");
+                b.Property<Guid?>("DecidedByUserKey")
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsRemoved");
+                b.Property<string>("DecidedByUserName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("LastPlatformSyncAttemptUtc");
+                b.Property<DateTime?>("DecidedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("LastPlatformSyncError")
-                        .HasMaxLength(1000);
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("MemberProfileId");
+                b.Property<string>("ImagePath")
+                    .HasMaxLength(300)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Platform")
-                        .IsRequired()
-                        .HasMaxLength(100);
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(50)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("PlatformSyncStatus");
+                b.Property<int>("MemberProfileId")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<DateTime?>("PreviewCheckedUtc");
+                b.Property<string>("RejectionReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PreviewImageUrl")
-                        .HasMaxLength(2048);
+                b.Property<int>("State")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<int>("PreviewStatus");
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PreviewTitle")
-                        .HasMaxLength(200);
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("RemovedReason")
-                        .HasMaxLength(500);
+                b.HasKey("Id");
 
-                    b.Property<DateTime?>("RemovedUtc");
+                b.HasIndex("MemberProfileId");
 
-                    b.Property<int>("SortOrder");
+                b.HasIndex("State");
 
-                    b.Property<int>("Source");
+                b.ToTable("MemberActivityEntries");
+            });
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(2048);
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.HasKey("Id");
+                b.Property<DateTime>("AddedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("MemberProfileId");
+                b.Property<string>("FaviconUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.ToTable("MemberFeeds", (string)null);
-                });
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("INTEGER");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberPinnedItemEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.Property<bool>("IsRemoved")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("ActivityId")
-                        .IsRequired()
-                        .HasMaxLength(100);
+                b.Property<DateTime?>("LastPlatformSyncAttemptUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("DateUtc");
+                b.Property<string>("LastPlatformSyncError")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(500);
+                b.Property<int>("MemberProfileId")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Group")
-                        .HasMaxLength(50);
+                b.Property<string>("Platform")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("MemberProfileId");
+                b.Property<int>("PlatformSyncStatus")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Reason")
-                        .HasMaxLength(200);
+                b.Property<DateTime?>("PreviewCheckedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("SortOrder");
+                b.Property<string>("PreviewImageUrl")
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Source")
-                        .HasMaxLength(100);
+                b.Property<int>("PreviewStatus")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Title")
-                        .HasMaxLength(500);
+                b.Property<string>("PreviewTitle")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Url")
-                        .HasMaxLength(2048);
+                b.Property<string>("RemovedReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.Property<DateTime?>("RemovedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("MemberProfileId");
+                b.Property<int>("SortOrder")
+                    .HasColumnType("INTEGER");
 
-                    b.ToTable("MemberPinnedItems", (string)null);
-                });
+                b.Property<int>("Source")
+                    .HasColumnType("INTEGER");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("AvatarMediaKey");
+                b.HasKey("Id");
 
-                    b.Property<string>("Bio")
-                        .HasMaxLength(1000);
+                b.HasIndex("MemberProfileId");
 
-                    b.Property<DateTime>("CreatedUtc");
+                b.ToTable("MemberFeeds");
+            });
 
-                    b.Property<string>("DisplayName")
-                        .IsRequired()
-                        .HasMaxLength(200);
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberPinnedItemEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("DisplayNameOverride")
-                        .HasMaxLength(200);
+                b.Property<string>("ActivityId")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("GitHubBio")
-                        .HasMaxLength(1000);
+                b.Property<DateTime?>("DateUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("GitHubCompany")
-                        .HasMaxLength(200);
+                b.Property<string>("Description")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("GitHubFetchedUtc");
+                b.Property<string>("Group")
+                    .HasMaxLength(50)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("GitHubHandle")
-                        .IsRequired()
-                        .HasMaxLength(100);
+                b.Property<int>("MemberProfileId")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Headline")
-                        .HasMaxLength(200);
+                b.Property<string>("Reason")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("HideActivityGraph");
+                b.Property<int>("SortOrder")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<bool>("HideTimelineCards");
+                b.Property<string>("Source")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.PrimitiveCollection<string>("HiddenActivityIds")
-                        .IsRequired();
+                b.Property<string>("Title")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
 
-                    b.PrimitiveCollection<string>("HiddenSections")
-                        .IsRequired();
+                b.Property<string>("Url")
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsProfileVisible");
+                b.HasKey("Id");
 
-                    b.Property<Guid>("MemberKey");
+                b.HasIndex("MemberProfileId");
 
-                    b.PrimitiveCollection<string>("NoCardActivityIds")
-                        .IsRequired();
+                b.ToTable("MemberPinnedItems");
+            });
 
-                    b.Property<DateTime?>("OnboardingCompletedUtc");
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<DateTime?>("OnboardingStartedUtc");
+                b.Property<Guid?>("AvatarMediaKey")
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("OnboardingStatus");
+                b.Property<string>("Bio")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("PlatformLookupPaused");
+                b.Property<DateTime>("CreatedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PlatformProfileId")
-                        .HasMaxLength(100);
+                b.Property<string>("DisplayName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("PrivacyPolicyAcceptedUtc");
+                b.Property<string>("DisplayNameOverride")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PrivacyPolicyVersion")
-                        .HasMaxLength(50);
+                b.Property<string>("GitHubBio")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
 
-                    b.PrimitiveCollection<string>("ShownForumBadgeIds")
-                        .IsRequired();
+                b.Property<string>("GitHubCompany")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Slug")
-                        .IsRequired()
-                        .HasMaxLength(100);
+                b.Property<DateTime?>("GitHubFetchedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<bool>("SlugNeedsChoosing");
+                b.Property<string>("GitHubHandle")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("UpdatedUtc");
+                b.Property<string>("Headline")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.PrimitiveCollection<string>("HiddenActivityIds")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("GitHubHandle");
+                b.PrimitiveCollection<string>("HiddenSections")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("MemberKey")
-                        .IsUnique();
+                b.Property<bool>("HideActivityGraph")
+                    .HasColumnType("INTEGER");
 
-                    b.HasIndex("Slug");
+                b.Property<bool>("HideTimelineCards")
+                    .HasColumnType("INTEGER");
 
-                    b.ToTable("MemberProfiles", (string)null);
-                });
+                b.PrimitiveCollection<string>("HighlightSections")
+                    .HasColumnType("TEXT");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileMatchEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.PrimitiveCollection<string>("HighlightedActivityIds")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
 
-                    b.Property<double>("Confidence");
+                b.Property<bool>("IsProfileVisible")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("CreatedUtc");
+                b.Property<Guid>("MemberKey")
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("DecidedBy");
+                b.PrimitiveCollection<string>("NoCardActivityIds")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("DecidedByUserName")
-                        .HasMaxLength(200);
+                b.Property<DateTime?>("OnboardingCompletedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("DecidedByUserKey");
+                b.Property<DateTime?>("OnboardingStartedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("DecidedUtc");
+                b.Property<int>("OnboardingStatus")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<int>("MemberProfileId");
+                b.Property<bool>("PlatformLookupPaused")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("SignalsJson")
-                        .IsRequired()
-                        .HasMaxLength(4000);
+                b.Property<string>("PlatformProfileId")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("SourceUrl")
-                        .IsRequired()
-                        .HasMaxLength(450);
+                b.Property<DateTime?>("PrivacyPolicyAcceptedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("State");
+                b.Property<string>("PrivacyPolicyVersion")
+                    .HasMaxLength(50)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.PrimitiveCollection<string>("ShownForumBadgeIds")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("State");
+                b.Property<string>("Slug")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("MemberProfileId", "SourceUrl")
-                        .IsUnique();
+                b.Property<bool>("SlugNeedsChoosing")
+                    .HasColumnType("INTEGER");
 
-                    b.ToTable("ProfileMatches", (string)null);
-                });
+                b.Property<DateTime>("UpdatedUtc")
+                    .HasColumnType("TEXT");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberActivityEntryEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.HasKey("Id");
 
-                    b.Property<DateTime>("CreatedUtc");
+                b.HasIndex("GitHubHandle");
 
-                    b.Property<DateTime>("DateUtc");
+                b.HasIndex("MemberKey")
+                    .IsUnique();
 
-                    b.Property<Guid?>("DecidedByUserKey");
+                b.HasIndex("Slug");
 
-                    b.Property<string>("DecidedByUserName")
-                        .HasMaxLength(200);
+                b.ToTable("MemberProfiles");
+            });
 
-                    b.Property<DateTime?>("DecidedUtc");
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileMatchEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(500);
+                b.Property<double>("Confidence")
+                    .HasColumnType("REAL");
 
-                    b.Property<string>("ImagePath")
-                        .HasMaxLength(300);
+                b.Property<DateTime>("CreatedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasMaxLength(50);
+                b.Property<int>("DecidedBy")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<int>("MemberProfileId");
+                b.Property<Guid?>("DecidedByUserKey")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("RejectionReason")
-                        .HasMaxLength(500);
+                b.Property<string>("DecidedByUserName")
+                    .HasMaxLength(200)
+                    .HasColumnType("TEXT");
 
-                    b.Property<int>("State");
+                b.Property<DateTime>("DecidedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(200);
+                b.Property<int>("MemberProfileId")
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("Url")
-                        .IsRequired()
-                        .HasMaxLength(2048);
+                b.Property<string>("SignalsJson")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.Property<string>("SourceUrl")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("MemberProfileId");
+                b.Property<int>("State")
+                    .HasColumnType("INTEGER");
 
-                    b.HasIndex("State");
+                b.HasKey("Id");
 
-                    b.ToTable("MemberActivityEntries", (string)null);
-                });
+                b.HasIndex("State");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileTimelinePreviewEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.HasIndex("MemberProfileId", "SourceUrl")
+                    .IsUnique();
 
-                    b.Property<DateTime>("CheckedUtc");
+                b.ToTable("ProfileMatches");
+            });
 
-                    b.Property<string>("Description")
-                        .HasMaxLength(300);
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileTimelinePreviewEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<string>("ImageUrl")
-                        .IsRequired()
-                        .HasMaxLength(2048);
+                b.Property<DateTime>("CheckedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PageUrl")
-                        .IsRequired()
-                        .HasMaxLength(2048);
+                b.Property<string>("Description")
+                    .HasMaxLength(300)
+                    .HasColumnType("TEXT");
 
-                    b.Property<string>("PageUrlHash")
-                        .IsRequired()
-                        .HasMaxLength(64);
+                b.Property<string>("ImageUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.Property<string>("PageUrl")
+                    .IsRequired()
+                    .HasMaxLength(2048)
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("PageUrlHash")
-                        .IsUnique();
+                b.Property<string>("PageUrlHash")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("TEXT");
 
-                    b.ToTable("ProfileTimelinePreviews", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.SocialPostJudgmentEntity", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd();
+                b.HasIndex("PageUrlHash")
+                    .IsUnique();
 
-                    b.Property<DateTime>("JudgedUtc");
+                b.ToTable("ProfileTimelinePreviews");
+            });
 
-                    b.Property<string>("PairKey")
-                        .IsRequired()
-                        .HasMaxLength(300);
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.SocialPostJudgmentEntity", b =>
+            {
+                b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER");
 
-                    b.Property<double>("Probability");
+                b.Property<DateTime>("JudgedUtc")
+                    .HasColumnType("TEXT");
 
-                    b.HasKey("Id");
+                b.Property<string>("PairKey")
+                    .IsRequired()
+                    .HasMaxLength(300)
+                    .HasColumnType("TEXT");
 
-                    b.HasIndex("PairKey")
-                        .IsUnique();
+                b.Property<double>("Probability")
+                    .HasColumnType("REAL");
 
-                    b.ToTable("SocialPostJudgments", (string)null);
-                });
+                b.HasKey("Id");
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
-                {
-                    b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
-                        .WithMany("Feeds")
-                        .HasForeignKey("MemberProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                b.HasIndex("PairKey")
+                    .IsUnique();
 
-                    b.Navigation("MemberProfile");
-                });
+                b.ToTable("SocialPostJudgments");
+            });
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberPinnedItemEntity", b =>
-                {
-                    b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
-                        .WithMany("PinnedItems")
-                        .HasForeignKey("MemberProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberActivityEntryEntity", b =>
+            {
+                b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
+                    .WithMany()
+                    .HasForeignKey("MemberProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("MemberProfile");
-                });
+                b.Navigation("MemberProfile");
+            });
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileMatchEntity", b =>
-                {
-                    b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
-                        .WithMany()
-                        .HasForeignKey("MemberProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
+            {
+                b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
+                    .WithMany("Feeds")
+                    .HasForeignKey("MemberProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("MemberProfile");
-                });
+                b.Navigation("MemberProfile");
+            });
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberActivityEntryEntity", b =>
-                {
-                    b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
-                        .WithMany()
-                        .HasForeignKey("MemberProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberPinnedItemEntity", b =>
+            {
+                b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
+                    .WithMany("PinnedItems")
+                    .HasForeignKey("MemberProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("MemberProfile");
-                });
+                b.Navigation("MemberProfile");
+            });
 
-            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", b =>
-                {
-                    b.Navigation("Feeds");
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileMatchEntity", b =>
+            {
+                b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")
+                    .WithMany()
+                    .HasForeignKey("MemberProfileId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
 
-                    b.Navigation("PinnedItems");
-                });
+                b.Navigation("MemberProfile");
+            });
+
+        modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", b =>
+            {
+                b.Navigation("Feeds");
+
+                b.Navigation("PinnedItems");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

@@ -958,6 +958,39 @@ main:has(.account-page) {
   white-space: nowrap;
 }
 
+/* What the timeline's highlights are made of: below the section switches, as plain checkboxes. */
+.dc-profile-display-editor__highlights {
+  margin-top: var(--unit-sm);
+  padding-top: var(--unit-sm);
+  border-top: 1px solid var(--color-white);
+}
+
+.dc-profile-display-editor__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-identity-blue);
+  cursor: pointer;
+}
+
+.dc-profile-display-editor__check input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-identity-blue);
+}
+
+.dc-profile-display-editor__highlights > .dc-profile-display-editor__action {
+  margin-top: var(--unit-xs);
+}
+
+/* Already the default: stays focusable, only looks unavailable. */
+.dc-profile-display-editor__action[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .dc-profile-display-editor__filter-hint {
   align-self: center;
   margin: 0;
@@ -999,6 +1032,11 @@ main:has(.account-page) {
 .dc-profile-display-editor__badge--pinned {
   background: var(--color-identity-blue);
   color: var(--color-white);
+}
+
+.dc-profile-display-editor__badge--highlighted {
+  background: var(--color-identity-pink);
+  color: var(--color-dark);
 }
 
 .dc-profile-display-editor__actions {

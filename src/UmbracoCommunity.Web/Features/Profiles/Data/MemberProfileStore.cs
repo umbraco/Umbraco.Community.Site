@@ -405,6 +405,23 @@ public class MemberProfileStore
     }
 
     /// <summary>
+    /// Replaces what the member's timeline highlights are made of. Expects choices already checked by
+    /// <see cref="ProfileHighlights.TryNormalize"/>. Returns the updated row, or null when the member has no profile row.
+    /// </summary>
+    public async Task<MemberProfileEntity?> SetHighlightChoicesAsync(Guid memberKey, ProfileHighlightChoices choices, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null) return null;
+
+        entity.HighlightSections = choices.Sections is { } sections ? [.. sections] : null;
+        entity.HighlightedActivityIds = [.. choices.ActivityIds];
+        entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return entity;
+    }
+
+    /// <summary>
     /// Replaces the forum badges the member chose to show on their profile. Expects ids already checked by
     /// <see cref="ForumBadges.ForumBadgeService.TryNormalizeChoice"/>. Returns the updated row, or null when the member has no profile row.
     /// </summary>
