@@ -32,7 +32,6 @@ public sealed class ProfileDirectoryService(
         var entries = profiles
             .Where(p => p.IsListedInDirectory)
             .Select(p => (Profile: p, Mvp: ProfileMvp.Resolve(p.Handle, null, listedYears)))
-            .Where(e => !query.MvpOnly || e.Mvp.Years.Count > 0)
             .ToList();
 
         var pageCount = Math.Max(1, (int)Math.Ceiling(entries.Count / (double)PageSize));
@@ -54,20 +53,17 @@ public sealed class ProfileDirectoryService(
     }
 }
 
-/// <summary>What the visitor asked for: a search (<c>?q=</c>), MVPs only (<c>?mvp=1</c>) and a page (<c>?page=</c>).</summary>
-public sealed record ProfileDirectoryQuery(string Search, bool MvpOnly, int Page)
+/// <summary>What the visitor asked for: a search (<c>?q=</c>) and a page (<c>?page=</c>).</summary>
+public sealed record ProfileDirectoryQuery(string Search, int Page)
 {
     public const string SearchKey = "q";
-    public const string MvpKey = "mvp";
     public const string PageKey = "page";
 
     public const int MaxSearchLength = 100;
 
     public bool HasSearch => Search.Length > 0;
 
-    public bool IsFiltered => HasSearch || MvpOnly;
-
-    public static ProfileDirectoryQuery Parse(string? search, string? mvp, string? page)
+    public static ProfileDirectoryQuery Parse(string? search, string? page)
     {
         var trimmed = (search ?? string.Empty).Trim();
         if (trimmed.Length > MaxSearchLength)
@@ -75,9 +71,8 @@ public sealed record ProfileDirectoryQuery(string Search, bool MvpOnly, int Page
             trimmed = trimmed[..MaxSearchLength];
         }
 
-        var mvpOnly = mvp is "1" or "true" or "on";
         var pageNumber = int.TryParse(page, out var p) && p > 0 ? p : 1;
-        return new ProfileDirectoryQuery(trimmed, mvpOnly, pageNumber);
+        return new ProfileDirectoryQuery(trimmed, pageNumber);
     }
 
     /// <summary>The query string for <paramref name="page"/> of these results, without the leading <c>?</c>; empty for the plain first page.</summary>
@@ -87,11 +82,6 @@ public sealed record ProfileDirectoryQuery(string Search, bool MvpOnly, int Page
         if (HasSearch)
         {
             parts.Add($"{SearchKey}={Uri.EscapeDataString(Search)}");
-        }
-
-        if (MvpOnly)
-        {
-            parts.Add($"{MvpKey}=1");
         }
 
         if (page > 1)

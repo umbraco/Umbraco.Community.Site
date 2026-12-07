@@ -7,7 +7,7 @@ public class CommunityDirectoryPageViewModel(IPublishedContent currentPage) : Pa
 {
     public string Title { get; init; } = string.Empty;
 
-    public ProfileDirectoryQuery Query { get; init; } = ProfileDirectoryQuery.Parse(null, null, null);
+    public ProfileDirectoryQuery Query { get; init; } = ProfileDirectoryQuery.Parse(null, null);
 
     public ProfileDirectoryPage Results { get; init; } = new([], 0, 1, 1);
 

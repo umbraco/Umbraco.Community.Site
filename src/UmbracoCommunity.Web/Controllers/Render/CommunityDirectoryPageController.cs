@@ -34,7 +34,6 @@ public class CommunityDirectoryPageController : RenderController
         var currentPage = CurrentPage ?? throw new InvalidOperationException($"Cannot build view model as {nameof(CurrentPage)} is null.");
         var query = ProfileDirectoryQuery.Parse(
             Request.Query[ProfileDirectoryQuery.SearchKey].FirstOrDefault(),
-            Request.Query[ProfileDirectoryQuery.MvpKey].FirstOrDefault(),
             Request.Query[ProfileDirectoryQuery.PageKey].FirstOrDefault());
 
         var viewModel = await _builder.BuildAsync(currentPage, query, Request.Path.Value ?? "/", cancellationToken);

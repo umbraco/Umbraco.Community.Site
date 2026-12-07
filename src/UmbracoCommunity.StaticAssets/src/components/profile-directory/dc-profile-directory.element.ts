@@ -4,7 +4,7 @@ const elementName = "dc-profile-directory";
 export const SEARCH_DELAY_MS = 300;
 
 /**
- * Refreshes the profile directory's results as the visitor types or ticks "MVPs only", without the Search button.
+ * Refreshes the profile directory's results as the visitor types, without the Search button.
  * The form is a plain GET form, so without JavaScript it still works: this only fetches the page for the new query,
  * swaps in its [data-directory-results] and keeps the address in step (history.replaceState). The result count is
  * announced through the [data-directory-status] live region. If a fetch fails, it falls back to loading the page.
@@ -21,7 +21,6 @@ export class DcProfileDirectoryElement extends HTMLElement {
 
         this.classList.add("is-live");
         this.#form.addEventListener("input", this.#onInput);
-        this.#form.addEventListener("change", this.#onChange);
         this.#form.addEventListener("submit", this.#onSubmit);
     }
 
@@ -29,7 +28,6 @@ export class DcProfileDirectoryElement extends HTMLElement {
         clearTimeout(this.#timer);
         this.#controller?.abort();
         this.#form?.removeEventListener("input", this.#onInput);
-        this.#form?.removeEventListener("change", this.#onChange);
         this.#form?.removeEventListener("submit", this.#onSubmit);
     }
 
@@ -41,12 +39,6 @@ export class DcProfileDirectoryElement extends HTMLElement {
         if (!(event.target instanceof HTMLInputElement) || event.target.type !== "search") return;
         clearTimeout(this.#timer);
         this.#timer = setTimeout(() => void this.refresh(), SEARCH_DELAY_MS);
-    };
-
-    #onChange = (event: Event) => {
-        if (!(event.target instanceof HTMLInputElement) || event.target.type !== "checkbox") return;
-        clearTimeout(this.#timer);
-        void this.refresh();
     };
 
     #onSubmit = (event: Event) => {
