@@ -190,7 +190,7 @@ describe("ProfileVisibilityToggleElement", () => {
       expect(input.getAttribute("role")).toBe("switch");
       expect(input.checked).toBe(true);
       expect(input.labels?.[0]?.textContent).toContain("List me in the community directory");
-      expect(listingHint(element)).toBe("People can find you in the community directory and the site search.");
+      expect(listingHint(element)).toBe("People can find you in the community directory, the site search and the activity feed.");
       expect(element.querySelector('a[href="/people/"]')).not.toBeNull();
     });
 

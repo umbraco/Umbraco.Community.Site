@@ -101,8 +101,8 @@ public class MemberProfileEntity
 
     /// <summary>
     /// Whether the member's profile is listed in the tenant's profile directory while it is shown. On by default; a member
-    /// who wants a public profile but no listing switches it off on the account page. It only affects the directory: the
-    /// profile itself and links to it are unchanged. A hidden profile is never listed, whatever this says.
+    /// who wants a public profile but no listing switches it off on the account page. It only affects where people find
+    /// the profile (the directory, the site search and the community activity feed): the profile itself and links to it are unchanged. A hidden profile is never listed, whatever this says.
     /// </summary>
     public bool IsListedInDirectory { get; set; } = true;
 
