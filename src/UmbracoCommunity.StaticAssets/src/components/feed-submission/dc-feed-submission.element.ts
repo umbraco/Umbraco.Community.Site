@@ -286,7 +286,7 @@ export class FeedSubmissionElement extends LitElement {
             )}
             ${when(
               sourceName,
-              () => html`<span class="dc-community-blogs__source"><span>in ${sourceName}</span></span>`
+              () => html`<span class="dc-community-blogs__source">Written for ${sourceName}</span>`
             )}
           </div>
         </div>

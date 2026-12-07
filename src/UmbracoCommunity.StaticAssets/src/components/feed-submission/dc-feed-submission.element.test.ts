@@ -189,7 +189,7 @@ describe("FeedSubmissionElement", () => {
     const metas = element.querySelectorAll(".dc-community-blogs__meta");
     expect(metas).toHaveLength(2);
     const source = metas[0].querySelector(".dc-community-blogs__source");
-    expect(source?.textContent?.trim()).toBe("in 24 Days In Umbraco");
+    expect(source?.textContent?.trim()).toBe("Written for 24 Days In Umbraco");
     // No link inside the preview card, which is a link itself.
     expect(source?.querySelector("a")).toBeNull();
     expect(metas[1].querySelector(".dc-community-blogs__source")).toBeNull();

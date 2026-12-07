@@ -180,11 +180,16 @@
 /* Dot separator before the authors and the source blog, matching the blog cards. The date, authors
    and source flow as one line of text, so a long list of authors wraps between names and each dot
    stays after the part before it. */
-.dc-community-blogs__author::before,
-.dc-community-blogs__source::before {
+.dc-community-blogs__author::before {
   content: "·";
   margin-inline: 0.5rem;
   color: var(--color-dark-grey);
+}
+
+/* The shared blog the post was written for always gets its own line under the date and authors. */
+.dc-community-blogs__source {
+  display: block;
+  margin-top: 0.25rem;
 }
 
 /* Pagination */
