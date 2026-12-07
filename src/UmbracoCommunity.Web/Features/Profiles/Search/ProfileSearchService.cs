@@ -61,7 +61,8 @@ public sealed class ProfileSearchService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Search: community profiles query failed for '{Query}'", query);
+            // The query is visitor input (and may be a person's name), so it isn't logged.
+            logger.LogWarning(ex, "Search: community profiles query failed");
             return [];
         }
 
