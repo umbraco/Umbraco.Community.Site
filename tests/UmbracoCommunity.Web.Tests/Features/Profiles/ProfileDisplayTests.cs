@@ -206,15 +206,15 @@ public class ProfileDisplayTests
     }
 
     [Fact]
-    public void A_Codegarden_attended_can_be_pinned_and_its_copy_has_no_link()
+    public void A_Codegarden_attended_is_an_event_that_can_be_pinned_and_its_copy_has_no_link()
     {
         var profile = Profile with
         {
             Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", Now, "cg25")],
         };
 
-        ProfileDisplay.ActivityItems(profile).Should().ContainSingle(i => i.Group == PlatformActivityGroups.Codegarden)
-            .Which.Should().Be(new ProfileFeaturedItem(PlatformActivityGroups.Codegarden, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null));
+        ProfileDisplay.ActivityItems(profile).Should().ContainSingle(i => i.ActivityId == "cg25")
+            .Which.Should().Be(new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null));
 
         ProfileDisplay.TryTakeSnapshots(new ProfileDisplayChoices([], [], [new ProfilePin("cg25", null)]), ProfileDisplay.ActivityItems(profile), ProfileDisplayChoices.None, out var saved, out _)
             .Should().BeTrue();
@@ -229,7 +229,7 @@ public class ProfileDisplayTests
                 {
                     ActivityId = "cg25",
                     SortOrder = 1,
-                    Group = PlatformActivityGroups.Codegarden,
+                    Group = PlatformActivityGroups.Meetups,
                     Title = "Attended Codegarden 2025",
                     Url = null,
                     Source = "In person",
@@ -237,6 +237,18 @@ public class ProfileDisplayTests
             ],
         };
         ProfileDisplay.StoredChoices(entity).Pins.Single().Snapshot!.Title.Should().Be("Attended Codegarden 2025");
+    }
+
+    [Fact]
+    public void A_stored_section_that_no_longer_exists_is_left_out_of_the_choices()
+    {
+        // "codegarden" was briefly a section of its own; saving the choices again must not fail on it.
+        var entity = new MemberProfileEntity { HiddenSections = ["codegarden", PlatformActivityGroups.Blog] };
+
+        var choices = ProfileDisplay.StoredChoices(entity);
+
+        choices.HiddenSections.Should().Equal(PlatformActivityGroups.Blog);
+        ProfileDisplay.TryNormalize(Request([.. choices.HiddenSections]), out _, out _).Should().BeTrue();
     }
 
     [Fact]

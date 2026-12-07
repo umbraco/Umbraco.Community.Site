@@ -5,9 +5,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 
 /// <summary>
 /// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages, GitHub
-/// pull requests and issues, meet-ups, Codegardens attended, forum and social posts, and activity added by hand), newest
-/// first and grouped by month. Talks
-/// are not an activity section and stay out of it. A package with no known date is left out, since it can't be
+/// pull requests and issues, events (meet-ups and Codegardens attended), forum and social posts, and activity added by
+/// hand), newest first and grouped by month. Talks are not an activity section and stay out of it. A package with no known date is left out, since it can't be
 /// placed. Expects a profile that <see cref="ProfileDisplay.Apply"/> has already run on, so hidden sections and
 /// items are already gone.
 /// </summary>
@@ -51,7 +50,6 @@ public static class ProfileTimeline
         PlatformActivityGroups.Social => "social",
         PlatformActivityGroups.PullRequests => "pullrequest",
         PlatformActivityGroups.Issues => "issue",
-        PlatformActivityGroups.Codegarden => "codegarden",
         _ => "other",
     };
 
@@ -99,9 +97,13 @@ public static class ProfileTimeline
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
             null)));
 
-        // No link: a Codegarden has no page of the member's own, so it is drawn as a plain card.
+        // A Codegarden attended is an event, in the Events section with the meet-ups, with a ticket for its icon. No link:
+        // it has no page of the member's own, so it is drawn as a plain card.
         entries.AddRange(profile.Codegarden.Select(c => new ProfileTimelineEntry(
-            PlatformActivityGroups.Codegarden, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)));
+            PlatformActivityGroups.Meetups, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)
+        {
+            IsCodegarden = true,
+        }));
 
         entries.AddRange(profile.ForumPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Forum,
@@ -305,8 +307,11 @@ public sealed record ProfileTimelineEntry(
     /// <summary>True for an answer of the member's that was accepted as the solution of a forum topic.</summary>
     public bool IsSolution { get; init; }
 
-    /// <summary>The icon for the entry's section.</summary>
-    public string IconKey => IsSolution ? "solved" : ProfileTimeline.IconKey(Group);
+    /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
+    public bool IsCodegarden { get; init; }
+
+    /// <summary>The icon for the entry: its section's, except for an accepted answer and a Codegarden attended.</summary>
+    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : ProfileTimeline.IconKey(Group);
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>

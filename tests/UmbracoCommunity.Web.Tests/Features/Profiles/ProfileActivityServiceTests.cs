@@ -489,7 +489,7 @@ public class ProfileActivityServiceTests
         await CreateService(client, new ProfileActivityOptions { ItemsPerSection = 3 }).EnrichAsync(Profile);
 
         client.RequestedLimits.Should().OnlyContain(l => l == 3);
-        client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin"]);
+        client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin", ProfileActivityService.CodegardenGroup]);
     }
 
     [Fact]
@@ -553,7 +553,7 @@ public class ProfileActivityServiceTests
     {
         var now = DateTimeOffset.UtcNow;
         var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
-        client.Activities[PlatformActivityGroups.Codegarden] =
+        client.Activities[ProfileActivityService.CodegardenGroup] =
         [
             Codegarden("Codegarden 2025", now.AddMonths(-6), "event:attended:online", "Online"),
             Codegarden("Codegarden 2024", now.AddMonths(-18), "event:attended:in_person", "In person"),
@@ -566,21 +566,23 @@ public class ProfileActivityServiceTests
         result.Codegarden.Select(c => (c.Title, c.Attendance)).Should().Equal(
             ("Attended Codegarden 2025", "Online"),
             ("Attended Codegarden 2024", "In person"));
-        result.ActivityCounts![PlatformActivityGroups.Codegarden].Should().Be(1);
+        // Counted with the events: only 2025 is in the last 12 months.
+        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(1);
+        result.ActivityCounts.Should().NotContainKey(ProfileActivityService.CodegardenGroup);
     }
 
     [Fact]
     public async Task A_failing_Codegarden_group_does_not_lose_the_rest_of_the_activity()
     {
         var now = DateTimeOffset.UtcNow;
-        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [PlatformActivityGroups.Codegarden] };
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [ProfileActivityService.CodegardenGroup] };
         client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
         result.BlogPosts.Should().ContainSingle();
         result.Codegarden.Should().BeEmpty();
-        result.ActivityCounts![PlatformActivityGroups.Codegarden].Should().Be(0);
+        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(0);
     }
 
     [Fact]

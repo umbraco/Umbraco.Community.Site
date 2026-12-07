@@ -54,7 +54,6 @@ const sectionIcons: Record<string, string> = {
   social: "social",
   pullrequests: "pullrequest",
   issues: "issue",
-  codegarden: "codegarden",
 };
 
 /** The icon for an item: its own, otherwise its section's. */

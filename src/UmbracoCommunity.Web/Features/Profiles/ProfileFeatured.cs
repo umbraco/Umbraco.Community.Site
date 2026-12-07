@@ -28,10 +28,9 @@ public static class ProfileFeatured
                 PlatformActivityGroups.Videos => "Video",
                 PlatformActivityGroups.Packages => "Package",
                 PlatformActivityGroups.Forum => "Forum post",
-                PlatformActivityGroups.Meetups => "Meet-up",
+                PlatformActivityGroups.Meetups => IsCodegarden(item) ? "Codegarden" : "Meet-up",
                 PlatformActivityGroups.PullRequests => "Pull request",
                 PlatformActivityGroups.Issues => "Issue",
-                PlatformActivityGroups.Codegarden => "Codegarden",
                 PlatformActivityGroups.Other => item.Source ?? "Activity",
                 _ => "Social post",
             };
@@ -41,7 +40,8 @@ public static class ProfileFeatured
                 ? profile.Videos.FirstOrDefault(v => v.ActivityId == item.ActivityId)?.ThumbnailUrl
                 : null;
 
-            highlights.Add(new ProfileFeaturedHighlight(kind, ProfileTimeline.IconKey(item.Group), item.Title, item.Url)
+            var iconKey = IsCodegarden(item) ? "codegarden" : ProfileTimeline.IconKey(item.Group);
+            highlights.Add(new ProfileFeaturedHighlight(kind, iconKey, item.Title, item.Url)
             {
                 Meta = Join(item.Date is { } date ? Date(date) : null, item.Source),
                 Description = item.Description,
@@ -93,6 +93,13 @@ public static class ProfileFeatured
             OwnImageUrl = activityId != null ? profile.ActivityImages.GetValueOrDefault(activityId) : null,
         };
     }
+
+    /// <summary>
+    /// True for a pinned Codegarden attended. It is in the Events section, where it is the only item without a link: a
+    /// meet-up can only be pinned when it has a page (see <see cref="ProfileDisplay.ActivityItems"/>).
+    /// </summary>
+    private static bool IsCodegarden(ProfileFeaturedItem item) =>
+        item.Group == PlatformActivityGroups.Meetups && string.IsNullOrEmpty(item.Url);
 
     private static string Date(DateTimeOffset value) => value.ToString("d MMM yyyy");
 

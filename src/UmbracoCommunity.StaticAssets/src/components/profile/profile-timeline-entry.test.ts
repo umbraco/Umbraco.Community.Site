@@ -51,7 +51,7 @@ describe("renderProfileTimelineEntry", () => {
     const li = draw({
       title: "Attended Codegarden 2025",
       iconKey: "codegarden",
-      typeLabel: "Codegarden",
+      typeLabel: "Events",
       url: null,
       date: "2025-06-11T00:00:00Z",
       meta: "In person",

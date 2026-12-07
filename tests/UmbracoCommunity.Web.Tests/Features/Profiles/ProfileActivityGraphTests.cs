@@ -170,17 +170,15 @@ public class ProfileActivityGraphTests
     }
 
     [Fact]
-    public void Codegardens_attended_are_counted_after_events()
+    public void Codegardens_attended_count_as_events()
     {
         var summary = ProfileActivityGraph.Summarise(
             [
-                Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Codegarden, On(2026, 6, 10)),
+                Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Meetups, On(2026, 6, 10)) with { IsCodegarden = true },
                 Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Meetups, On(2026, 5, 1)),
             ],
             Today);
 
-        summary.Should().Equal(
-            new ProfileActivitySummaryItem(1, "event", "meetup"),
-            new ProfileActivitySummaryItem(1, "Codegarden attended", "codegarden"));
+        summary.Should().Equal(new ProfileActivitySummaryItem(2, "events", "meetup"));
     }
 }

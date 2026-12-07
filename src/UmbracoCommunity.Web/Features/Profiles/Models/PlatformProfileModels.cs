@@ -71,13 +71,10 @@ public static class PlatformActivityGroups
     /// <summary>Issues the member opened on Umbraco repositories on GitHub. Not among the timeline's highlights.</summary>
     public const string Issues = "issues";
 
-    /// <summary>The Codegarden conferences the member attended, in person or online: at most one item per year, without a link.</summary>
-    public const string Codegarden = "codegarden";
-
     /// <summary>Activity a member added by hand that has no section of its own.</summary>
     public const string Other = "other";
 
-    public static readonly IReadOnlyList<string> FromPlatform = [Blog, Forum, Packages, PullRequests, Issues, Meetups, Codegarden, Videos, Social];
+    public static readonly IReadOnlyList<string> FromPlatform = [Blog, Forum, Packages, PullRequests, Issues, Meetups, Videos, Social];
 
     public static readonly IReadOnlyList<string> All = [.. FromPlatform, Other];
 }

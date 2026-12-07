@@ -171,7 +171,6 @@ public sealed record ProfileActivityGraph(
             Models.PlatformActivityGroups.Social => one ? "social post" : "social posts",
             Models.PlatformActivityGroups.PullRequests => one ? "merged pull request" : "merged pull requests",
             Models.PlatformActivityGroups.Issues => one ? "issue opened" : "issues opened",
-            Models.PlatformActivityGroups.Codegarden => one ? "Codegarden attended" : "Codegardens attended",
             _ => one ? "other activity" : "other activities",
         };
     }

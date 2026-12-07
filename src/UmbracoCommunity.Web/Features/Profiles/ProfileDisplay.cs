@@ -34,15 +34,19 @@ public static class ProfileDisplay
         PlatformActivityGroups.Social => "Social activity",
         PlatformActivityGroups.PullRequests => "Pull requests",
         PlatformActivityGroups.Issues => "Issues",
-        PlatformActivityGroups.Codegarden => "Codegarden",
         PlatformActivityGroups.Other => "Other activity",
         _ => group,
     };
 
-    /// <summary>The choices stored on a profile row, with the pins in the member's order. Expects the pins loaded.</summary>
+    /// <summary>
+    /// The choices stored on a profile row, with the pins in the member's order. Expects the pins loaded. A switched-off
+    /// section that no longer exists is left out, so saving the choices again doesn't fail on it.
+    /// </summary>
     public static ProfileDisplayChoices StoredChoices(MemberProfileEntity entity) =>
         new(
-            entity.HiddenSections,
+            entity.HiddenSections
+                .Where(s => PlatformActivityGroups.All.Contains(s, StringComparer.OrdinalIgnoreCase))
+                .ToList(),
             entity.HiddenActivityIds,
             entity.PinnedItems
                 .OrderBy(p => p.SortOrder)
@@ -220,7 +224,8 @@ public static class ProfileDisplay
             OtherActivities = Shown(PlatformActivityGroups.Other, profile.OtherActivities, a => a.ActivityId),
             PullRequests = Shown(PlatformActivityGroups.PullRequests, profile.PullRequests, p => p.ActivityId),
             Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
-            Codegarden = Shown(PlatformActivityGroups.Codegarden, profile.Codegarden, c => c.ActivityId),
+            // Codegardens attended are events: they go with the Events section.
+            Codegarden = Shown(PlatformActivityGroups.Meetups, profile.Codegarden, c => c.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
             ActivityCounts = profile.ActivityCounts?
                 .Where(c => !hiddenSections.Contains(ProfileActivityGraph.SectionOf(c.Key)))
@@ -275,9 +280,14 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Packages => profile.Packages
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Name, p.Url, p.Description, p.Date, null, null)),
+                // Codegardens attended are in the Events section too. They have no page to link to, so pinned one is a
+                // card without a link (the only item in the section that can be: a meet-up needs a page to be pinned).
                 PlatformActivityGroups.Meetups => profile.Meetups
                     .Where(m => m.ActivityId != null && m.Url != null)
-                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null)),
+                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null))
+                    .Concat(profile.Codegarden
+                        .Where(c => c.ActivityId != null)
+                        .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null))),
                 PlatformActivityGroups.Videos => profile.Videos
                     .Where(v => v.ActivityId != null)
                     .Select(v => new ProfileFeaturedItem(group, v.ActivityId!, v.Title, v.Url, v.Description, v.PublishedAt, null, null)),
@@ -290,10 +300,6 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Issues => profile.Issues
                     .Where(i => i.ActivityId != null)
                     .Select(i => new ProfileFeaturedItem(group, i.ActivityId!, i.Title, i.Url, null, i.Date, i.Repository, null)),
-                // No page to link to, so pinned it is a card without a link.
-                PlatformActivityGroups.Codegarden => profile.Codegarden
-                    .Where(c => c.ActivityId != null)
-                    .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null)),
                 PlatformActivityGroups.Other => profile.OtherActivities
                     .Where(a => a.ActivityId != null)
                     .Select(a => new ProfileFeaturedItem(group, a.ActivityId!, a.Title, a.Url, a.Description, a.Date, a.Kind, null)),
