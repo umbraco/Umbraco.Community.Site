@@ -122,7 +122,23 @@ public sealed class CommunityBlogsAggregator
             Excerpt: DecodeText(dto.Content),
             CoverImageUrl: string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl!.Trim(),
             PublishedAt: dto.PublishedAt,
-            Authors: MapAuthors(dto));
+            Authors: MapAuthors(dto),
+            Source: MapSource(dto.Source));
+    }
+
+    /// <summary>The shared blog the post comes from, or null when there's none or it has no name.</summary>
+    internal static CommunityBlogSource? MapSource(PublicPostSourceDto? dto)
+    {
+        var name = DecodeText(dto?.Name);
+        if (name is null)
+        {
+            return null;
+        }
+
+        return new CommunityBlogSource(
+            string.IsNullOrWhiteSpace(dto!.Id) ? null : dto.Id.Trim(),
+            name,
+            WebUrlOrNull(dto.Url));
     }
 
     /// <summary>
@@ -151,7 +167,7 @@ public sealed class CommunityBlogsAggregator
     }
 
     /// <summary>
-    /// The profile URL is rendered as a link, so only an absolute http(s) URL is kept (never e.g. a
+    /// Profile and source URLs are rendered as links, so only an absolute http(s) URL is kept (never e.g. a
     /// <c>javascript:</c> one).
     /// </summary>
     private static string? WebUrlOrNull(string? value)

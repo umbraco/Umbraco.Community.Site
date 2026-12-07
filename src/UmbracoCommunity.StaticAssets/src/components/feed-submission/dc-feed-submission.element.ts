@@ -252,6 +252,8 @@ export class FeedSubmissionElement extends LitElement {
     const excerpt = this.#excerpt(post.content);
     const authors = this.#authors(post);
     const authorNames = joinAuthorNames(authors.map((author) => author.name));
+    // The shared blog (e.g. 24 Days In Umbraco), as plain text: the preview card is one link.
+    const sourceName = post.source?.name?.trim();
     const coverPlaceholder = "/img/community-blogs/placeholder-cover.svg";
     const avatarPlaceholder = "/img/community-blogs/placeholder-avatar.svg";
     return html`
@@ -281,6 +283,10 @@ export class FeedSubmissionElement extends LitElement {
             ${when(
               authorNames,
               () => html`<span class="dc-community-blogs__author"><span>by ${authorNames}</span></span>`
+            )}
+            ${when(
+              sourceName,
+              () => html`<span class="dc-community-blogs__source"><span>in ${sourceName}</span></span>`
             )}
           </div>
         </div>

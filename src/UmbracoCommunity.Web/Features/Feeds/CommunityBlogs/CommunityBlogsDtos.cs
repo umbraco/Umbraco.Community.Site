@@ -10,7 +10,9 @@ public sealed record PostsResponseDto(
 /// <summary>
 /// A post from GET /v1/blog-posts (and the feed preview). <see cref="Author"/> is the first author;
 /// <see cref="Authors"/> lists every author in order. Older versions of the API only send
-/// <see cref="Author"/>, so <see cref="Authors"/> can be missing.
+/// <see cref="Author"/>, so <see cref="Authors"/> can be missing. <see cref="Source"/> is the shared
+/// blog the post was published on (e.g. 24 Days In Umbraco); null for a personal blog, and missing
+/// with older versions of the API.
 /// </summary>
 public sealed record PublicPostDto(
     string Id,
@@ -22,13 +24,20 @@ public sealed record PublicPostDto(
     string? CoverImageUrl,
     DateTimeOffset PublishedAt,
     PublicAuthorDto? Author,
-    IReadOnlyList<PublicAuthorDto>? Authors = null);
+    IReadOnlyList<PublicAuthorDto>? Authors = null,
+    PublicPostSourceDto? Source = null);
 
 public sealed record PublicAuthorDto(
     string? Name,
     string? ProfileUrl,
     string? AvatarUrl,
     string? Type);
+
+/// <summary>The shared or joint blog a post comes from, e.g. <c>{ "id": "24days", "name": "24 Days In Umbraco", "url": "https://24days.in/umbraco-cms/" }</c>.</summary>
+public sealed record PublicPostSourceDto(
+    string? Id,
+    string? Name,
+    string? Url);
 
 public sealed record PaginationDto(
     string? NextCursor,

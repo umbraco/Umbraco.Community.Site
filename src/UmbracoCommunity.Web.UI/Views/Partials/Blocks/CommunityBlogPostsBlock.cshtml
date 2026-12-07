@@ -81,6 +81,22 @@
         return names;
     }
 
+    // The source blog's name, linked to the blog when it has a URL (like an author's profile link).
+    IHtmlContent SourceName(CommunityBlogSource source)
+    {
+        if (string.IsNullOrEmpty(source.Url))
+        {
+            return new HtmlString(System.Net.WebUtility.HtmlEncode(source.Name));
+        }
+
+        var link = new TagBuilder("a");
+        link.Attributes["href"] = source.Url;
+        link.Attributes["target"] = "_blank";
+        link.Attributes["rel"] = "noopener noreferrer";
+        link.InnerHtml.Append(source.Name);
+        return link;
+    }
+
     // ImageSharp.Web requires a signed "hmac" query command for every processing request (see
     // Umbraco:CMS:Imaging:HMACSecretKey in appsettings.json) — unsigned resize commands 400.
     // Media-picker images get this for free via GetCropUrl(); these images are plain files under
@@ -177,6 +193,11 @@
                             @if (post.Authors.Count > 0)
                             {
                                 <span class="dc-community-blogs__author"><span>by @AuthorNames(post.Authors)</span></span>
+                            }
+                            @* The shared blog the post was published on (e.g. 24 Days In Umbraco), linked like the authors when it has a URL. *@
+                            @if (post.Source is not null)
+                            {
+                                <span class="dc-community-blogs__source"><span>in @SourceName(post.Source)</span></span>
                             }
                         </div>
                     </div>

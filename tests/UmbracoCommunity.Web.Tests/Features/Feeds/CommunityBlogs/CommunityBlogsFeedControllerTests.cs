@@ -53,4 +53,27 @@ public class CommunityBlogsFeedControllerTests
 
         doc.Descendants("item").Single().Elements(Dc + "creator").Should().BeEmpty();
     }
+    [Fact]
+    public void A_source_with_a_url_gets_a_source_element()
+    {
+        var post = Post("a", new CommunityBlogAuthor("Jane", null, null)) with
+        {
+            Source = new CommunityBlogSource("24days", "24 Days & <More> In Umbraco", "https://24days.in/umbraco-cms/?a=1&b=2"),
+        };
+
+        var source = RenderFeed(post).Descendants("item").Single().Elements("source").Single();
+
+        source.Value.Should().Be("24 Days & <More> In Umbraco");
+        source.Attribute("url")!.Value.Should().Be("https://24days.in/umbraco-cms/?a=1&b=2");
+    }
+
+    [Fact]
+    public void A_source_without_a_url_or_no_source_has_no_source_element()
+    {
+        var doc = RenderFeed(
+            Post("a") with { Source = new CommunityBlogSource(null, "Joint Blog", null) },
+            Post("b"));
+
+        doc.Descendants("item").Elements("source").Should().BeEmpty();
+    }
 }

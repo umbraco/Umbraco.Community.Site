@@ -12,6 +12,7 @@ public sealed class CommunityBlogsSearchIndexer : ICommunityBlogsIndexer
     public const string FieldTitle = "title";
     public const string FieldExcerpt = "excerpt";
     public const string FieldAuthor = "author";
+    public const string FieldSource = "source";
     public const string FieldUrl = "url";
     public const string FieldPublishedAt = "publishedAt";
 
@@ -34,6 +35,7 @@ public sealed class CommunityBlogsSearchIndexer : ICommunityBlogsIndexer
                 [FieldTitle] = [post.Title ?? string.Empty],
                 [FieldExcerpt] = [post.Excerpt ?? string.Empty],
                 [FieldAuthor] = post.Authors.Count > 0 ? post.Authors.Select(a => (object)a.Name).ToArray() : [string.Empty],
+                [FieldSource] = [post.Source?.Name ?? string.Empty],
                 [FieldUrl] = [post.Url ?? string.Empty],
                 [FieldPublishedAt] = [post.PublishedAt.UtcDateTime.ToString("o", CultureInfo.InvariantCulture)],
             };

@@ -45,6 +45,13 @@ public partial class CommunityBlogsFeedController : Controller
                 item.Add(new XElement(dc + "creator", author.Name));
             }
 
+            // The shared blog the post comes from. RSS 2.0's <source> requires the url attribute, so
+            // a source without a URL is left out.
+            if (post.Source is { Url: not null } source)
+            {
+                item.Add(new XElement("source", new XAttribute("url", source.Url), source.Name));
+            }
+
             if (!string.IsNullOrWhiteSpace(post.CoverImageUrl))
             {
                 var enclosureUrl = post.CoverImageUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)

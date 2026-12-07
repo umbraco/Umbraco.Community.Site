@@ -49,6 +49,18 @@ public class CommunityBlogsSearchIndexerTests
     }
 
     [Fact]
+    public void BuildValueSets_IndexesTheSourceName()
+    {
+        var post = new CommunityBlogPost("post-4", "Joint", "https://24days.in/a", null, null,
+            new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero), [],
+            new CommunityBlogSource("24days", "24 Days In Umbraco", null));
+
+        var vs = CommunityBlogsSearchIndexer.BuildValueSets(new CommunityBlogsData([post], DateTimeOffset.UtcNow)).Single();
+
+        Assert.Equal("24 Days In Umbraco", vs.Values[CommunityBlogsSearchIndexer.FieldSource].Single());
+    }
+
+    [Fact]
     public void BuildValueSets_NullOptionalFields_MapToEmptyStrings()
     {
         var post = new CommunityBlogPost(

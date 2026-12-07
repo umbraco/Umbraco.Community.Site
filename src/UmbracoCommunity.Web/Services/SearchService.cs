@@ -45,6 +45,7 @@ internal sealed class SearchService : ISearchService
         CommunityBlogsSearchIndexer.FieldTitle,
         CommunityBlogsSearchIndexer.FieldExcerpt,
         CommunityBlogsSearchIndexer.FieldAuthor,
+        CommunityBlogsSearchIndexer.FieldSource,
     };
     private static readonly string[] DocumentationSearchFields =
     {

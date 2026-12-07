@@ -432,6 +432,8 @@ public class CommunityBlogsServiceTests : IDisposable
         posts[0].AuthorNames.Should().Be("Jane Doe");
         posts[1].Authors.Should().BeEmpty();
         posts[1].AuthorName.Should().BeNull();
+        // Written before posts had a source, too.
+        posts.Should().OnlyContain(p => p.Source == null);
     }
 
     [Fact]
@@ -449,7 +451,8 @@ public class CommunityBlogsServiceTests : IDisposable
               "authors": [
                 { "name": "Bernadet Goey", "profileUrl": "https://24days.in/umbraco-cms/authors/bernadet-goey", "avatarUrl": null, "type": "person" },
                 { "name": "Dutch Umbraco Alliance", "profileUrl": null, "avatarUrl": null, "type": "person" }
-              ]
+              ],
+              "source": { "id": "24days", "name": "24 Days In Umbraco", "url": "https://24days.in/umbraco-cms/" }
             }
           ],
           "pagination": { "nextCursor": null, "hasMore": false }
@@ -472,6 +475,7 @@ public class CommunityBlogsServiceTests : IDisposable
         reread.Authors.Should().Equal(
             new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
             new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null));
+        reread.Source.Should().Be(new CommunityBlogSource("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/"));
     }
 
     private sealed class FakeSuppressedBlogPosts : ISuppressedBlogPosts

@@ -78,7 +78,8 @@
   border-radius: var(--cb-card-radius);
 }
 
-.dc-community-blogs__author a {
+.dc-community-blogs__author a,
+.dc-community-blogs__source a {
   position: relative;
   z-index: 1;
 }
@@ -176,9 +177,11 @@
   color: var(--color-dark-grey);
 }
 
-/* Dot separator between date and author, matching the blog cards. The date and authors flow as one
-   line of text, so a long list of authors wraps between names and the dot stays after the date. */
-.dc-community-blogs__author::before {
+/* Dot separator before the authors and the source blog, matching the blog cards. The date, authors
+   and source flow as one line of text, so a long list of authors wraps between names and each dot
+   stays after the part before it. */
+.dc-community-blogs__author::before,
+.dc-community-blogs__source::before {
   content: "·";
   margin-inline: 0.5rem;
   color: var(--color-dark-grey);

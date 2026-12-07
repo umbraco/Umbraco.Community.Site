@@ -296,4 +296,65 @@ public class CommunityBlogsAggregatorTests
 
         post.Authors.Single().ProfileUrl.Should().Be(expected);
     }
+    private static PublicPostDto WithSource(PublicPostSourceDto? source) =>
+        Dto(Author("Jane"), null) with { Source = source };
+
+    [Fact]
+    public void Map_keeps_the_source_blog()
+    {
+        var post = CommunityBlogsAggregator.Map(WithSource(
+            new PublicPostSourceDto("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/")))!;
+
+        post.Source.Should().Be(new CommunityBlogSource("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/"));
+    }
+
+    [Fact]
+    public void Map_has_no_source_for_a_personal_blog()
+    {
+        CommunityBlogsAggregator.Map(WithSource(null))!.Source.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void Map_drops_a_source_without_a_name(string? name)
+    {
+        CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto("24days", name, "https://24days.in/")))!
+            .Source.Should().BeNull();
+    }
+
+    [Fact]
+    public void Map_decodes_the_source_name()
+    {
+        CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto(null, " Tom &amp; Jerry's Blog ", null)))!
+            .Source.Should().Be(new CommunityBlogSource(null, "Tom & Jerry's Blog", null));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("/umbraco-cms/", null)]
+    [InlineData("ftp://24days.in/", null)]
+    [InlineData(" https://24days.in/umbraco-cms/ ", "https://24days.in/umbraco-cms/")]
+    public void Map_keeps_only_web_source_urls(string? url, string? expected)
+    {
+        var post = CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto("24days", "24 Days In Umbraco", url)))!;
+
+        post.Source!.Url.Should().Be(expected);
+    }
+
+    [Fact]
+    public void Source_is_read_from_the_api_json()
+    {
+        var json = """
+        {
+          "id": "1", "type": "blog_post", "title": "T", "url": "https://24days.in/a", "publishedAt": "2026-12-05T00:00:00Z",
+          "author": { "name": "Jane" },
+          "source": { "id": "24days", "name": "24 Days In Umbraco", "url": "https://24days.in/umbraco-cms/" }
+        }
+        """;
+        var dto = System.Text.Json.JsonSerializer.Deserialize<PublicPostDto>(json, CommunityBlogsJsonOptions.Default)!;
+
+        CommunityBlogsAggregator.Map(dto)!.Source!.Name.Should().Be("24 Days In Umbraco");
+    }
 }
