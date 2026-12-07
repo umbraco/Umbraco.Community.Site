@@ -23,6 +23,8 @@ public sealed record ProfileSlugResponse(string Slug);
 
 public sealed record UpdateProfileVisibilityRequest(bool Visible);
 
+public sealed record UpdateDirectoryListingRequest(bool Listed);
+
 public sealed record UpdateAvatarResponse(string AvatarUrl, bool HasCustomAvatar);
 
 /// <summary>Deletes the member's account. <c>Confirmation</c> is the GitHub handle the member typed to confirm it.</summary>

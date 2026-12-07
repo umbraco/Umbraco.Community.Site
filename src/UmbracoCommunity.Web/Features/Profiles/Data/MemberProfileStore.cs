@@ -42,17 +42,48 @@ public class MemberProfileStore
             .FirstOrDefaultAsync(p => p.GitHubHandle.ToLower() == handle.ToLower(), ct);
     }
 
-    /// <summary>The address and last change of every profile that finished onboarding and is shown, by address.</summary>
-    public async Task<IReadOnlyList<(string Slug, string Handle, DateTime UpdatedUtc)>> ListVisibleAsync(CancellationToken ct = default)
+    /// <summary>
+    /// Every profile that finished onboarding and is shown. With <paramref name="searchWords"/> (lower-case), only those
+    /// whose name, address, GitHub handle or headline contains every word; with <paramref name="memberKeys"/>, only those
+    /// members' profiles. Only the database part of the rule: list
+    /// profiles through <see cref="VisibleProfilesService"/>, which adds the tenant and member area checks.
+    /// </summary>
+    public async Task<IReadOnlyList<VisibleProfile>> ListVisibleAsync(
+        IReadOnlyList<string>? searchWords = null,
+        IReadOnlyCollection<Guid>? memberKeys = null,
+        CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
-        var rows = await context.MemberProfiles
+        var query = context.MemberProfiles
             .AsNoTracking()
-            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed)
-            .OrderBy(p => p.Slug)
-            .Select(p => new { p.Slug, p.GitHubHandle, p.UpdatedUtc })
+            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed);
+
+        if (memberKeys != null)
+        {
+            query = query.Where(p => memberKeys.Contains(p.MemberKey));
+        }
+
+        foreach (var word in searchWords ?? [])
+        {
+            query = query.Where(p =>
+                (p.DisplayNameOverride ?? p.DisplayName).ToLower().Contains(word)
+                || p.Slug.ToLower().Contains(word)
+                || p.GitHubHandle.ToLower().Contains(word)
+                || (p.Headline != null && p.Headline.ToLower().Contains(word)));
+        }
+
+        var rows = await query
+            .Select(p => new { p.MemberKey, p.GitHubHandle, p.Slug, p.DisplayName, p.DisplayNameOverride, p.Headline, p.AvatarMediaKey, p.UpdatedUtc, p.IsListedInDirectory })
             .ToListAsync(ct);
-        return [.. rows.Select(r => (r.Slug, r.GitHubHandle, r.UpdatedUtc))];
+        return [.. rows.Select(r => new VisibleProfile(
+            r.MemberKey,
+            r.GitHubHandle,
+            r.Slug,
+            ProfileText.Normalize(r.DisplayNameOverride) ?? r.DisplayName,
+            ProfileText.Normalize(r.Headline),
+            r.AvatarMediaKey,
+            r.UpdatedUtc,
+            r.IsListedInDirectory))];
     }
 
     /// <summary>
@@ -224,7 +255,7 @@ public class MemberProfileStore
         var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.Id == memberProfileId, ct);
         if (entity is not { PlatformLookupPaused: true }) return false;
 
-        // Not a change to what the profile shows, so UpdatedUtc (the sitemap's last change) stays.
+        // Not a change to what the profile shows, so UpdatedUtc (the profile's last change) stays.
         entity.PlatformLookupPaused = false;
         await context.SaveChangesAsync(ct);
         return true;
@@ -361,6 +392,22 @@ public class MemberProfileStore
         if (entity == null) return false;
 
         entity.IsProfileVisible = isVisible;
+        entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Lists the member's profile in the profile directory or keeps it out. Their profile stays as public as it is.
+    /// Returns false when the member has no profile row.
+    /// </summary>
+    public async Task<bool> SetListedInDirectoryAsync(Guid memberKey, bool isListed, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null) return false;
+
+        entity.IsListedInDirectory = isListed;
         entity.UpdatedUtc = DateTime.UtcNow;
         await context.SaveChangesAsync(ct);
         return true;

@@ -1,0 +1,21 @@
+{
+  "Name": "Community Directory Page",
+  "Alias": "CommunityDirectoryPage",
+  "File": "umb://template-file/CommunityDirectoryPage.cshtml",
+  "LayoutTemplate": "umb://template/f894a6c7db394547be53d62c3c411be1",
+  "Udi": "umb://template/01a2503a0fc47937873149b4b13adc59",
+  "Dependencies": [
+    {
+      "Udi": "umb://template-file/CommunityDirectoryPage.cshtml",
+      "Ordering": true,
+      "Mode": "Exist"
+    },
+    {
+      "Udi": "umb://template/f894a6c7db394547be53d62c3c411be1",
+      "Ordering": true,
+      "Mode": "Exist"
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.TemplateArtifact",
+  "__version": "19.0.0-rc1"
+}
