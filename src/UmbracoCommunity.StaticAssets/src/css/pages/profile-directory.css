@@ -71,36 +71,18 @@
   }
 }
 
-.profile-directory__filters {
+.profile-directory__actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--unit-sm);
+  justify-content: flex-end;
 }
 
-.profile-directory__checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--unit-xs);
-  min-height: 44px;
-  color: var(--color-dark);
-  cursor: pointer;
-
-  & input {
-    width: 1.25rem;
-    height: 1.25rem;
-    accent-color: var(--color-blue);
-  }
-}
-
-.profile-directory__filters .btn {
+.profile-directory__actions .btn {
   min-height: 44px;
   padding: 0 var(--unit);
 }
 
 /* While <dc-profile-directory> refreshes results as you type, the button is only needed without JavaScript. */
-dc-profile-directory.is-live .profile-directory__filters .btn {
+dc-profile-directory.is-live .profile-directory__actions {
   display: none;
 }
 

@@ -8,7 +8,6 @@ const markup = `
   <dc-profile-directory>
     <form method="get" action="/people/" data-directory-form>
       <input type="search" name="q" value="" />
-      <input type="checkbox" name="mvp" value="1" />
       <button type="submit">Search</button>
     </form>
     <p role="status" data-directory-status></p>
@@ -39,7 +38,6 @@ describe('dc-profile-directory', () => {
   })
 
   const search = () => container.querySelector<HTMLInputElement>('input[type="search"]')!
-  const mvp = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!
 
   it('marks itself live so the Search button can be hidden', () => {
     expect(element.classList.contains('is-live')).toBe(true)
@@ -50,11 +48,8 @@ describe('dc-profile-directory', () => {
     expect(element.url().pathname).toBe('/people/')
     expect(element.url().search).toBe('?q=ada')
 
-    mvp().checked = true
-    expect(element.url().search).toBe('?q=ada&mvp=1')
-
     search().value = ''
-    expect(element.url().search).toBe('?mvp=1')
+    expect(element.url().search).toBe('')
   })
 
   it('swaps in the fetched results, updates the address and announces the count', async () => {
@@ -87,15 +82,13 @@ describe('dc-profile-directory', () => {
     expect(String((fetch.mock.calls[0] as unknown[])[0])).toContain('q=ad')
   })
 
-  it('searches straight away when the MVP box changes or the form is submitted', () => {
+  it('searches straight away when the form is submitted', () => {
     const fetch = respondWith(results(''))
     vi.stubGlobal('fetch', fetch)
 
-    mvp().checked = true
-    mvp().dispatchEvent(new Event('change', { bubbles: true }))
     container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
 
-    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('loads the page normally when the fetch fails', async () => {

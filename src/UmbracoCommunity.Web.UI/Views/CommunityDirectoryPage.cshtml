@@ -2,7 +2,7 @@
 @using UmbracoCommunity.Web.Features.Profiles.ProfileDirectory
 @inherits UmbracoViewPage<CommunityDirectoryPageViewModel>
 @*
-    The profile directory. Search and the MVP filter are a plain GET form, so the page works without JavaScript;
+    The profile directory. Search is a plain GET form, so the page works without JavaScript;
     <dc-profile-directory> only refreshes the results as the visitor types. The element replaces what is inside
     [data-directory-results] with the same part of the page fetched for the new query, so keep that markup here.
 *@
@@ -10,23 +10,16 @@
     Layout = "Layout.cshtml";
     var query = Model.Query;
     var results = Model.Results;
-    var noProfilesAtAll = !Model.ListsProfiles || (results.Total == 0 && !query.IsFiltered);
+    var noProfilesAtAll = !Model.ListsProfiles || (results.Total == 0 && !query.HasSearch);
 
     string CountText()
     {
         if (results.Total == 0)
         {
-            return query.HasSearch
-                ? $"No one matches “{query.Search}”{(query.MvpOnly ? " among the MVPs" : "")}."
-                : "There are no MVPs to show yet.";
+            return $"No one matches “{query.Search}”.";
         }
 
         var people = results.Total == 1 ? "1 person" : $"{results.Total} people";
-        if (query.MvpOnly && !query.HasSearch)
-        {
-            return results.Total == 1 ? "1 MVP" : $"{results.Total} MVPs";
-        }
-
         return query.HasSearch ? $"{people} found for “{query.Search}”" : people;
     }
 }
@@ -38,7 +31,7 @@
     </header>
 
     <dc-profile-directory>
-        @if (!noProfilesAtAll || query.IsFiltered)
+        @if (!noProfilesAtAll || query.HasSearch)
         {
             <form method="get" action="@Model.BasePath" role="search" class="profile-directory__form" data-directory-form>
                 <div class="profile-directory__search">
@@ -50,11 +43,7 @@
                            maxlength="@ProfileDirectoryQuery.MaxSearchLength"
                            autocomplete="off" />
                 </div>
-                <div class="profile-directory__filters">
-                    <label class="profile-directory__checkbox">
-                        <input type="checkbox" name="@ProfileDirectoryQuery.MvpKey" value="1" checked="@query.MvpOnly" />
-                        Umbraco MVPs only
-                    </label>
+                <div class="profile-directory__actions">
                     <button type="submit" class="btn is-blue">Search</button>
                 </div>
             </form>

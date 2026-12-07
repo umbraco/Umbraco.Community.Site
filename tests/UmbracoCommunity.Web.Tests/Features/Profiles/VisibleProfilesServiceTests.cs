@@ -132,7 +132,7 @@ public class VisibleProfilesServiceTests : IDisposable
         var tenant = new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true);
 
         (await CreateService().ListAsync(tenant)).Should().BeEmpty();
-        (await CreateDirectory().GetPageAsync(tenant, ProfileDirectoryQuery.Parse(null, null, null))).Total.Should().Be(0);
+        (await CreateDirectory().GetPageAsync(tenant, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(0);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class VisibleProfilesServiceTests : IDisposable
         var signInOff = Community with { SignInEnabled = false };
 
         Handles(await CreateService().ListAsync(signInOff)).Should().Equal("early");
-        (await CreateDirectory().GetPageAsync(signInOff, ProfileDirectoryQuery.Parse(null, null, null))).Total.Should().Be(1);
+        (await CreateDirectory().GetPageAsync(signInOff, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(1);
 
         // With sign-in on, the member area is open to everyone.
         Handles(await CreateService().ListAsync(Community)).Should().BeEquivalentTo(["early", "closed"]);
@@ -211,7 +211,7 @@ public class VisibleProfilesServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task The_directory_filters_on_MVPs_past_and_current()
+    public async Task The_directory_lists_everyone_and_marks_past_and_current_MVPs()
     {
         await AddProfileAsync("current", "Current MVP");
         await AddProfileAsync("past", "Past MVP");
@@ -220,12 +220,15 @@ public class VisibleProfilesServiceTests : IDisposable
             new MvpYear(2025, [new MvpMember("Past", false, "", null, "past")]),
             new MvpYear(2026, [new MvpMember("Current", false, "", null, "current")]));
 
-        var page = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "1", null));
+        var page = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null));
 
-        page.Total.Should().Be(2);
-        page.Cards.Select(c => (c.Name, c.IsCurrentMvp)).Should().Equal(("Current MVP", true), ("Past MVP", false));
-        page.Cards[0].ProfileUrl.Should().Be("/profiles/current/");
-        page.Cards[0].AvatarUrl.Should().Be("https://github.com/current.png");
+        page.Total.Should().Be(3);
+        var cards = page.Cards.ToDictionary(c => c.Name);
+        cards["Current MVP"].Should().BeEquivalentTo(new { IsCurrentMvp = true, MvpYears = new[] { 2026 } });
+        cards["Past MVP"].Should().BeEquivalentTo(new { IsCurrentMvp = false, MvpYears = new[] { 2025 } });
+        cards["Never MVP"].MvpYears.Should().BeEmpty();
+        cards["Current MVP"].ProfileUrl.Should().Be("/profiles/current/");
+        cards["Current MVP"].AvatarUrl.Should().Be("https://github.com/current.png");
     }
 
     [Fact]
@@ -238,11 +241,11 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var directory = CreateDirectory();
 
-        var second = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null, "2"));
+        var second = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "2"));
         second.Should().BeEquivalentTo(new { Total = ProfileDirectoryService.PageSize + 2, Page = 2, PageCount = 2 });
         second.Cards.Select(c => c.Name).Should().Equal("Member 24", "Member 25");
 
-        var beyond = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null, "9"));
+        var beyond = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "9"));
         beyond.Page.Should().Be(2);
     }
 
@@ -257,13 +260,13 @@ public class VisibleProfilesServiceTests : IDisposable
         Handles(await CreateService().ListAsync(Community)).Should().BeEquivalentTo(["private", "listed"]);
 
         // ...but the directory leaves it out, from the cards and the count, also when searched for.
-        var page = await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null, null));
+        var page = await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null));
         page.Total.Should().Be(1);
         page.Cards.Select(c => c.Name).Should().Equal("Listed Person");
-        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse("private", null, null))).Total.Should().Be(0);
+        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse("private", null))).Total.Should().Be(0);
 
         await _store.SetListedInDirectoryAsync(unlisted, true);
-        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null, null))).Total.Should().Be(2);
+        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(2);
     }
 
     [Fact]
@@ -276,29 +279,29 @@ public class VisibleProfilesServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(null, null, null, "", false, 1)]
-    [InlineData("  ada  ", "1", "3", "ada", true, 3)]
-    [InlineData("ada", "on", "-2", "ada", true, 1)]
-    [InlineData("ada", "nope", "x", "ada", false, 1)]
-    public void Parses_the_query(string? q, string? mvp, string? page, string search, bool mvpOnly, int pageNumber)
+    [InlineData(null, null, "", 1)]
+    [InlineData("  ada  ", "3", "ada", 3)]
+    [InlineData("ada", "-2", "ada", 1)]
+    [InlineData("ada", "x", "ada", 1)]
+    public void Parses_the_query(string? q, string? page, string search, int pageNumber)
     {
-        ProfileDirectoryQuery.Parse(q, mvp, page).Should().Be(new ProfileDirectoryQuery(search, mvpOnly, pageNumber));
+        ProfileDirectoryQuery.Parse(q, page).Should().Be(new ProfileDirectoryQuery(search, pageNumber));
     }
 
     [Fact]
-    public void Page_links_keep_the_search_and_filter()
+    public void Page_links_keep_the_search()
     {
-        var query = ProfileDirectoryQuery.Parse("ada lovelace", "1", "2");
+        var query = ProfileDirectoryQuery.Parse("ada lovelace", "2");
 
-        query.QueryString(1).Should().Be("q=ada%20lovelace&mvp=1");
-        query.QueryString(3).Should().Be("q=ada%20lovelace&mvp=1&page=3");
-        ProfileDirectoryQuery.Parse(null, null, null).QueryString(1).Should().BeEmpty();
+        query.QueryString(1).Should().Be("q=ada%20lovelace");
+        query.QueryString(3).Should().Be("q=ada%20lovelace&page=3");
+        ProfileDirectoryQuery.Parse(null, null).QueryString(1).Should().BeEmpty();
     }
 
     [Fact]
     public void A_long_search_is_cut_short()
     {
-        ProfileDirectoryQuery.Parse(new string('a', 500), null, null).Search.Length.Should().Be(ProfileDirectoryQuery.MaxSearchLength);
+        ProfileDirectoryQuery.Parse(new string('a', 500), null).Search.Length.Should().Be(ProfileDirectoryQuery.MaxSearchLength);
         VisibleProfilesService.SearchWords("a b c d e f g").Should().HaveCount(VisibleProfilesService.MaxSearchWords);
     }
 }
