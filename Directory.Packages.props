@@ -15,8 +15,8 @@
     <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0-rc3" />
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0-rc3" />
     <!-- Umbraco Cloud & Deploy -->
-    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0-rc3" />
     <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0-rc1" />
     <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0-rc1" />
     <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0-rc1" />
@@ -27,7 +27,7 @@
     <PackageVersion Include="Umbraco.Forms.Core.Providers" Version="19.0.0-rc1" />
     <PackageVersion Include="Umbraco.Forms.Web" Version="19.0.0-rc1" />
     <PackageVersion Include="Umbraco.Forms.Deploy" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0-beta.3" />
+    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0-rc.1" />
     <!-- Umbraco AI -->
     <PackageVersion Include="Umbraco.AI" Version="19.0.0-rc.1" />
     <PackageVersion Include="Umbraco.AI.Agent" Version="19.0.0-rc.1" />

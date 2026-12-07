@@ -192,6 +192,68 @@ public class ProfileTimelineTests
     }
 
     [Fact]
+    public void A_Codegarden_attended_is_a_highlight_without_a_link()
+    {
+        var profile = Profile(blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2025, 6, 2), null)]) with
+        {
+            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", On(2025, 6, 11), "cg25")],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+        var codegarden = entries.Single(e => e.IsCodegarden);
+
+        codegarden.Group.Should().Be(PlatformActivityGroups.Meetups);
+        codegarden.Title.Should().Be("Attended Codegarden 2025");
+        codegarden.Meta.Should().Be("In person");
+        codegarden.Url.Should().BeNull();
+        codegarden.IconKey.Should().Be("codegarden");
+        ProfileTimelinePreviewService.WantsCard(codegarden).Should().BeFalse();
+        ProfileTimeline.IsShown(codegarden, null).Should().BeTrue();
+        ProfileTimeline.IsShown(codegarden, PlatformActivityGroups.Meetups).Should().BeTrue();
+        // In the Events section: no type of its own in the filter.
+        ProfileTimeline.Types(entries).Select(t => (t.Key, t.Label)).Should().Equal(
+            (PlatformActivityGroups.Blog, "Blog posts"), (PlatformActivityGroups.Meetups, "Events"));
+    }
+
+    [Fact]
+    public void Codegardens_and_meet_ups_share_the_Events_type_and_keep_their_own_icons()
+    {
+        var profile = Profile() with
+        {
+            Meetups = [new ProfileMeetup("Attended", "UmbLeeds", null, On(2025, 5, 2), "https://meetup.example/1", "m1")],
+            Codegarden = [new ProfileCodegarden("Codegarden 2025", "Online", On(2025, 6, 11), "cg25")],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+
+        entries.Select(e => (e.Group, e.IconKey)).Should().Equal(
+            (PlatformActivityGroups.Meetups, "codegarden"), (PlatformActivityGroups.Meetups, "meetup"));
+        ProfileTimeline.Types(entries).Should().ContainSingle().Which.Label.Should().Be("Events");
+    }
+
+    [Fact]
+    public void Codegarden_goes_with_the_Events_section_and_can_be_hidden_one_year_at_a_time()
+    {
+        var profile = Profile() with
+        {
+            Codegarden =
+            [
+                new ProfileCodegarden("Codegarden 2025", "Online", On(2025, 6, 11), "cg25"),
+                new ProfileCodegarden("Codegarden 2024", "In person", On(2024, 6, 12), "cg24"),
+            ],
+            ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.Meetups] = 1 },
+        };
+
+        ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["cg24"], []) })
+            .Codegarden.Select(c => c.ActivityId).Should().Equal("cg25");
+
+        // Switching the Events section off takes the Codegardens with it.
+        var switchedOff = ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Meetups], [], []) });
+        switchedOff.Codegarden.Should().BeEmpty();
+        switchedOff.ActivityCounts.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Switching_issues_off_also_drops_the_issue_comment_count()
     {
         var profile = Profile() with

@@ -35,9 +35,10 @@ public class BlogAnnouncementDetectorTests : IDisposable
         DateTimeOffset publishedAt,
         string title = "A Post",
         string? author = "Jane",
-        string url = "https://blog.example/a",
+        string? url = null,
         string? avatar = "https://cdn/a.png")
-        => new(id, title, url, "excerpt", "https://cdn/c.png", publishedAt, author, avatar, "https://profile/jane");
+        // Each post has its own URL unless a test says otherwise: a known URL under a new id is ignored.
+        => new(id, title, url ?? $"https://blog.example/{id}", "excerpt", "https://cdn/c.png", publishedAt, author, avatar, "https://profile/jane");
 
     [Fact]
     public async Task NewWithinWindow_DryRun_LeavesPendingAndRecordsDryRunAttempt()
@@ -103,6 +104,47 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await using var db = _factory.CreateDbContext();
         (await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Announced)).Should().Be(2);
         (await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Pending)).Should().Be(3);
+    }
+
+    [Fact]
+    public async Task MergedMultiAuthorPost_UnderAnAlreadyAnnouncedId_IsNotAnnouncedAgain()
+    {
+        const string url = "https://24days.in/umbraco-cms/2026/someone-should-organise/";
+        var firstAuthorsId = "d7f6ab2c-56f4-405e-b573-9a3a2d6f3512";
+        var secondAuthorsId = "06a42788-0000-4000-8000-000000000001";
+
+        // Before: the platform sent the post once per author, each under its own id (both rows
+        // tracked and announced by the site before it ignored a known URL under a new id).
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var detector = CreateDetector(announcer, new BlogAnnouncementsOptions { DryRun = false });
+        await detector.DetectAndAnnounceAsync(Data(Post(firstAuthorsId, Now.AddDays(-1), author: "Bernadet Goey", url: url)));
+        await detector.DetectAndAnnounceAsync(Data(Post(secondAuthorsId, Now.AddDays(-1), author: "Dutch Umbraco Alliance", url: url + "?split")));
+        announcer.Calls.Should().Be(2);
+
+        // After: one post under the first author's id, with every author.
+        await detector.DetectAndAnnounceAsync(Data(
+            Post(firstAuthorsId, Now.AddDays(-1), author: "Bernadet Goey & Dutch Umbraco Alliance", url: url)));
+
+        announcer.Calls.Should().Be(2);
+        await using var db = _factory.CreateDbContext();
+        var row = await db.AnnouncedBlogPosts.SingleAsync(p => p.PlatformPostId == Guid.Parse(firstAuthorsId));
+        row.Status.Should().Be(AnnouncementStatus.Announced);
+        row.AuthorName.Should().Be("Bernadet Goey & Dutch Umbraco Alliance");
+    }
+
+    [Fact]
+    public async Task KnownUrlUnderANewId_IsIgnored()
+    {
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var detector = CreateDetector(announcer, new BlogAnnouncementsOptions { DryRun = false });
+        await detector.DetectAndAnnounceAsync(Data(Post(Guid.NewGuid().ToString(), Now.AddDays(-1), author: "Jane", url: "https://blog.example/post/")));
+
+        // Same post (trailing slash aside), new id and a different author line, so a new fingerprint.
+        await detector.DetectAndAnnounceAsync(Data(Post(Guid.NewGuid().ToString(), Now.AddDays(-1), author: "Jane & Joe", url: "https://blog.example/post")));
+
+        announcer.Calls.Should().Be(1);
+        await using var db = _factory.CreateDbContext();
+        (await db.AnnouncedBlogPosts.CountAsync()).Should().Be(1);
     }
 
     [Fact]

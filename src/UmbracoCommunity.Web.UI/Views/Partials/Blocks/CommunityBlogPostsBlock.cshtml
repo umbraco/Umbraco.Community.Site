@@ -1,4 +1,6 @@
 @using System.Globalization
+@using Microsoft.AspNetCore.Html
+@using Microsoft.AspNetCore.Mvc.Rendering
 @using Microsoft.AspNetCore.WebUtilities
 @using SixLabors.ImageSharp.Web
 @using Umbraco.Cms.Core.Models.Blocks
@@ -54,6 +56,47 @@
         return string.IsNullOrEmpty(anchorId) ? url : url + "#" + anchorId;
     }
 
+    // "A", "A & B", "A, B & C": each name links to the author's profile when there is one, plain text otherwise.
+    // Built in code rather than markup so no stray whitespace lands before the commas.
+    IHtmlContent AuthorNames(IReadOnlyList<CommunityBlogAuthor> authors)
+    {
+        var names = new HtmlContentBuilder();
+        for (var i = 0; i < authors.Count; i++)
+        {
+            var author = authors[i];
+            names.Append(CommunityBlogAuthor.Separator(i, authors.Count));
+            if (string.IsNullOrEmpty(author.ProfileUrl))
+            {
+                names.Append(author.Name);
+                continue;
+            }
+
+            var link = new TagBuilder("a");
+            link.Attributes["href"] = author.ProfileUrl;
+            link.Attributes["target"] = "_blank";
+            link.Attributes["rel"] = "noopener noreferrer";
+            link.InnerHtml.Append(author.Name);
+            names.AppendHtml(link);
+        }
+        return names;
+    }
+
+    // The source blog's name, linked to the blog when it has a URL (like an author's profile link).
+    IHtmlContent SourceName(CommunityBlogSource source)
+    {
+        if (string.IsNullOrEmpty(source.Url))
+        {
+            return new HtmlString(System.Net.WebUtility.HtmlEncode(source.Name));
+        }
+
+        var link = new TagBuilder("a");
+        link.Attributes["href"] = source.Url;
+        link.Attributes["target"] = "_blank";
+        link.Attributes["rel"] = "noopener noreferrer";
+        link.InnerHtml.Append(source.Name);
+        return link;
+    }
+
     // ImageSharp.Web requires a signed "hmac" query command for every processing request (see
     // Umbraco:CMS:Imaging:HMACSecretKey in appsettings.json) — unsigned resize commands 400.
     // Media-picker images get this for free via GetCropUrl(); these images are plain files under
@@ -101,13 +144,44 @@
         <div class="dc-community-blogs__grid">
             @foreach (var post in result.Items)
             {
-                <a class="dc-community-blogs__card" href="@OutboundLinkTagger.WithUtm(post.Url, Context.Request.Host.Host)" target="_blank" rel="noopener noreferrer">
+                var postUrl = OutboundLinkTagger.WithUtm(post.Url, Context.Request.Host.Host);
+                <article class="dc-community-blogs__card">
                     <figure class="dc-community-blogs__media">
                         <img src="@(string.IsNullOrEmpty(post.CoverImageUrl) ? "/img/community-blogs/placeholder-cover.svg" : BuildSignedImageUrl(post.CoverImageUrl, "width=800&format=webp"))" alt="" loading="lazy" />
                     </figure>
+                    @* Decorative (the names are in the text below), so empty alt and aria-hidden. A single author looks as it
+                       always has, placeholder included; with several, up to MaxAvatars overlap, a missing avatar shows
+                       the author's initials, and any more authors are counted in a "+N" bubble. *@
+                    <div class="dc-community-blogs__avatars">
+                        @if (post.Authors.Count <= 1)
+                        {
+                            var avatarUrl = post.Authors.Count == 1 ? post.Authors[0].AvatarUrl : null;
+                            <img class="dc-community-blogs__avatar" src="@(string.IsNullOrEmpty(avatarUrl) ? "/img/community-blogs/placeholder-avatar.svg" : BuildSignedImageUrl(avatarUrl, "width=88&height=88&format=webp"))" alt="" loading="lazy" />
+                        }
+                        else
+                        {
+                            foreach (var author in post.Authors.Take(CommunityBlogAuthor.MaxAvatars))
+                            {
+                                if (string.IsNullOrEmpty(author.AvatarUrl))
+                                {
+                                    <span class="dc-community-blogs__avatar dc-community-blogs__avatar--text" aria-hidden="true">@author.Initials</span>
+                                }
+                                else
+                                {
+                                    <img class="dc-community-blogs__avatar" src="@BuildSignedImageUrl(author.AvatarUrl, "width=88&height=88&format=webp")" alt="" loading="lazy" />
+                                }
+                            }
+                            if (post.Authors.Count > CommunityBlogAuthor.MaxAvatars)
+                            {
+                                <span class="dc-community-blogs__avatar dc-community-blogs__avatar--text" aria-hidden="true">+@(post.Authors.Count - CommunityBlogAuthor.MaxAvatars)</span>
+                            }
+                        }
+                    </div>
                     <div class="dc-community-blogs__content">
-                        <img class="dc-community-blogs__avatar" src="@(string.IsNullOrEmpty(post.AuthorAvatarUrl) ? "/img/community-blogs/placeholder-avatar.svg" : BuildSignedImageUrl(post.AuthorAvatarUrl, "width=88&height=88&format=webp"))" alt="" loading="lazy" />
-                        <h3 class="dc-community-blogs__title">@post.Title</h3>
+                        @* The title link covers the whole card (::after), so the author links can sit beside it rather than inside a link. *@
+                        <h3 class="dc-community-blogs__title">
+                            <a class="dc-community-blogs__link no-link-animation" href="@postUrl" target="_blank" rel="noopener noreferrer">@post.Title</a>
+                        </h3>
                         @if (!string.IsNullOrEmpty(post.Excerpt))
                         {
                             <p class="dc-community-blogs__teaser">@post.Excerpt</p>
@@ -116,13 +190,18 @@
                             <time datetime="@post.PublishedAt.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
                                 @post.PublishedAt.ToString("d MMMM yyyy", CultureInfo.CurrentCulture)
                             </time>
-                            @if (!string.IsNullOrEmpty(post.AuthorName))
+                            @if (post.Authors.Count > 0)
                             {
-                                <span class="dc-community-blogs__author">by @post.AuthorName</span>
+                                <span class="dc-community-blogs__author"><span>by @AuthorNames(post.Authors)</span></span>
+                            }
+                            @* The shared blog the post was published on (e.g. 24 Days In Umbraco), linked like the authors when it has a URL. *@
+                            @if (post.Source is not null)
+                            {
+                                <span class="dc-community-blogs__source">Written for @SourceName(post.Source)</span>
                             }
                         </div>
                     </div>
-                </a>
+                </article>
             }
         </div>
 

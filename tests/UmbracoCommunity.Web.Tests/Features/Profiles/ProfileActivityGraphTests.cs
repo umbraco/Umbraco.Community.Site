@@ -168,4 +168,17 @@ public class ProfileActivityGraphTests
             new ProfileActivitySummaryItem(1, "issue opened", "issue"),
             new ProfileActivitySummaryItem(12, "issue comments", "comment"));
     }
+
+    [Fact]
+    public void Codegardens_attended_count_as_events()
+    {
+        var summary = ProfileActivityGraph.Summarise(
+            [
+                Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Meetups, On(2026, 6, 10)) with { IsCodegarden = true },
+                Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Meetups, On(2026, 5, 1)),
+            ],
+            Today);
+
+        summary.Should().Equal(new ProfileActivitySummaryItem(2, "events", "meetup"));
+    }
 }
