@@ -179,6 +179,26 @@ describe("ProfileVisibilityToggleElement", () => {
       await element.updateComplete;
     }
 
+    // As the account page renders it: Razor leaves the boolean attribute out when the member opted out.
+    async function mountFromMarkup(listedAttribute: string) {
+      const host = document.createElement("div");
+      host.innerHTML = `<dc-profile-visibility-toggle profile-visible="profile-visible" ${listedAttribute} directory-url="/people/"></dc-profile-visibility-toggle>`;
+      document.body.appendChild(host);
+      const element = host.querySelector<ProfileVisibilityToggleElement>("dc-profile-visibility-toggle")!;
+      await element.updateComplete;
+      return element;
+    }
+
+    it("is off after a reload when the member opted out (no attribute)", async () => {
+      const element = await mountFromMarkup("");
+      expect(listing(element)!.checked).toBe(false);
+    });
+
+    it("is on when the page says the member is listed", async () => {
+      const element = await mountFromMarkup('listed-in-directory="listed-in-directory"');
+      expect(listing(element)!.checked).toBe(true);
+    });
+
     it("isn't offered when the site has no directory", async () => {
       const element = await mountWithDirectory(true, true, "");
       expect(listing(element)).toBeNull();

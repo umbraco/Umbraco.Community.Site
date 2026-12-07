@@ -30,9 +30,13 @@ export class ProfileVisibilityToggleElement extends LitElement {
   @property({ attribute: "profile-url" })
   profileUrl = "";
 
-  /** Whether the member wants to be listed in the profile directory, as stored when the page rendered. */
+  /**
+   * Whether the member wants to be listed in the profile directory, as stored when the page rendered. False unless the
+   * attribute is there: Razor leaves a boolean attribute out when its value is false, so a default of true would show a
+   * member who opted out as listed again after a reload.
+   */
   @property({ type: Boolean, attribute: "listed-in-directory" })
-  listedInDirectory = true;
+  listedInDirectory = false;
 
   /** The tenant's profile directory page. Without it, the directory switch isn't shown. */
   @property({ attribute: "directory-url" })
@@ -42,7 +46,7 @@ export class ProfileVisibilityToggleElement extends LitElement {
   private _visible = false;
 
   @state()
-  private _listed = true;
+  private _listed = false;
 
   @state()
   private _savingListing = false;
