@@ -84,7 +84,7 @@ public sealed class PollBlogPostsAction : ActionBase<PollBlogPostsSettings, Poll
                 p.Excerpt,
                 p.CoverImageUrl,
                 p.PublishedAt,
-                p.AuthorName,
+                AuthorLine(p.AuthorNames, p.AuthorName),
                 p.AuthorAvatarUrl,
                 p.AuthorProfileUrl))
             .ToList();
@@ -93,6 +93,21 @@ public sealed class PollBlogPostsAction : ActionBase<PollBlogPostsSettings, Poll
 
         return Success(new PollBlogPostsOutput { Fetched = result.Fetched, New = result.New, Skipped = result.Skipped });
     }
+
+    /// <summary>
+    /// Discord's embed has one author slot, so a post with several authors is announced (and
+    /// tracked) under all their names joined ("A, B &amp; C", <c>authorNames</c>) with the first
+    /// author's avatar and profile link. A cache file written before posts had an author list
+    /// only has <c>authorName</c>. Capped to the tracking store's column length.
+    /// </summary>
+    internal static string? AuthorLine(string? authorNames, string? authorName)
+    {
+        var name = string.IsNullOrWhiteSpace(authorNames) ? authorName : authorNames;
+        return name is { Length: > MaxAuthorNameLength } ? name[..(MaxAuthorNameLength - 1)] + "…" : name;
+    }
+
+    /// <summary>Length of <c>AnnouncedBlogPost.AuthorName</c> in the tracking store.</summary>
+    private const int MaxAuthorNameLength = 512;
 
     /// <summary>Mirrors the JSON shape <c>CommunityBlogsService</c> writes to disk (i.e.
     /// <c>CommunityBlogsData</c>/<c>CommunityBlogPost</c> serialized with
@@ -109,5 +124,6 @@ public sealed class PollBlogPostsAction : ActionBase<PollBlogPostsSettings, Poll
         DateTimeOffset PublishedAt,
         string? AuthorName,
         string? AuthorAvatarUrl,
-        string? AuthorProfileUrl);
+        string? AuthorProfileUrl,
+        string? AuthorNames);
 }

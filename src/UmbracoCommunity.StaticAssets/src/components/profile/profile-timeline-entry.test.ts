@@ -47,6 +47,24 @@ describe("renderProfileTimelineEntry", () => {
     expect(unlinked.querySelector("div.community-profile__timeline-card--plain")).not.toBeNull();
   });
 
+  it("draws a Codegarden attended without a link, with its icon and how the member took part", () => {
+    const li = draw({
+      title: "Attended Codegarden 2025",
+      iconKey: "codegarden",
+      typeLabel: "Events",
+      url: null,
+      date: "2025-06-11T00:00:00Z",
+      meta: "In person",
+    });
+
+    expect(li.querySelector("a")).toBeNull();
+    expect(li.querySelector("div.community-profile__timeline-card--plain .community-profile__timeline-title")?.textContent).toBe(
+      "Attended Codegarden 2025"
+    );
+    expect(li.querySelector(".community-profile__timeline-card-placeholder svg")).not.toBeNull();
+    expect(li.querySelector(".community-profile__timeline-meta")?.textContent).toBe("11 Jun 2025 · In person");
+  });
+
   it("adds the extra content, classes and item id it is given", () => {
     const li = draw(
       { title: "A post", iconKey: "blog", typeLabel: "Blog posts" },
@@ -70,7 +88,7 @@ describe("timeline dates", () => {
 
 describe("profileKindIcon", () => {
   it("knows every key the Razor partial does, and nothing else", () => {
-    for (const key of ["package", "talk", "blog", "video", "forum", "reply", "solved", "other", "social", "meetup", "pullrequest", "issue", "comment", "review", "linkedin", "mastodon", "bluesky"]) {
+    for (const key of ["package", "talk", "blog", "video", "forum", "reply", "solved", "other", "social", "meetup", "pullrequest", "issue", "comment", "review", "codegarden", "linkedin", "mastodon", "bluesky"]) {
       expect(isProfileKindIconKey(key)).toBe(true);
     }
     expect(isProfileKindIconKey("unknown")).toBe(false);

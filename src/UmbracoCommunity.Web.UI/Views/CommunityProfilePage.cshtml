@@ -121,7 +121,15 @@ else
                                     @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", highlight.IconKey)
                                     @highlight.Kind
                                 </span>
-                                <a class="community-profile__highlight-title" href="@highlight.Url" target="_blank" rel="noopener">@highlight.Title</a>
+                                @if (!string.IsNullOrEmpty(highlight.Url))
+                                {
+                                    <a class="community-profile__highlight-title" href="@highlight.Url" target="_blank" rel="noopener">@highlight.Title</a>
+                                }
+                                else
+                                {
+                                    @* A Codegarden attended has no page to link to. *@
+                                    <span class="community-profile__highlight-title">@highlight.Title</span>
+                                }
                                 @if (!string.IsNullOrEmpty(highlight.Reason))
                                 {
                                     <p class="community-profile__highlight-reason">@highlight.Reason</p>

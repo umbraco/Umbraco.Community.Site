@@ -5,8 +5,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 
 /// <summary>
 /// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages, GitHub
-/// pull requests and issues, meet-ups, forum and social posts, and activity added by hand), newest first and grouped by month. Talks
-/// are not an activity section and stay out of it. A package with no known date is left out, since it can't be
+/// pull requests and issues, events (meet-ups and Codegardens attended), forum and social posts, and activity added by
+/// hand), newest first and grouped by month. Talks are not an activity section and stay out of it. A package with no known date is left out, since it can't be
 /// placed. Expects a profile that <see cref="ProfileDisplay.Apply"/> has already run on, so hidden sections and
 /// items are already gone.
 /// </summary>
@@ -96,6 +96,14 @@ public static class ProfileTimeline
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
             null)));
+
+        // A Codegarden attended is an event, in the Events section with the meet-ups, with a ticket for its icon. No link:
+        // it has no page of the member's own, so it is drawn as a plain card.
+        entries.AddRange(profile.Codegarden.Select(c => new ProfileTimelineEntry(
+            PlatformActivityGroups.Meetups, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)
+        {
+            IsCodegarden = true,
+        }));
 
         entries.AddRange(profile.ForumPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Forum,
@@ -262,7 +270,7 @@ public static class ProfileTimeline
 /// <summary>One item on the profile's timeline.</summary>
 /// <param name="Group">The activity section it comes from (see <see cref="PlatformActivityGroups"/>).</param>
 /// <param name="ActivityId">Its activity id, when it has one (what hidden, pinned and no-card items refer to).</param>
-/// <param name="Url">Where it links to. Null for a meet-up without a page.</param>
+/// <param name="Url">Where it links to. Null for a meet-up without a page, and for a Codegarden attended.</param>
 /// <param name="Meta">A short line of context, e.g. the blog it was posted on or the meet-up action.</param>
 /// <param name="ImageUrl">A picture already known for it (a video's thumbnail), at its address on its own site; only our stored copy is shown.</param>
 public sealed record ProfileTimelineEntry(
@@ -299,8 +307,11 @@ public sealed record ProfileTimelineEntry(
     /// <summary>True for an answer of the member's that was accepted as the solution of a forum topic.</summary>
     public bool IsSolution { get; init; }
 
-    /// <summary>The icon for the entry's section.</summary>
-    public string IconKey => IsSolution ? "solved" : ProfileTimeline.IconKey(Group);
+    /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
+    public bool IsCodegarden { get; init; }
+
+    /// <summary>The icon for the entry: its section's, except for an accepted answer and a Codegarden attended.</summary>
+    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : ProfileTimeline.IconKey(Group);
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>

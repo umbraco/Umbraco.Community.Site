@@ -164,6 +164,20 @@ public class ProfileFeaturedTests : IDisposable
     }
 
     [Fact]
+    public void A_pinned_Codegarden_is_an_event_with_its_own_label_and_icon()
+    {
+        var profile = Profile(featured:
+        [
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null),
+            Pinned(PlatformActivityGroups.Meetups, "m1", "/meetup"),
+        ]);
+
+        ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey, h.ImageLookup == null)).Should().Equal(
+            ("Codegarden", "codegarden", true),
+            ("Meet-up", "meetup", false));
+    }
+
+    [Fact]
     public void No_highlight_has_a_picture_before_it_is_resolved()
     {
         var profile = Profile(

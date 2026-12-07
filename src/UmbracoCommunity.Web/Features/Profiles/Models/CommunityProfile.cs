@@ -62,6 +62,9 @@ public sealed record CommunityProfile(
     /// <summary>Issues the member opened on Umbraco repositories on GitHub, newest first.</summary>
     public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
 
+    /// <summary>The Codegarden conferences the member attended, newest first, one per year.</summary>
+    public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+
     /// <summary>Activity the member added by hand that has no section of its own (a talk, a contribution, a podcast, anything else).</summary>
     public IReadOnlyList<ProfileOtherActivity> OtherActivities { get; init; } = [];
 
@@ -198,6 +201,23 @@ public sealed record ProfileGitHubItem(
     string? Repository,
     DateTimeOffset Date,
     string? ActivityId = null);
+
+/// <summary>
+/// A Codegarden the member attended. Shown as "Attended {EventName}" with <paramref name="Attendance"/> as its meta line.
+/// It has no page of its own to link to.
+/// </summary>
+/// <param name="EventName">The event, e.g. "Codegarden 2025".</param>
+/// <param name="Attendance">How they took part: "In person" or "Online"; null when the platform doesn't say.</param>
+/// <param name="Date">The event's first day.</param>
+public sealed record ProfileCodegarden(
+    string EventName,
+    string? Attendance,
+    DateTimeOffset Date,
+    string? ActivityId = null)
+{
+    /// <summary>What the timeline and Featured block show, e.g. "Attended Codegarden 2025".</summary>
+    public string Title => $"Attended {EventName}";
+}
 
 /// <summary>A piece of activity the member added by hand; <paramref name="Kind"/> says what it is (e.g. "Talk").</summary>
 public sealed record ProfileOtherActivity(

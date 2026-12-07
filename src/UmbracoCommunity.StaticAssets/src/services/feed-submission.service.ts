@@ -7,6 +7,13 @@ export interface FeedSubmissionAuthor {
   type?: string;
 }
 
+/** The shared or joint blog a post was published on, e.g. 24 Days In Umbraco. */
+export interface FeedSubmissionSource {
+  id?: string | null;
+  name?: string | null;
+  url?: string | null;
+}
+
 export interface FeedSubmissionPost {
   id: string;
   type: string;
@@ -16,7 +23,12 @@ export interface FeedSubmissionPost {
   content?: string;
   coverImageUrl?: string;
   publishedAt: string;
+  /** The first author. */
   author?: FeedSubmissionAuthor;
+  /** Every author, in order. Older versions of the API only send `author`. */
+  authors?: FeedSubmissionAuthor[] | null;
+  /** The shared blog the post comes from; null (or missing, with older versions of the API) for a personal blog. */
+  source?: FeedSubmissionSource | null;
 }
 
 export type FeedSubmissionStatus = "pending" | "already_exists" | "rejected";

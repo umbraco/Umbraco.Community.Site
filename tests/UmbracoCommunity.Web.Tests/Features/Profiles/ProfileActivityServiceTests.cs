@@ -489,7 +489,7 @@ public class ProfileActivityServiceTests
         await CreateService(client, new ProfileActivityOptions { ItemsPerSection = 3 }).EnrichAsync(Profile);
 
         client.RequestedLimits.Should().OnlyContain(l => l == 3);
-        client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin"]);
+        client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin", ProfileActivityService.CodegardenGroup]);
     }
 
     [Fact]
@@ -547,6 +547,68 @@ public class ProfileActivityServiceTests
         result.PullRequests.Should().BeEmpty();
         result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(0);
     }
+
+    [Fact]
+    public async Task Codegardens_attended_need_no_link_and_say_how_the_member_took_part()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
+        client.Activities[ProfileActivityService.CodegardenGroup] =
+        [
+            Codegarden("Codegarden 2025", now.AddMonths(-6), "event:attended:online", "Online"),
+            Codegarden("Codegarden 2024", now.AddMonths(-18), "event:attended:in_person", "In person"),
+            // Should the platform ever send the same event twice, being there in person wins.
+            Codegarden("Codegarden 2024", now.AddMonths(-18), "event:attended:online", "Online"),
+        ];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.Codegarden.Select(c => (c.Title, c.Attendance)).Should().Equal(
+            ("Attended Codegarden 2025", "Online"),
+            ("Attended Codegarden 2024", "In person"));
+        // Counted with the events: only 2025 is in the last 12 months.
+        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(1);
+        result.ActivityCounts.Should().NotContainKey(ProfileActivityService.CodegardenGroup);
+    }
+
+    [Fact]
+    public async Task A_failing_Codegarden_group_does_not_lose_the_rest_of_the_activity()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [ProfileActivityService.CodegardenGroup] };
+        client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.BlogPosts.Should().ContainSingle();
+        result.Codegarden.Should().BeEmpty();
+        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Other_sections_still_need_a_link()
+    {
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
+        client.Activities[PlatformActivityGroups.Blog] =
+            [new PlatformActivity("b1", "blog", "web", "No link", null, null, null, DateTimeOffset.UtcNow.AddDays(-1))];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        result.BlogPosts.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("event:attended:in_person", "Online", "In person")]
+    [InlineData("event:attended:online", null, "Online")]
+    [InlineData("event:attended", " Online ", "Online")]
+    [InlineData("event:attended", null, null)]
+    public void How_the_member_took_part_in_a_Codegarden_comes_from_the_type_else_the_summary(string type, string? summary, string? expected) =>
+        ProfileActivityService.CodegardenAttendance(
+            new PlatformActivity("c1", type, "codegarden", "Codegarden 2025", null, summary, null, DateTimeOffset.UtcNow))
+            .Should().Be(expected);
+
+    private static PlatformActivity Codegarden(string title, DateTimeOffset at, string type, string summary) =>
+        new(Guid.NewGuid().ToString(), type, "codegarden", title, null, summary, null, at);
 
     [Theory]
     [InlineData("https://github.com/umbraco/Umbraco-CMS/pull/123", "umbraco/Umbraco-CMS")]

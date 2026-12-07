@@ -44,6 +44,26 @@ public class DiscordWebhookAnnouncerTests
     }
 
     [Fact]
+    public void BuildBody_SeveralAuthors_UsesTheJoinedNamesAndLeavesOutAMissingProfileLink()
+    {
+        var root = BuildJson(Payload() with { AuthorName = "Bernadet Goey & Dutch Umbraco Alliance", AuthorProfileUrl = null });
+
+        var author = root.GetProperty("embeds")[0].GetProperty("author");
+        author.GetProperty("name").GetString().Should().Be("Bernadet Goey & Dutch Umbraco Alliance");
+        author.TryGetProperty("url", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void BuildBody_CutsAnAuthorLineLongerThanDiscordAllows()
+    {
+        var root = BuildJson(Payload() with { AuthorName = string.Join(", ", Enumerable.Repeat("Someone Long-Named", 30)) });
+
+        var name = root.GetProperty("embeds")[0].GetProperty("author").GetProperty("name").GetString()!;
+        name.Length.Should().Be(DiscordWebhookAnnouncer.MaxEmbedAuthorNameLength);
+        name.Should().EndWith("…");
+    }
+
+    [Fact]
     public void BuildBody_AlwaysSetsPerMessageUsername_EvenWithoutUsableAvatar()
     {
         var root = BuildJson(Payload(avatar: null));

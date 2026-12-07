@@ -1,6 +1,7 @@
 import { LitElement, html, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
+import { MAX_AUTHOR_AVATARS, authorInitials, joinAuthorNames } from "../../util/author-names.js";
 import {
   FeedSubmissionService,
   type FeedSubmissionPost,
@@ -211,11 +212,48 @@ export class FeedSubmissionElement extends LitElement {
     }
   }
 
+  // Decorative (the names are in the text). A single author looks as it always has, placeholder
+  // included; with several, up to MAX_AUTHOR_AVATARS overlap, a missing avatar shows initials, and
+  // any more authors are counted in a "+N" bubble. Mirrors CommunityBlogPostsBlock.cshtml.
+  #renderAvatars(authors: Array<{ name: string; avatarUrl?: string }>, placeholder: string): TemplateResult {
+    const image = (src: string) => html`<img
+      class="dc-community-blogs__avatar"
+      src=${src}
+      alt=""
+      loading="lazy"
+      @error=${(event: Event) => this.#onImageError(event, placeholder)}
+    />`;
+    const text = (value: string) =>
+      html`<span class="dc-community-blogs__avatar dc-community-blogs__avatar--text" aria-hidden="true">${value}</span>`;
+
+    if (authors.length <= 1) {
+      return image(authors[0]?.avatarUrl ?? placeholder);
+    }
+
+    const extra = authors.length - MAX_AUTHOR_AVATARS;
+    return html`${authors
+      .slice(0, MAX_AUTHOR_AVATARS)
+      .map((author) => (author.avatarUrl ? image(author.avatarUrl) : text(authorInitials(author.name))))}${extra > 0
+      ? text(`+${extra}`)
+      : null}`;
+  }
+
+  // Every named author, falling back to the single `author` when the API sends no list. The preview
+  // card is one link, so the names are plain text here (no profile links inside it).
+  #authors(post: FeedSubmissionPost): Array<{ name: string; avatarUrl?: string }> {
+    const source = post.authors?.length ? post.authors : post.author ? [post.author] : [];
+    return source
+      .filter((author) => author.name?.trim())
+      .map((author) => ({ name: author.name!.trim(), avatarUrl: author.avatarUrl ?? undefined }));
+  }
+
   #renderCard(post: FeedSubmissionPost): TemplateResult {
     const { iso, display } = this.#formatDate(post.publishedAt);
     const excerpt = this.#excerpt(post.content);
-    const authorName = post.author?.name;
-    const avatarUrl = post.author?.avatarUrl;
+    const authors = this.#authors(post);
+    const authorNames = joinAuthorNames(authors.map((author) => author.name));
+    // The shared blog (e.g. 24 Days In Umbraco), as plain text: the preview card is one link.
+    const sourceName = post.source?.name?.trim();
     const coverPlaceholder = "/img/community-blogs/placeholder-cover.svg";
     const avatarPlaceholder = "/img/community-blogs/placeholder-avatar.svg";
     return html`
@@ -233,14 +271,8 @@ export class FeedSubmissionElement extends LitElement {
             @error=${(event: Event) => this.#onImageError(event, coverPlaceholder)}
           />
         </figure>
+        <div class="dc-community-blogs__avatars">${this.#renderAvatars(authors, avatarPlaceholder)}</div>
         <div class="dc-community-blogs__content">
-          <img
-            class="dc-community-blogs__avatar"
-            src=${avatarUrl ?? avatarPlaceholder}
-            alt=""
-            loading="lazy"
-            @error=${(event: Event) => this.#onImageError(event, avatarPlaceholder)}
-          />
           <h3 class="dc-community-blogs__title">${post.title}</h3>
           ${when(
             excerpt,
@@ -249,8 +281,12 @@ export class FeedSubmissionElement extends LitElement {
           <div class="dc-community-blogs__meta">
             <time datetime=${iso}>${display}</time>
             ${when(
-              authorName,
-              () => html`<span class="dc-community-blogs__author">by ${authorName}</span>`
+              authorNames,
+              () => html`<span class="dc-community-blogs__author"><span>by ${authorNames}</span></span>`
+            )}
+            ${when(
+              sourceName,
+              () => html`<span class="dc-community-blogs__source">Written for ${sourceName}</span>`
             )}
           </div>
         </div>

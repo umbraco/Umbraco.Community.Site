@@ -34,7 +34,32 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         new(posts, DateTimeOffset.Parse("2026-06-15T10:00:00Z"));
 
     private static CommunityBlogPost Post(string id, string? cover, string? avatar) =>
-        new(id, "Title " + id, "https://blog.example/" + id, null, cover, DateTimeOffset.Parse("2026-06-01T00:00:00Z"), "Author", avatar, null);
+        new(id, "Title " + id, "https://blog.example/" + id, null, cover, DateTimeOffset.Parse("2026-06-01T00:00:00Z"),
+            [new CommunityBlogAuthor("Author", avatar, null)]);
+
+    [Fact]
+    public async Task Downloads_every_authors_avatar_and_keeps_missing_ones_null()
+    {
+        var d = Create(ImageResponder("image/png", new byte[] { 1, 2, 3 }));
+        var post = Post("1", null, null) with
+        {
+            Authors =
+            [
+                new CommunityBlogAuthor("Jane", "https://x/jane.png", "https://jane.example"),
+                new CommunityBlogAuthor("Joe", null, null),
+                new CommunityBlogAuthor("Kim", "https://x/kim.png", null),
+            ],
+        };
+
+        var result = await d.LocalizeAsync(DataWith(post), CancellationToken.None);
+
+        var authors = result.Posts.Single().Authors;
+        authors.Select(a => a.Name).Should().Equal("Jane", "Joe", "Kim");
+        authors[0].AvatarUrl.Should().StartWith("/community-blog-images/");
+        authors[0].ProfileUrl.Should().Be("https://jane.example");
+        authors[1].AvatarUrl.Should().BeNull();
+        authors[2].AvatarUrl.Should().StartWith("/community-blog-images/").And.NotBe(authors[0].AvatarUrl);
+    }
 
     [Fact]
     public async Task Downloads_cover_and_avatar_to_local_paths()

@@ -79,6 +79,15 @@ public sealed class DiscordWebhookAnnouncer : IDiscordAnnouncer
     internal const string WebhookUsername = "Community Blog Posts";
 
     /// <summary>
+    /// Discord rejects an embed whose author name is longer than this. A post with several authors
+    /// is announced under all their names, so a long list is cut short rather than failing.
+    /// </summary>
+    internal const int MaxEmbedAuthorNameLength = 256;
+
+    private static string Truncate(string value, int maxLength)
+        => value.Length <= maxLength ? value : value[..(maxLength - 1)] + "…";
+
+    /// <summary>
     /// Builds the Discord webhook body. The message identity is deliberately constant — the
     /// "Community Blog Posts" username plus the webhook's own configured avatar. Discord groups
     /// consecutive webhook messages sent within its ~7-minute window by username (invisible-char
@@ -95,7 +104,7 @@ public sealed class DiscordWebhookAnnouncer : IDiscordAnnouncer
 
         var embedAuthor = new Dictionary<string, object?>
         {
-            ["name"] = string.IsNullOrWhiteSpace(payload.AuthorName) ? "Umbraco Community" : payload.AuthorName,
+            ["name"] = string.IsNullOrWhiteSpace(payload.AuthorName) ? "Umbraco Community" : Truncate(payload.AuthorName, MaxEmbedAuthorNameLength),
         };
         if (avatar is not null)
         {
