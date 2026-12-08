@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -101,7 +100,7 @@ public class CommunityBlogsServiceTests : IDisposable
 
         await service.RefreshAsync();
 
-        service.GetData().Posts.Should().HaveCount(5);
+        Assert.Equal(5, service.GetData().Posts.Count);
     }
 
     [Fact]
@@ -113,11 +112,11 @@ public class CommunityBlogsServiceTests : IDisposable
 
         var page2 = service.GetPage(2, 2);
 
-        page2.Page.Should().Be(2);
-        page2.PageSize.Should().Be(2);
-        page2.TotalItems.Should().Be(5);
-        page2.TotalPages.Should().Be(3);
-        page2.Items.Select(p => p.Id).Should().Equal("3", "4");
+        Assert.Equal(2, page2.Page);
+        Assert.Equal(2, page2.PageSize);
+        Assert.Equal(5, page2.TotalItems);
+        Assert.Equal(3, page2.TotalPages);
+        Assert.Equal(new[] { "3", "4" }, page2.Items.Select(p => p.Id));
     }
 
     private static string MixedHostPosts() => """
@@ -148,12 +147,12 @@ public class CommunityBlogsServiceTests : IDisposable
         var page1 = service.GetPage(1, 2);
         var page2 = service.GetPage(2, 2);
 
-        page1.TotalItems.Should().Be(3);
-        page1.TotalPages.Should().Be(2);
-        page1.Items.Select(p => p.Id).Should().Equal("2", "4");
-        page2.Items.Select(p => p.Id).Should().Equal("5");
+        Assert.Equal(3, page1.TotalItems);
+        Assert.Equal(2, page1.TotalPages);
+        Assert.Equal(new[] { "2", "4" }, page1.Items.Select(p => p.Id));
+        Assert.Equal(new[] { "5" }, page2.Items.Select(p => p.Id));
         // The unfiltered data is untouched (feed/announcements still see everything).
-        service.GetData().Posts.Should().HaveCount(5);
+        Assert.Equal(5, service.GetData().Posts.Count);
     }
 
     [Fact]
@@ -165,8 +164,8 @@ public class CommunityBlogsServiceTests : IDisposable
 
         var page = service.GetPage(1, 10);
 
-        page.TotalItems.Should().Be(5);
-        service.IsExcludedFromListings("https://community.umbraco.com/blog/1").Should().BeFalse();
+        Assert.Equal(5, page.TotalItems);
+        Assert.False(service.IsExcludedFromListings("https://community.umbraco.com/blog/1"));
     }
 
     [Fact]
@@ -175,8 +174,8 @@ public class CommunityBlogsServiceTests : IDisposable
         var service = CreateService(ClientReturning(MixedHostPosts()),
             new CommunityBlogsOptions { ExcludedListingHosts = ["community.umbraco.com"] });
 
-        service.IsExcludedFromListings("https://WWW.community.umbraco.com/blog/1").Should().BeTrue();
-        service.IsExcludedFromListings("https://other.dev/2").Should().BeFalse();
+        Assert.True(service.IsExcludedFromListings("https://WWW.community.umbraco.com/blog/1"));
+        Assert.False(service.IsExcludedFromListings("https://other.dev/2"));
     }
 
     [Fact]
@@ -186,8 +185,8 @@ public class CommunityBlogsServiceTests : IDisposable
             new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" });
         await service.RefreshAsync();
 
-        service.GetPage(99, 2).Page.Should().Be(3);
-        service.GetPage(0, 2).Page.Should().Be(1);
+        Assert.Equal(3, service.GetPage(99, 2).Page);
+        Assert.Equal(1, service.GetPage(0, 2).Page);
     }
 
     [Fact]
@@ -196,7 +195,7 @@ public class CommunityBlogsServiceTests : IDisposable
         var service = CreateService(ClientReturning(FivePosts()),
             new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" });
 
-        service.GetData().Should().BeSameAs(CommunityBlogsData.Empty);
+        Assert.Same(CommunityBlogsData.Empty, service.GetData());
     }
 
     [Fact]
@@ -221,7 +220,7 @@ public class CommunityBlogsServiceTests : IDisposable
 
         await service2.RefreshAsync(); // fails -> must not wipe disk
 
-        service2.GetData().Posts.Should().HaveCount(5); // read back from disk
+        Assert.Equal(5, service2.GetData().Posts.Count); // read back from disk
     }
 
     [Fact]
@@ -233,11 +232,11 @@ public class CommunityBlogsServiceTests : IDisposable
 
         var page = service.GetPage(1, 12);
 
-        page.Items.Should().BeEmpty();
-        page.Page.Should().Be(1);
-        page.PageSize.Should().Be(12);
-        page.TotalItems.Should().Be(0);
-        page.TotalPages.Should().Be(0);
+        Assert.Empty(page.Items);
+        Assert.Equal(1, page.Page);
+        Assert.Equal(12, page.PageSize);
+        Assert.Equal(0, page.TotalItems);
+        Assert.Equal(0, page.TotalPages);
     }
 
     [Fact]
@@ -313,7 +312,7 @@ public class CommunityBlogsServiceTests : IDisposable
             suppressed: suppressed);
         await service.RefreshAsync();
 
-        service.GetData().Posts.Select(p => p.Id).Should().Equal(IdA, IdC, IdE);
+        Assert.Equal(new[] { IdA, IdC, IdE }, service.GetData().Posts.Select(p => p.Id));
     }
 
     [Fact]
@@ -328,10 +327,10 @@ public class CommunityBlogsServiceTests : IDisposable
         var page1 = service.GetPage(1, 2);
         var page2 = service.GetPage(2, 2);
 
-        page1.TotalItems.Should().Be(3);
-        page1.TotalPages.Should().Be(2);
-        page1.Items.Select(p => p.Id).Should().Equal(IdB, IdD);
-        page2.Items.Select(p => p.Id).Should().Equal(IdE);
+        Assert.Equal(3, page1.TotalItems);
+        Assert.Equal(2, page1.TotalPages);
+        Assert.Equal(new[] { IdB, IdD }, page1.Items.Select(p => p.Id));
+        Assert.Equal(new[] { IdE }, page2.Items.Select(p => p.Id));
     }
 
     [Fact]
@@ -350,10 +349,10 @@ public class CommunityBlogsServiceTests : IDisposable
 
         var page = service.GetPage(1, 10);
 
-        page.TotalItems.Should().Be(3);
-        page.Items.Select(p => p.Id).Should().Equal(IdC, IdD, IdE);
+        Assert.Equal(3, page.TotalItems);
+        Assert.Equal(new[] { IdC, IdD, IdE }, page.Items.Select(p => p.Id));
         // The RSS feed (GetData) keeps the excluded-host post but not the suppressed one.
-        service.GetData().Posts.Select(p => p.Id).Should().Equal(IdA, IdC, IdD, IdE);
+        Assert.Equal(new[] { IdA, IdC, IdD, IdE }, service.GetData().Posts.Select(p => p.Id));
     }
 
     [Fact]
@@ -364,12 +363,12 @@ public class CommunityBlogsServiceTests : IDisposable
             new CommunityBlogsOptions { ApiKey = "psk_test", ApiBaseUrl = "https://test.local/api/v1/" },
             suppressed: suppressed);
         await service.RefreshAsync();
-        service.GetData().Posts.Should().HaveCount(4);
+        Assert.Equal(4, service.GetData().Posts.Count);
 
         suppressed.Ids.Remove(Guid.Parse(IdC));
 
-        service.GetData().Posts.Should().HaveCount(5);
-        service.GetPage(1, 10).TotalItems.Should().Be(5);
+        Assert.Equal(5, service.GetData().Posts.Count);
+        Assert.Equal(5, service.GetPage(1, 10).TotalItems);
     }
 
     [Fact]
@@ -397,7 +396,7 @@ public class CommunityBlogsServiceTests : IDisposable
         var service = CreateService(ClientReturning(FiveGuidPosts()), new CommunityBlogsOptions(),
             suppressed: new FakeSuppressedBlogPosts(IdB));
 
-        service.IsSuppressed(postId).Should().Be(expected);
+        Assert.Equal(expected, service.IsSuppressed(postId));
     }
 
     private string CacheFilePath => Path.Combine(_tempRoot, "umbraco", "Data", "TEMP", "CommunityBlogsCache", "community-blogs.json");
@@ -427,13 +426,14 @@ public class CommunityBlogsServiceTests : IDisposable
 
         var posts = service.GetData().Posts;
 
-        posts.Should().HaveCount(2);
-        posts[0].Authors.Should().Equal(new CommunityBlogAuthor("Jane Doe", "/community-blog-images/jane.png", "https://jane.example"));
-        posts[0].AuthorNames.Should().Be("Jane Doe");
-        posts[1].Authors.Should().BeEmpty();
-        posts[1].AuthorName.Should().BeNull();
+        Assert.Equal(2, posts.Count);
+        Assert.Equal(new[] { new CommunityBlogAuthor("Jane Doe", "/community-blog-images/jane.png", "https://jane.example") }, posts[0].Authors);
+        Assert.Equal("Jane Doe", posts[0].AuthorNames);
+        Assert.Empty(posts[1].Authors);
+        Assert.Null(posts[1].AuthorName);
         // Written before posts had a source, too.
-        posts.Should().OnlyContain(p => p.Source == null);
+        Assert.NotEmpty(posts);
+        Assert.All(posts, p => Assert.Null(p.Source));
     }
 
     [Fact]
@@ -465,17 +465,21 @@ public class CommunityBlogsServiceTests : IDisposable
         // What other readers (the Blog Announcements poll, an older build) find in the file.
         using var file = System.Text.Json.JsonDocument.Parse(File.ReadAllText(CacheFilePath));
         var written = file.RootElement.GetProperty("posts")[0];
-        written.GetProperty("authors").GetArrayLength().Should().Be(2);
-        written.GetProperty("authorName").GetString().Should().Be("Bernadet Goey");
-        written.GetProperty("authorProfileUrl").GetString().Should().Be("https://24days.in/umbraco-cms/authors/bernadet-goey");
-        written.GetProperty("authorNames").GetString().Should().Be("Bernadet Goey & Dutch Umbraco Alliance");
+        Assert.Equal(2, written.GetProperty("authors").GetArrayLength());
+        Assert.Equal("Bernadet Goey", written.GetProperty("authorName").GetString());
+        Assert.Equal("https://24days.in/umbraco-cms/authors/bernadet-goey", written.GetProperty("authorProfileUrl").GetString());
+        Assert.Equal("Bernadet Goey & Dutch Umbraco Alliance", written.GetProperty("authorNames").GetString());
 
         // And a fresh service reads it back with both authors.
         var reread = CreateService(ClientReturning(json), new CommunityBlogsOptions()).GetData().Posts.Single();
-        reread.Authors.Should().Equal(
-            new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
-            new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null));
-        reread.Source.Should().Be(new CommunityBlogSource("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/"));
+        Assert.Equal(
+            new[]
+            {
+                new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
+                new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null),
+            },
+            reread.Authors);
+        Assert.Equal(new CommunityBlogSource("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/"), reread.Source);
     }
 
     private sealed class FakeSuppressedBlogPosts : ISuppressedBlogPosts

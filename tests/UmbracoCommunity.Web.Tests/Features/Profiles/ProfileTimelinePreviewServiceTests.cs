@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core.Cache;
@@ -71,11 +70,12 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
         var result = await service.AddCardsAsync([Entry("b1")], CancellationToken.None);
 
         var card = result.Single().Card;
-        card.Should().NotBeNull();
-        card!.ImageUrl.Should().StartWith($"/media/{ProfileTimelineImageStore.Folder}/").And.EndWith(".png");
-        card.Title.Should().Be("Title b1");
-        card.Description.Should().Be("What the page says it is");
-        _media.Files.Should().ContainSingle();
+        Assert.NotNull(card);
+        Assert.StartsWith($"/media/{ProfileTimelineImageStore.Folder}/", card!.ImageUrl);
+        Assert.EndsWith(".png", card.ImageUrl);
+        Assert.Equal("Title b1", card.Title);
+        Assert.Equal("What the page says it is", card.Description);
+        Assert.Single(_media.Files);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync([Entry("b1", description: "In the member's words")], CancellationToken.None);
 
-        result.Single().Card!.Description.Should().Be("In the member's words");
+        Assert.Equal("In the member's words", result.Single().Card!.Description);
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync([Entry("b1")], CancellationToken.None);
 
-        result.Single().Card.Should().BeNull();
+        Assert.Null(result.Single().Card);
     }
 
     [Fact]
@@ -105,8 +105,8 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync([Entry("v1", imageUrl: $"{Host}/thumb.png")], CancellationToken.None);
 
-        result.Single().Card!.ImageUrl.Should().StartWith($"/media/{ProfileTimelineImageStore.Folder}/");
-        handler.Requests.Should().ContainSingle().Which.AbsolutePath.Should().Be("/thumb.png");
+        Assert.StartsWith($"/media/{ProfileTimelineImageStore.Folder}/", result.Single().Card!.ImageUrl);
+        Assert.Equal("/thumb.png", Assert.Single(handler.Requests).AbsolutePath);
     }
 
     private const string OwnPicture = "/media/profile-activity/0123456789abcdef0123456789abcdef.png";
@@ -123,10 +123,12 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
             ],
             CancellationToken.None);
 
-        result.Should().OnlyContain(e => e.Card != null && e.Card.ImageUrl == OwnPicture);
-        result[0].Card!.Description.Should().Be("In the member's words");
-        result[1].Card!.Description.Should().BeNull("the page isn't read, so it offers no description");
-        handler.Requests.Should().BeEmpty();
+        Assert.NotEmpty(result);
+        Assert.All(result, e => Assert.True(e.Card != null && e.Card.ImageUrl == OwnPicture));
+        Assert.Equal("In the member's words", result[0].Card!.Description);
+        // The page isn't read, so it offers no description.
+        Assert.Null(result[1].Card!.Description);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -140,8 +142,9 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync(entries, CancellationToken.None);
 
-        result.Should().OnlyContain(e => e.Card != null);
-        Pages(handler).Should().Be(1);
+        Assert.NotEmpty(result);
+        Assert.All(result, e => Assert.True(e.Card != null));
+        Assert.Equal(1, Pages(handler));
     }
 
     [Fact]
@@ -153,8 +156,9 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
             [Entry("a", url: "http://93.184.216.34/a"), Entry("b", url: "https://10.0.0.5/b")],
             CancellationToken.None);
 
-        result.Should().OnlyContain(e => e.Card == null);
-        handler.Requests.Should().BeEmpty();
+        Assert.NotEmpty(result);
+        Assert.All(result, e => Assert.True(e.Card == null));
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -165,14 +169,19 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var first = await service.AddCardsAsync(entries, CancellationToken.None);
 
-        Pages(handler).Should().Be(ProfileTimelinePreviewService.MaxFetchesPerRender);
-        first.Take(ProfileTimelinePreviewService.MaxFetchesPerRender).Should().OnlyContain(e => e.Card != null);
-        first.Skip(ProfileTimelinePreviewService.MaxFetchesPerRender).Should().OnlyContain(e => e.Card == null);
+        Assert.Equal(ProfileTimelinePreviewService.MaxFetchesPerRender, Pages(handler));
+        var fetched = first.Take(ProfileTimelinePreviewService.MaxFetchesPerRender).ToList();
+        Assert.NotEmpty(fetched);
+        Assert.All(fetched, e => Assert.NotNull(e.Card));
+        var notFetched = first.Skip(ProfileTimelinePreviewService.MaxFetchesPerRender).ToList();
+        Assert.NotEmpty(notFetched);
+        Assert.All(notFetched, e => Assert.Null(e.Card));
 
         var second = await service.AddCardsAsync(entries, CancellationToken.None);
 
-        second.Should().OnlyContain(e => e.Card != null);
-        Pages(handler).Should().Be(entries.Count);
+        Assert.NotEmpty(second);
+        Assert.All(second, e => Assert.True(e.Card != null));
+        Assert.Equal(entries.Count, Pages(handler));
     }
 
     [Fact]
@@ -186,8 +195,8 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
         await service.AddCardsAsync(entries, CancellationToken.None);
         var again = await service.AddCardsAsync(entries, CancellationToken.None);
 
-        handler.Requests.Should().HaveCount(3);
-        again.Select(e => e.Card != null).Should().Equal(true, false);
+        Assert.Equal(3, handler.Requests.Count());
+        Assert.Equal(new[] { true, false }, again.Select(e => e.Card != null));
     }
 
     [Fact]
@@ -200,8 +209,8 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
         var (later, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
         var result = await later.AddCardsAsync([Entry("b1")], CancellationToken.None);
 
-        result.Single().Card.Should().Be(stored);
-        handler.Requests.Should().BeEmpty();
+        Assert.Equal(stored, result.Single().Card);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -211,7 +220,7 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync([Entry("b1")], CancellationToken.None);
 
-        result.Single().Card.Should().BeNull();
+        Assert.Null(result.Single().Card);
     }
 
     [Fact]
@@ -222,8 +231,8 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
 
         var result = await service.AddCardsAsync(entries, CancellationToken.None);
 
-        result.Select(e => e.ActivityId).Should().Equal("b1", "b2", "b3");
-        result.Select(e => e.Card != null).Should().Equal(true, false, true);
+        Assert.Equal(new[] { "b1", "b2", "b3" }, result.Select(e => e.ActivityId));
+        Assert.Equal(new[] { true, false, true }, result.Select(e => e.Card != null));
     }
 
     [Fact]
@@ -231,8 +240,8 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
     {
         var entry = Entry("b1", description: "Mine");
 
-        ProfileTimelinePreviewService.Card(entry, null, "Page").Should().BeNull();
-        ProfileTimelinePreviewService.Card(entry, "/media/x.png", "Page").Should().Be(new ProfileTimelineCard("/media/x.png", "Title b1", "Mine"));
+        Assert.Null(ProfileTimelinePreviewService.Card(entry, null, "Page"));
+        Assert.Equal(new ProfileTimelineCard("/media/x.png", "Title b1", "Mine"), ProfileTimelinePreviewService.Card(entry, "/media/x.png", "Page"));
     }
 
     [Fact]
@@ -240,7 +249,7 @@ public class ProfileTimelinePreviewServiceTests : IDisposable
     {
         var meetup = new ProfileTimelineEntry(PlatformActivityGroups.Meetups, "m1", "A meet-up", null, null, Now, null, null);
 
-        ProfileTimelinePreviewService.WantsCard(meetup).Should().BeFalse();
-        ProfileTimelinePreviewService.WantsCard(Entry("b1")).Should().BeTrue();
+        Assert.False(ProfileTimelinePreviewService.WantsCard(meetup));
+        Assert.True(ProfileTimelinePreviewService.WantsCard(Entry("b1")));
     }
 }

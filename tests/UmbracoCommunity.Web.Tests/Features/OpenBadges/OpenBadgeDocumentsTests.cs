@@ -1,5 +1,4 @@
 using System.Text.Json.Nodes;
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.OpenBadges.Configuration;
 using UmbracoCommunity.Web.Features.OpenBadges.Controllers;
 using UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
@@ -20,12 +19,12 @@ public class OpenBadgeDocumentsTests
     {
         var issuer = OpenBadgeDocuments.Issuer(BaseUri, new OpenBadgesOptions());
 
-        Text(issuer, "@context").Should().Be("https://w3id.org/openbadges/v2");
-        Text(issuer, "type").Should().Be("Issuer");
-        Text(issuer, "id").Should().Be("https://community.example/badges/issuer.json");
-        Text(issuer, "name").Should().Be("Umbraco Community");
-        Text(issuer, "url").Should().Be("https://community.example/");
-        issuer.ContainsKey("email").Should().BeFalse("no address is configured, so none is made up");
+        Assert.Equal("https://w3id.org/openbadges/v2", Text(issuer, "@context"));
+        Assert.Equal("Issuer", Text(issuer, "type"));
+        Assert.Equal("https://community.example/badges/issuer.json", Text(issuer, "id"));
+        Assert.Equal("Umbraco Community", Text(issuer, "name"));
+        Assert.Equal("https://community.example/", Text(issuer, "url"));
+        Assert.False(issuer.ContainsKey("email"), "no address is configured, so none is made up");
     }
 
     [Fact]
@@ -33,8 +32,8 @@ public class OpenBadgeDocumentsTests
     {
         var issuer = OpenBadgeDocuments.Issuer(BaseUri, new OpenBadgesOptions { IssuerUrl = "https://umbraco.example", IssuerEmail = "badges@umbraco.example" });
 
-        Text(issuer, "url").Should().Be("https://umbraco.example");
-        Text(issuer, "email").Should().Be("badges@umbraco.example");
+        Assert.Equal("https://umbraco.example", Text(issuer, "url"));
+        Assert.Equal("badges@umbraco.example", Text(issuer, "email"));
     }
 
     [Fact]
@@ -42,14 +41,14 @@ public class OpenBadgeDocumentsTests
     {
         var badge = OpenBadgeDocuments.MvpBadgeClass(BaseUri, 2026, new OpenBadgesOptions());
 
-        Text(badge, "@context").Should().Be("https://w3id.org/openbadges/v2");
-        Text(badge, "type").Should().Be("BadgeClass");
-        Text(badge, "id").Should().Be("https://community.example/badges/mvp/2026.json");
-        Text(badge, "name").Should().Be("Umbraco MVP 2026");
-        Text(badge, "description").Should().NotBeNullOrWhiteSpace();
-        Text(badge, "image").Should().Be("https://community.example/badges/mvp/2026.png");
-        Text(badge["criteria"]!.AsObject(), "narrative").Should().NotBeNullOrWhiteSpace();
-        Text(badge, "issuer").Should().Be("https://community.example/badges/issuer.json");
+        Assert.Equal("https://w3id.org/openbadges/v2", Text(badge, "@context"));
+        Assert.Equal("BadgeClass", Text(badge, "type"));
+        Assert.Equal("https://community.example/badges/mvp/2026.json", Text(badge, "id"));
+        Assert.Equal("Umbraco MVP 2026", Text(badge, "name"));
+        Assert.False(string.IsNullOrWhiteSpace(Text(badge, "description")));
+        Assert.Equal("https://community.example/badges/mvp/2026.png", Text(badge, "image"));
+        Assert.False(string.IsNullOrWhiteSpace(Text(badge["criteria"]!.AsObject(), "narrative")));
+        Assert.Equal("https://community.example/badges/issuer.json", Text(badge, "issuer"));
     }
 
     [Fact]
@@ -57,35 +56,35 @@ public class OpenBadgeDocumentsTests
     {
         var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), ProfileUrl, new OpenBadgesOptions());
 
-        Text(assertion, "@context").Should().Be("https://w3id.org/openbadges/v2");
-        Text(assertion, "type").Should().Be("Assertion");
-        Text(assertion, "id").Should().Be("https://community.example/badges/assertions/abc.json");
-        Text(assertion, "badge").Should().Be("https://community.example/badges/mvp/2026.json");
+        Assert.Equal("https://w3id.org/openbadges/v2", Text(assertion, "@context"));
+        Assert.Equal("Assertion", Text(assertion, "type"));
+        Assert.Equal("https://community.example/badges/assertions/abc.json", Text(assertion, "id"));
+        Assert.Equal("https://community.example/badges/mvp/2026.json", Text(assertion, "badge"));
 
         var recipient = assertion["recipient"]!.AsObject();
-        Text(recipient, "type").Should().Be("email");
-        recipient["hashed"]!.GetValue<bool>().Should().BeTrue();
-        Text(recipient, "salt").Should().Be("abc123");
-        Text(recipient, "identity").Should().Be(SessionizeExampleIdentity);
+        Assert.Equal("email", Text(recipient, "type"));
+        Assert.True(recipient["hashed"]!.GetValue<bool>());
+        Assert.Equal("abc123", Text(recipient, "salt"));
+        Assert.Equal(SessionizeExampleIdentity, Text(recipient, "identity"));
 
-        Text(assertion, "evidence").Should().Be(ProfileUrl);
-        Text(assertion["verification"]!.AsObject(), "type").Should().Be("HostedBadge");
-        Text(assertion, "issuedOn").Should().Be("2026-06-01T00:00:00Z");
-        assertion.ContainsKey("expires").Should().BeFalse();
+        Assert.Equal(ProfileUrl, Text(assertion, "evidence"));
+        Assert.Equal("HostedBadge", Text(assertion["verification"]!.AsObject(), "type"));
+        Assert.Equal("2026-06-01T00:00:00Z", Text(assertion, "issuedOn"));
+        Assert.False(assertion.ContainsKey("expires"));
     }
 
     [Theory]
     [InlineData("support@sessionize.com")]
     [InlineData("  Support@Sessionize.COM ")]
     public void The_email_hash_matches_sessionizes_example_whatever_the_case(string email) =>
-        OpenBadgeRecipient.ForEmail(email, "abc123").Identity.Should().Be(SessionizeExampleIdentity);
+        Assert.Equal(SessionizeExampleIdentity, OpenBadgeRecipient.ForEmail(email, "abc123").Identity);
 
     [Fact]
     public void Without_a_profile_page_the_assertion_has_no_evidence()
     {
         var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), null, new OpenBadgesOptions());
 
-        assertion.ContainsKey("evidence").Should().BeFalse();
+        Assert.False(assertion.ContainsKey("evidence"));
     }
 
     [Fact]
@@ -94,8 +93,8 @@ public class OpenBadgeDocumentsTests
         var assertion = OpenBadgeDocuments.MvpAssertion(BaseUri, "abc", 2026, OpenBadgeRecipient.ForEmail("support@sessionize.com", "abc123"), ProfileUrl, new OpenBadgesOptions());
         var issuer = OpenBadgeDocuments.Issuer(BaseUri, new OpenBadgesOptions());
 
-        new Uri(Text(assertion, "id")!).GetLeftPart(UriPartial.Authority)
-            .Should().Be(new Uri(Text(issuer, "id")!).GetLeftPart(UriPartial.Authority));
+        Assert.Equal(new Uri(Text(issuer, "id")!).GetLeftPart(UriPartial.Authority),
+            new Uri(Text(assertion, "id")!).GetLeftPart(UriPartial.Authority));
     }
 
     [Theory]
@@ -105,7 +104,7 @@ public class OpenBadgeDocumentsTests
     [InlineData("application/ld+json, application/json;q=0.9", "application/ld+json")]
     [InlineData("application/json", "application/json")]
     public void Json_ld_is_served_unless_only_plain_json_is_accepted(string? accept, string expected) =>
-        OpenBadgesController.PreferredJsonContentType(accept).Should().Be(expected);
+        Assert.Equal(expected, OpenBadgesController.PreferredJsonContentType(accept));
 
     private static string? Text(JsonObject json, string property) => json[property]?.GetValue<string>();
 }

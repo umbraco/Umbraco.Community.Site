@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -152,7 +151,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
         new(hiddenSections ?? [], hiddenItemIds ?? [], pins ?? []);
 
     private static ProfileDisplayChoicesResponse Saved(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileDisplayChoicesResponse>().Subject;
+        Assert.IsType<ProfileDisplayChoicesResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
     public async Task A_new_profile_shows_everything()
@@ -161,10 +160,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var profile = await PublicProfileAsync();
 
-        profile.BlogPosts.Should().HaveCount(2);
-        profile.Videos.Should().HaveCount(1);
-        profile.Packages.Should().HaveCount(1);
-        profile.FeaturedItems.Should().BeEmpty();
+        Assert.Equal(2, profile.BlogPosts.Count());
+        Assert.Single(profile.Videos);
+        Assert.Single(profile.Packages);
+        Assert.Empty(profile.FeaturedItems);
     }
 
     [Fact]
@@ -174,8 +173,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var saved = Saved(await CreateController().Update(Choices(hiddenItemIds: ["b1"]), default));
 
-        saved.HiddenItemIds.Should().Equal("b1");
-        (await PublicProfileAsync()).BlogPosts.Select(p => p.Title).Should().Equal("Second post");
+        Assert.Equal(new[] { "b1" }, saved.HiddenItemIds);
+        Assert.Equal(new[] { "Second post" }, (await PublicProfileAsync()).BlogPosts.Select(p => p.Title));
     }
 
     [Fact]
@@ -187,10 +186,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var saved = Saved(await controller.Update(Choices(hiddenItemIds: ["v1"]), default));
 
-        saved.HiddenItemIds.Should().Equal("v1");
+        Assert.Equal(new[] { "v1" }, saved.HiddenItemIds);
         var profile = await PublicProfileAsync();
-        profile.BlogPosts.Select(p => p.Title).Should().Equal("First post", "Second post");
-        profile.Videos.Should().BeEmpty();
+        Assert.Equal(new[] { "First post", "Second post" }, profile.BlogPosts.Select(p => p.Title));
+        Assert.Empty(profile.Videos);
     }
 
     [Fact]
@@ -200,10 +199,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var controller = CreateController();
 
         await controller.Update(Choices(hiddenSections: [PlatformActivityGroups.Blog]), default);
-        (await PublicProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Empty((await PublicProfileAsync()).BlogPosts);
 
         await controller.Update(Choices(), default);
-        (await PublicProfileAsync()).BlogPosts.Should().HaveCount(2);
+        Assert.Equal(2, (await PublicProfileAsync()).BlogPosts.Count());
     }
 
     [Fact]
@@ -215,11 +214,9 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("v1", "My first talk recording"), new UpdateProfilePinRequest("b2", null)]),
             default));
 
-        saved.Pins.Should().Equal(new ProfilePinResponse("v1", "My first talk recording", "A video"), new ProfilePinResponse("b2", null, "Second post"));
+        Assert.Equal(new[] { new ProfilePinResponse("v1", "My first talk recording", "A video"), new ProfilePinResponse("b2", null, "Second post") }, saved.Pins);
         var featured = (await PublicProfileAsync()).FeaturedItems;
-        featured.Select(i => (i.ActivityId, i.Title, i.Reason)).Should().Equal(
-            ("v1", "A video", "My first talk recording"),
-            ("b2", "Second post", null));
+        Assert.Equal(new[] { ("v1", "A video", "My first talk recording"), ("b2", "Second post", null) }, featured.Select(i => (i.ActivityId, i.Title, i.Reason)));
     }
 
     [Fact]
@@ -241,8 +238,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
             new UpdateProfilePinRequest("v1", "Two"),
         ]), default));
 
-        saved.Pins.Select(p => p.Id).Should().Equal("p1", "b1", "v1");
-        (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId).Should().Equal("p1", "b1", "v1");
+        Assert.Equal(new[] { "p1", "b1", "v1" }, saved.Pins.Select(p => p.Id));
+        Assert.Equal(new[] { "p1", "b1", "v1" }, (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -254,7 +251,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await controller.Update(Choices(pins: [new UpdateProfilePinRequest("v1", null)]), default);
 
-        (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId).Should().Equal("v1");
+        Assert.Equal(new[] { "v1" }, (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -264,8 +261,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("b2", "Proud")]), default);
 
-        var pin = (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().ContainSingle().Subject;
-        pin.Should().BeEquivalentTo(new
+        var pin = Assert.Single((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
+        Assert.Equivalent(new
         {
             ActivityId = "b2",
             Reason = "Proud",
@@ -274,7 +271,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Url = $"{Host}/b2",
             DateUtc = Now.UtcDateTime,
             Source = "web",
-        });
+        }, pin);
     }
 
     [Fact]
@@ -286,10 +283,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         _activity[PlatformActivityGroups.Blog] = [At("b3", "Newer post"), At("b2", "Second post")];
 
         var profile = await PublicProfileAsync();
-        profile.BlogPosts.Select(p => p.Title).Should().Equal("Newer post", "Second post");
-        profile.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Url, i.Reason)).Should().Equal(
+        Assert.Equal(new[] { "Newer post", "Second post" }, profile.BlogPosts.Select(p => p.Title));
+        Assert.Equal(new (string, string, string?, string?)[]
+        {
             ("b1", "First post", $"{Host}/b1", "Proud"),
-            ("v1", "A video", $"{Host}/v1", null));
+            ("v1", "A video", $"{Host}/v1", null),
+        }, profile.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Url, i.Reason)));
     }
 
     [Fact]
@@ -303,10 +302,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("v1", null), new UpdateProfilePinRequest("b1", "Still proud")]),
             default));
 
-        saved.Pins.Should().Equal(new ProfilePinResponse("v1", null, "A video"), new ProfilePinResponse("b1", "Still proud", "First post"));
-        (await PublicProfileAsync()).FeaturedItems.Select(i => (i.Title, i.Reason)).Should().Equal(
-            ("A video", null),
-            ("First post", "Still proud"));
+        Assert.Equal(new[] { new ProfilePinResponse("v1", null, "A video"), new ProfilePinResponse("b1", "Still proud", "First post") }, saved.Pins);
+        Assert.Equal(new[] { ("A video", null), ("First post", "Still proud") }, (await PublicProfileAsync()).FeaturedItems.Select(i => (i.Title, i.Reason)));
     }
 
     [Fact]
@@ -317,7 +314,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         _activity[PlatformActivityGroups.Blog] = [At("b1", "First post, renamed")];
 
-        (await PublicProfileAsync()).FeaturedItems.Should().ContainSingle().Which.Title.Should().Be("First post, renamed");
+        Assert.Equal("First post, renamed", Assert.Single((await PublicProfileAsync()).FeaturedItems).Title);
     }
 
     [Fact]
@@ -327,8 +324,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("unknown", null)]), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
     }
 
     [Fact]
@@ -338,11 +335,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("b1", "Proud")]), default);
         _activity[PlatformActivityGroups.Blog] = [At("b2", "Second post")];
 
-        var response = (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
 
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id).Should().Equal("b2");
-        response.Choices.Pins.Should().Equal(new ProfilePinResponse("b1", "Proud", "First post"));
+        Assert.Equal(new[] { "b2" }, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id));
+        Assert.Equal(new[] { new ProfilePinResponse("b1", "Proud", "First post") }, response.Choices.Pins);
     }
 
     [Fact]
@@ -353,8 +349,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(pins: pins), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
     }
 
     [Fact]
@@ -366,7 +362,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("b1", new string('a', ProfileDisplay.MaxPinReasonLength + 1))]),
             default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -376,7 +372,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController(signedIn: false).Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(result);
     }
 
     [Fact]
@@ -386,8 +382,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController(inEarlyAccess: false).Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds.Should().BeEmpty();
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds);
     }
 
     [Fact]
@@ -397,7 +393,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController(inEarlyAccess: false).Get(default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]
@@ -410,7 +406,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -420,15 +416,14 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var controller = CreateController();
         await controller.Update(Choices(hiddenSections: [PlatformActivityGroups.Videos], hiddenItemIds: ["b1"], pins: [new UpdateProfilePinRequest("p1", "Proud")]), default);
 
-        var response = (await controller.Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await controller.Get(default)).Value);
 
-        response.Sections.Select(s => s.Key).Should().Equal(PlatformActivityGroups.All);
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id).Should().Equal("b1", "b2");
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Should().ContainSingle();
-        response.Choices.HiddenSections.Should().Equal(PlatformActivityGroups.Videos);
-        response.Choices.HiddenItemIds.Should().Equal("b1");
-        response.Choices.Pins.Should().Equal(new ProfilePinResponse("p1", "Proud", "A package"));
+        Assert.Equal(PlatformActivityGroups.All, response.Sections.Select(s => s.Key));
+        Assert.Equal(new[] { "b1", "b2" }, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id));
+        Assert.Single(response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items);
+        Assert.Equal(new[] { PlatformActivityGroups.Videos }, response.Choices.HiddenSections);
+        Assert.Equal(new[] { "b1" }, response.Choices.HiddenItemIds);
+        Assert.Equal(new[] { new ProfilePinResponse("p1", "Proud", "A package") }, response.Choices.Pins);
     }
 
     [Fact]
@@ -438,7 +433,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Get(default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -458,13 +453,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         }
 
         var entity = await _store.GetByMemberKeyAsync(_memberKey);
-        entity!.HiddenActivityIds.Should().Equal("b1");
-        ProfileDisplay.StoredChoices(entity).HiddenActivityIds.Should().Equal("b1");
+        Assert.Equal(new[] { "b1" }, entity!.HiddenActivityIds);
+        Assert.Equal(new[] { "b1" }, ProfileDisplay.StoredChoices(entity).HiddenActivityIds);
     }
 
     private async Task<ProfileDisplayResponse> ReadAsync() =>
-        (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
 
     // Pages offer a share picture at /share-{page}.png.
     private static HttpResponseMessage SiteWithPictures(HttpRequestMessage request)
@@ -489,8 +483,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var response = await ReadAsync();
 
         var blog = response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items;
-        blog.Select(i => i.Id).Should().Equal("b1", "b2");
-        blog[0].Should().BeEquivalentTo(new
+        Assert.Equal(new[] { "b1", "b2" }, blog.Select(i => i.Id));
+        Assert.Equivalent(new
         {
             Title = "First post",
             Group = PlatformActivityGroups.Blog,
@@ -500,16 +494,17 @@ public class ProfileDisplayApiControllerTests : IDisposable
             IsRoutineRelease = false,
             MonthKey = "2026-11",
             MonthLabel = "Nov 2026",
-        });
+        }, blog[0]);
 
         var video = response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single();
-        video.IconKey.Should().Be("video");
+        Assert.Equal("video", video.IconKey);
 
         // One timeline across the sections: same date, so in the timeline's section order.
         var all = response.Sections.SelectMany(s => s.Items).OrderBy(i => i.Order).Select(i => i.Id).ToList();
-        all.Should().HaveCount(4);
-        all.Take(3).Should().Equal("b1", "b2", "v1");
-        response.Sections.SelectMany(s => s.Items).Select(i => i.Order).Should().OnlyHaveUniqueItems();
+        Assert.Equal(4, all.Count());
+        Assert.Equal(new[] { "b1", "b2", "v1" }, all.Take(3));
+        var orders = response.Sections.SelectMany(s => s.Items).Select(i => i.Order).ToList();
+        Assert.Equal(orders.Count, orders.Distinct().Count());
     }
 
     [Fact]
@@ -520,8 +515,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var response = await ReadAsync();
 
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.First(i => i.Id == "b1").IconKey.Should().Be("blog");
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single().MonthLabel.Should().Be("Nov 2026");
+        Assert.Equal("blog", response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.First(i => i.Id == "b1").IconKey);
+        Assert.Equal("Nov 2026", response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single().MonthLabel);
     }
 
     [Fact]
@@ -533,10 +528,13 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var response = await ReadAsync();
 
         var blog = response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items;
-        blog.Should().AllSatisfy(i => i.Card.Should().NotBeNull());
-        blog[0].Card!.Title.Should().Be("First post");
-        blog[0].Card!.Description.Should().Be("What the page says");
-        blog[0].Card!.ImageUrl.Should().NotStartWith(Host, "only our stored copy of a picture is ever shown");
+        Assert.NotEmpty(blog);
+        Assert.All(blog, i => Assert.NotNull(i.Card));
+        Assert.Equal("First post", blog[0].Card!.Title);
+        Assert.Equal("What the page says", blog[0].Card!.Description);
+        var imageUrl = blog[0].Card!.ImageUrl;
+        Assert.NotNull(imageUrl);
+        Assert.False(imageUrl.StartsWith(Host, StringComparison.Ordinal), "only our stored copy of a picture is ever shown");
     }
 
     [Fact]
@@ -561,9 +559,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var response = await ReadAsync();
 
-        pages.Should().BeLessThanOrEqualTo(ProfileTimelinePreviewService.MaxFetchesPerRender);
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items
-            .Should().HaveCount(count);
+        Assert.True(pages <= ProfileTimelinePreviewService.MaxFetchesPerRender, $"Expected at most {ProfileTimelinePreviewService.MaxFetchesPerRender} pages, but fetched {pages}.");
+        Assert.Equal(count, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Count());
     }
 
     private ProfileHighlightsApiController CreateHighlightsController(bool inEarlyAccess = true)
@@ -590,7 +587,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
     }
 
     private static ProfileHighlightsResponse SavedHighlights(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileHighlightsResponse>().Subject;
+        Assert.IsType<ProfileHighlightsResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
     public async Task The_highlights_follow_the_default_rule_until_the_member_chooses()
@@ -598,7 +595,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
         await CreateProfileAsync();
 
         // The package here is a routine release, which the default highlights leave out.
-        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1"]);
+        Assert.Equal(new[] { "b1", "b2", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
     }
 
     [Fact]
@@ -609,10 +606,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var saved = SavedHighlights(await CreateHighlightsController().Update(
             new UpdateProfileHighlightsRequest([PlatformActivityGroups.Packages, "BLOG"], []), default));
 
-        saved.Sections.Should().Equal(PlatformActivityGroups.Blog, PlatformActivityGroups.Packages);
-        saved.DefaultSections.Should().Equal(ProfileHighlights.DefaultSections);
+        Assert.Equal(new[] { PlatformActivityGroups.Blog, PlatformActivityGroups.Packages }, saved.Sections);
+        Assert.Equal(ProfileHighlights.DefaultSections, saved.DefaultSections);
         // Ticking Packages brings in every release, routine ones too.
-        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "p1"]);
+        Assert.Equal(new[] { "b1", "b2", "p1" }.Order(), (await PublicHighlightsAsync()).Order());
     }
 
     [Fact]
@@ -624,9 +621,9 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var saved = SavedHighlights(await controller.Update(new UpdateProfileHighlightsRequest(null, ["p1"]), default));
 
-        saved.Sections.Should().BeNull();
-        saved.ItemIds.Should().Equal("p1");
-        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1", "p1"]);
+        Assert.Null(saved.Sections);
+        Assert.Equal(new[] { "p1" }, saved.ItemIds);
+        Assert.Equal(new[] { "b1", "b2", "v1", "p1" }.Order(), (await PublicHighlightsAsync()).Order());
     }
 
     [Fact]
@@ -637,7 +634,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await CreateController().Update(Choices(hiddenItemIds: ["p1"]), default);
 
-        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "b2", "v1"]);
+        Assert.Equal(new[] { "b1", "b2", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
     }
 
     [Fact]
@@ -648,12 +645,11 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await CreateController().Update(Choices(hiddenItemIds: ["b2"]), default);
 
-        var response = (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
-        response.Highlights!.Sections.Should().Equal(PlatformActivityGroups.Blog);
-        response.Highlights.ItemIds.Should().Equal("v1");
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Packages).Items.Single().IsHighlightRelease.Should().BeFalse();
-        (await PublicHighlightsAsync()).Should().BeEquivalentTo(["b1", "v1"]);
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
+        Assert.Equal(new[] { PlatformActivityGroups.Blog }, response.Highlights!.Sections);
+        Assert.Equal(new[] { "v1" }, response.Highlights.ItemIds);
+        Assert.False(response.Sections.Single(s => s.Key == PlatformActivityGroups.Packages).Items.Single().IsHighlightRelease);
+        Assert.Equal(new[] { "b1", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
     }
 
     [Fact]
@@ -663,8 +659,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest(["talks"], []), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.HighlightSections.Should().BeNull();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.HighlightSections);
     }
 
     [Fact]
@@ -674,7 +670,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateHighlightsController(inEarlyAccess: false).Update(new UpdateProfileHighlightsRequest([], []), default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]
@@ -684,6 +680,6 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest([], []), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 }

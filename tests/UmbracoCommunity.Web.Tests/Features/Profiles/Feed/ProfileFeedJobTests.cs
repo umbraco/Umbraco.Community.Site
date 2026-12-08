@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -76,12 +75,12 @@ public class ProfileFeedJobTests : IDisposable
     public async Task New_activity_is_stored_in_one_run_and_removed_activity_goes_in_the_next()
     {
         _activities[PlatformActivityGroups.PullRequests] = [PullRequest("pr-1", 1, Now.AddDays(-2)), PullRequest("pr-2", 2, Now.AddDays(-1))];
-        (await RunAsync()).Should().Be(2);
-        (await StoredIdsAsync()).Should().Equal("pr-1", "pr-2");
+        Assert.Equal(2, await RunAsync());
+        Assert.Equal(new[] { "pr-1", "pr-2" }, await StoredIdsAsync());
 
         _activities[PlatformActivityGroups.PullRequests] = [PullRequest("pr-1", 1, Now.AddDays(-2)), PullRequest("pr-3", 3, Now.AddHours(-1))];
-        (await RunAsync()).Should().Be(1);
-        (await StoredIdsAsync()).Should().Equal("pr-1", "pr-3");
+        Assert.Equal(1, await RunAsync());
+        Assert.Equal(new[] { "pr-1", "pr-3" }, await StoredIdsAsync());
     }
 
     [Fact]
@@ -92,8 +91,8 @@ public class ProfileFeedJobTests : IDisposable
 
         _client.Setup(c => c.FindProfileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("simulated"));
-        (await RunAsync()).Should().Be(0);
+        Assert.Equal(0, await RunAsync());
 
-        (await StoredIdsAsync()).Should().Equal("pr-1");
+        Assert.Equal(new[] { "pr-1" }, await StoredIdsAsync());
     }
 }

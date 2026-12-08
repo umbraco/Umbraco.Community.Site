@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Services;
 using Xunit;
 
@@ -9,41 +8,40 @@ public class PublishedContentIndexFieldsTests
     [Fact]
     public void Field_NamesPropertyFieldsByKind()
     {
-        PublishedContentIndexFields.Field("metaTitle").Should().Be("Field_metaTitle_texts");
-        PublishedContentIndexFields.Field("contentBlocks", PublishedContentIndexFields.TextsR2).Should().Be("Field_contentBlocks_textsr2");
+        Assert.Equal("Field_metaTitle_texts", PublishedContentIndexFields.Field("metaTitle"));
+        Assert.Equal("Field_contentBlocks_textsr2", PublishedContentIndexFields.Field("contentBlocks", PublishedContentIndexFields.TextsR2));
     }
 
     [Fact]
     public void SystemFields_MatchTheIndexSchema()
     {
-        PublishedContentIndexFields.Name.Should().Be("Field_Umb_Name_textsr1");
-        PublishedContentIndexFields.Key.Should().Be("Field_Umb_Id_keywords");
+        Assert.Equal("Field_Umb_Name_textsr1", PublishedContentIndexFields.Name);
+        Assert.Equal("Field_Umb_Id_keywords", PublishedContentIndexFields.Key);
     }
 
     [Fact]
     public void IsPublic_TrueForTheEmptyAccessId()
     {
-        PublishedContentIndexFields.IsPublic(["00000000-0000-0000-0000-000000000000"]).Should().BeTrue();
+        Assert.True(PublishedContentIndexFields.IsPublic(["00000000-0000-0000-0000-000000000000"]));
     }
 
     [Fact]
     public void IsPublic_FalseForMemberProtectedOrMissingProtection()
     {
-        PublishedContentIndexFields.IsPublic(["5a4d3443-df6f-4670-87f4-e5eb2424d3b4", "0e2c4b3d-11aa-4c7e-9a43-7f0c9d1b2a33"]).Should().BeFalse();
-        PublishedContentIndexFields.IsPublic([]).Should().BeFalse();
+        Assert.False(PublishedContentIndexFields.IsPublic(["5a4d3443-df6f-4670-87f4-e5eb2424d3b4", "0e2c4b3d-11aa-4c7e-9a43-7f0c9d1b2a33"]));
+        Assert.False(PublishedContentIndexFields.IsPublic([]));
     }
 
     [Fact]
     public void FirstProse_SkipsFileNamesHostsAndLabels()
     {
-        PublishedContentIndexFields.FirstProse(
-                ["community_findyourpeople_16-9.mp4", "&nbsp;", "Discord", "  ", "Get involved in the community", "Later text here"])
-            .Should().Be("Get involved in the community");
+        Assert.Equal("Get involved in the community", PublishedContentIndexFields.FirstProse(
+            ["community_findyourpeople_16-9.mp4", "&nbsp;", "Discord", "  ", "Get involved in the community", "Later text here"]));
     }
 
     [Fact]
     public void FirstProse_NullWhenNothingReadsLikeProse()
     {
-        PublishedContentIndexFields.FirstProse(["forum.umbraco.com", "Mastodon"]).Should().BeNull();
+        Assert.Null(PublishedContentIndexFields.FirstProse(["forum.umbraco.com", "Mastodon"]));
     }
 }

@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Org.BouncyCastle.Crypto.Generators;
@@ -53,17 +52,17 @@ public class WebBotAuthRequestSigningTests
 
         var signed = service.SignRequest(new Uri("https://Medium.com/@someone/a-post"));
 
-        signed.SignatureAgent.Should().Be($"\"{Directory}\"");
+        Assert.Equal($"\"{Directory}\"", signed.SignatureAgent);
         var parameters = signed.SignatureInput["sig1=".Length..];
-        parameters.Should().StartWith("(\"@authority\" \"signature-agent\");")
-            .And.Contain($"created={Now};")
-            .And.Contain($"expires={Now + 60};")
-            .And.Contain("alg=\"ed25519\"")
-            .And.MatchRegex("nonce=\"[A-Za-z0-9+/=]{44}\"")
-            .And.EndWith("tag=\"web-bot-auth\"");
+        Assert.StartsWith("(\"@authority\" \"signature-agent\");", parameters);
+        Assert.Contains($"created={Now};", parameters);
+        Assert.Contains($"expires={Now + 60};", parameters);
+        Assert.Contains("alg=\"ed25519\"", parameters);
+        Assert.Matches("nonce=\"[A-Za-z0-9+/=]{44}\"", parameters);
+        Assert.EndsWith("tag=\"web-bot-auth\"", parameters);
 
         var signatureBase = $"\"@authority\": medium.com\n\"signature-agent\": \"{Directory}\"\n\"@signature-params\": {parameters}";
-        Verifies(key, signatureBase, signed.Signature).Should().BeTrue();
+        Assert.True(Verifies(key, signatureBase, signed.Signature));
     }
 
     [Fact]
@@ -74,8 +73,7 @@ public class WebBotAuthRequestSigningTests
         var signed = service.SignRequest(new Uri("https://example.org:8443/x"));
 
         var parameters = signed.SignatureInput["sig1=".Length..];
-        Verifies(key, $"\"@authority\": example.org:8443\n\"signature-agent\": \"{Directory}\"\n\"@signature-params\": {parameters}", signed.Signature)
-            .Should().BeTrue();
+        Assert.True(Verifies(key, $"\"@authority\": example.org:8443\n\"signature-agent\": \"{Directory}\"\n\"@signature-params\": {parameters}", signed.Signature));
     }
 
     [Fact]
@@ -84,7 +82,7 @@ public class WebBotAuthRequestSigningTests
         var (service, _) = Create();
         var uri = new Uri("https://example.org/");
 
-        service.SignRequest(uri).SignatureInput.Should().NotBe(service.SignRequest(uri).SignatureInput);
+        Assert.NotEqual(service.SignRequest(uri).SignatureInput, service.SignRequest(uri).SignatureInput);
     }
 
     [Fact]
@@ -100,8 +98,9 @@ public class WebBotAuthRequestSigningTests
         await client.GetAsync("https://example.org/one");
         await client.GetAsync("https://other.example/two");
 
-        seen.Should().HaveCount(2).And.OnlyContain(r =>
-            r.Headers.Contains("Signature-Agent") && r.Headers.Contains("Signature-Input") && r.Headers.Contains("Signature"));
+        Assert.Equal(2, seen.Count);
+        Assert.All(seen, r => Assert.True(
+            r.Headers.Contains("Signature-Agent") && r.Headers.Contains("Signature-Input") && r.Headers.Contains("Signature")));
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public class WebBotAuthRequestSigningTests
 
         await client.GetAsync("https://example.org/");
 
-        seen.Single().Headers.Contains("Signature").Should().BeFalse();
+        Assert.False(seen.Single().Headers.Contains("Signature"));
     }
 
     private sealed class Capture(List<HttpRequestMessage> seen) : HttpMessageHandler

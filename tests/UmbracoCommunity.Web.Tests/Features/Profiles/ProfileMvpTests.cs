@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Mvp.Models;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
@@ -21,9 +20,9 @@ public class ProfileMvpTests
     {
         var result = ProfileMvp.Apply(Identity, null, [Year(2025, Handle), Year(2026, Handle, "someone")]);
 
-        result.IsMvp.Should().BeTrue();
-        result.IsCurrentMvp.Should().BeTrue();
-        result.MvpYears.Should().Equal(2026, 2025);
+        Assert.True(result.IsMvp);
+        Assert.True(result.IsCurrentMvp);
+        Assert.Equal(new[] { 2026, 2025 }, result.MvpYears);
     }
 
     [Fact]
@@ -31,9 +30,9 @@ public class ProfileMvpTests
     {
         var result = ProfileMvp.Apply(Identity, null, [Year(2024, Handle), Year(2026, "someone")]);
 
-        result.IsMvp.Should().BeTrue();
-        result.IsCurrentMvp.Should().BeFalse();
-        result.MvpYears.Should().Equal(2024);
+        Assert.True(result.IsMvp);
+        Assert.False(result.IsCurrentMvp);
+        Assert.Equal(new[] { 2024 }, result.MvpYears);
     }
 
     [Fact]
@@ -41,7 +40,7 @@ public class ProfileMvpTests
     {
         var result = ProfileMvp.Apply(Identity, [], [Year(2026, "someone")]);
 
-        result.Should().BeSameAs(Identity);
+        Assert.Same(Identity, result);
     }
 
     [Fact]
@@ -49,8 +48,8 @@ public class ProfileMvpTests
     {
         var result = ProfileMvp.Apply(Identity, [2027, 2026, 2026], [Year(2026, Handle)]);
 
-        result.MvpYears.Should().Equal(2027, 2026);
-        result.IsCurrentMvp.Should().BeTrue();
+        Assert.Equal(new[] { 2027, 2026 }, result.MvpYears);
+        Assert.True(result.IsCurrentMvp);
     }
 
     [Fact]
@@ -58,7 +57,7 @@ public class ProfileMvpTests
     {
         var result = ProfileMvp.Apply(Identity with { GitHubHandle = "OctoCat" }, null, [Year(2026, Handle)]);
 
-        result.IsCurrentMvp.Should().BeTrue();
+        Assert.True(result.IsCurrentMvp);
     }
 
     [Fact]
@@ -66,8 +65,8 @@ public class ProfileMvpTests
     {
         var (years, isCurrent) = ProfileMvp.Resolve(Handle, null, [Year(2024, Handle), Year(2026, "someone")]);
 
-        years.Should().Equal(2024);
-        isCurrent.Should().BeFalse();
-        ProfileMvp.Resolve(null, null, [Year(2026, Handle)]).Years.Should().BeEmpty();
+        Assert.Equal(new[] { 2024 }, years);
+        Assert.False(isCurrent);
+        Assert.Empty(ProfileMvp.Resolve(null, null, [Year(2026, Handle)]).Years);
     }
 }

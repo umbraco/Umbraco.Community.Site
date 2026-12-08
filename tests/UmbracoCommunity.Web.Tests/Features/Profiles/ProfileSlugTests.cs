@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -56,9 +55,9 @@ public class ProfileSlugTests : IDisposable
         var key = await CreateProfileAsync("Octocat");
 
         var profile = (await _store.GetByMemberKeyAsync(key))!;
-        profile.Slug.Should().Be("Octocat");
-        profile.SlugNeedsChoosing.Should().BeFalse();
-        (await _store.ResolveSlugAsync("octocat")).Should().Be(new ProfileSlugMatch("Octocat", "Octocat", IsCurrent: true));
+        Assert.Equal("Octocat", profile.Slug);
+        Assert.False(profile.SlugNeedsChoosing);
+        Assert.Equal(new ProfileSlugMatch("Octocat", "Octocat", IsCurrent: true), await _store.ResolveSlugAsync("octocat"));
     }
 
     [Fact]
@@ -66,10 +65,10 @@ public class ProfileSlugTests : IDisposable
     {
         var key = await CreateProfileAsync("octocat");
 
-        (await _store.ChangeSlugAsync(key, "octo")).Result.Should().Be(ProfileSlugChange.Changed);
+        Assert.Equal(ProfileSlugChange.Changed, (await _store.ChangeSlugAsync(key, "octo")).Result);
 
-        (await _store.ResolveSlugAsync("octo")).Should().Be(new ProfileSlugMatch("octocat", "octo", IsCurrent: true));
-        (await _store.ResolveSlugAsync("octocat")).Should().Be(new ProfileSlugMatch("octocat", "octo", IsCurrent: false));
+        Assert.Equal(new ProfileSlugMatch("octocat", "octo", IsCurrent: true), await _store.ResolveSlugAsync("octo"));
+        Assert.Equal(new ProfileSlugMatch("octocat", "octo", IsCurrent: false), await _store.ResolveSlugAsync("octocat"));
     }
 
     [Fact]
@@ -80,9 +79,9 @@ public class ProfileSlugTests : IDisposable
         await _store.ChangeSlugAsync(key, "second");
         await _store.ChangeSlugAsync(key, "third");
 
-        (await _store.ResolveSlugAsync("octocat")).Should().Be(new ProfileSlugMatch("octocat", "third", IsCurrent: false));
-        (await _store.ResolveSlugAsync("first")).Should().BeNull();
-        (await _store.ResolveSlugAsync("second")).Should().BeNull();
+        Assert.Equal(new ProfileSlugMatch("octocat", "third", IsCurrent: false), await _store.ResolveSlugAsync("octocat"));
+        Assert.Null(await _store.ResolveSlugAsync("first"));
+        Assert.Null(await _store.ResolveSlugAsync("second"));
     }
 
     [Fact]
@@ -93,9 +92,9 @@ public class ProfileSlugTests : IDisposable
         await _store.ChangeSlugAsync(octocat, "octo");
         var hubot = await CreateProfileAsync("hubot");
 
-        (await _store.ChangeSlugAsync(hubot, "seb")).Result.Should().Be(ProfileSlugChange.Changed);
+        Assert.Equal(ProfileSlugChange.Changed, (await _store.ChangeSlugAsync(hubot, "seb")).Result);
 
-        (await _store.ResolveSlugAsync("seb")).Should().Be(new ProfileSlugMatch("hubot", "seb", IsCurrent: true));
+        Assert.Equal(new ProfileSlugMatch("hubot", "seb", IsCurrent: true), await _store.ResolveSlugAsync("seb"));
     }
 
     [Fact]
@@ -105,10 +104,10 @@ public class ProfileSlugTests : IDisposable
         await _store.ChangeSlugAsync(key, "first");
         await _store.ChangeSlugAsync(key, "second");
 
-        (await _store.ChangeSlugAsync(key, "first")).Result.Should().Be(ProfileSlugChange.Changed);
+        Assert.Equal(ProfileSlugChange.Changed, (await _store.ChangeSlugAsync(key, "first")).Result);
 
-        (await _store.ResolveSlugAsync("first"))!.IsCurrent.Should().BeTrue();
-        (await _store.ResolveSlugAsync("second")).Should().BeNull();
+        Assert.True((await _store.ResolveSlugAsync("first"))!.IsCurrent);
+        Assert.Null(await _store.ResolveSlugAsync("second"));
     }
 
     [Fact]
@@ -119,9 +118,9 @@ public class ProfileSlugTests : IDisposable
 
         var (result, profile) = await _store.ChangeSlugAsync(key, "octocat");
 
-        result.Should().Be(ProfileSlugChange.Changed);
-        profile!.Slug.Should().Be("OctoCat");
-        (await _store.ResolveSlugAsync("octocat")).Should().Be(new ProfileSlugMatch("OctoCat", "OctoCat", IsCurrent: true));
+        Assert.Equal(ProfileSlugChange.Changed, result);
+        Assert.Equal("OctoCat", profile!.Slug);
+        Assert.Equal(new ProfileSlugMatch("OctoCat", "OctoCat", IsCurrent: true), await _store.ResolveSlugAsync("octocat"));
     }
 
     [Theory]
@@ -132,7 +131,7 @@ public class ProfileSlugTests : IDisposable
         await CreateProfileAsync("hubot");
         var key = await CreateProfileAsync("octocat");
 
-        (await _store.ChangeSlugAsync(key, slug)).Result.Should().Be(ProfileSlugChange.Taken);
+        Assert.Equal(ProfileSlugChange.Taken, (await _store.ChangeSlugAsync(key, slug)).Result);
     }
 
     [Fact]
@@ -142,8 +141,8 @@ public class ProfileSlugTests : IDisposable
         await _store.ChangeSlugAsync(hubot, "bot");
         var key = await CreateProfileAsync("octocat");
 
-        (await _store.ChangeSlugAsync(key, "bot")).Result.Should().Be(ProfileSlugChange.Taken);
-        (await _store.ChangeSlugAsync(key, "hubot")).Result.Should().Be(ProfileSlugChange.Taken);
+        Assert.Equal(ProfileSlugChange.Taken, (await _store.ChangeSlugAsync(key, "bot")).Result);
+        Assert.Equal(ProfileSlugChange.Taken, (await _store.ChangeSlugAsync(key, "hubot")).Result);
     }
 
     [Fact]
@@ -155,12 +154,12 @@ public class ProfileSlugTests : IDisposable
         var key = await CreateProfileAsync("seb");
 
         var profile = (await _store.GetByMemberKeyAsync(key))!;
-        profile.Slug.Should().Be("seb-2");
-        profile.SlugNeedsChoosing.Should().BeTrue();
+        Assert.Equal("seb-2", profile.Slug);
+        Assert.True(profile.SlugNeedsChoosing);
 
         // The address stays with the member who chose it; the newcomer's handle doesn't take it over.
-        (await _store.ResolveSlugAsync("seb"))!.Handle.Should().Be("someone");
-        (await _store.ResolveSlugAsync("seb-2"))!.Handle.Should().Be("seb");
+        Assert.Equal("someone", (await _store.ResolveSlugAsync("seb"))!.Handle);
+        Assert.Equal("seb", (await _store.ResolveSlugAsync("seb-2"))!.Handle);
     }
 
     [Fact]
@@ -172,8 +171,8 @@ public class ProfileSlugTests : IDisposable
 
         var (result, profile) = await _store.ChangeSlugAsync(key, "seb-2");
 
-        result.Should().Be(ProfileSlugChange.Unchanged);
-        profile!.SlugNeedsChoosing.Should().BeFalse();
+        Assert.Equal(ProfileSlugChange.Unchanged, result);
+        Assert.False(profile!.SlugNeedsChoosing);
     }
 
     [Fact]
@@ -182,7 +181,7 @@ public class ProfileSlugTests : IDisposable
         var key = await CreateProfileAsync("octocat", visible: false);
         await _store.ChangeSlugAsync(key, "octo");
 
-        (await _store.ResolveSlugAsync("octocat"))!.IsVisible.Should().BeFalse();
+        Assert.False((await _store.ResolveSlugAsync("octocat"))!.IsVisible);
     }
 
     [Fact]
@@ -190,7 +189,7 @@ public class ProfileSlugTests : IDisposable
     {
         await CreateProfileAsync("octocat");
 
-        (await _store.ResolveSlugAsync("nobody")).Should().BeNull();
+        Assert.Null(await _store.ResolveSlugAsync("nobody"));
     }
 
     [Fact]
@@ -199,7 +198,7 @@ public class ProfileSlugTests : IDisposable
         var key = await CreateProfileAsync("octocat");
         await _store.ChangeSlugAsync(key, "octo");
 
-        (await _store.ListVisibleAsync()).Select(p => p.Slug).Should().Equal("octo");
+        Assert.Equal(new[] { "octo" }, (await _store.ListVisibleAsync()).Select(p => p.Slug));
     }
 
     [Theory]
@@ -207,7 +206,7 @@ public class ProfileSlugTests : IDisposable
     [InlineData("  sebastiaan-j  ", "sebastiaan-j")]
     [InlineData("a", "a")]
     public void Valid_addresses_are_trimmed_and_lower_cased(string input, string expected) =>
-        ProfileSlug.Normalize(input).Should().Be(expected);
+        Assert.Equal(expected, ProfileSlug.Normalize(input));
 
     [Theory]
     [InlineData("")]
@@ -218,14 +217,16 @@ public class ProfileSlugTests : IDisposable
     [InlineData("seb/other")]
     [InlineData("séb")]
     [InlineData("a234567890123456789012345678901234567890")] // 40 characters
-    public void Invalid_addresses_are_refused(string input) => ProfileSlug.Normalize(input).Should().BeNull();
+    public void Invalid_addresses_are_refused(string input) => Assert.Null(ProfileSlug.Normalize(input));
 
     [Fact]
     public void Stand_in_addresses_stay_within_the_length_limit()
     {
         var handle = new string('a', ProfileSlug.MaxLength);
 
-        ProfileSlug.Alternatives(handle).Take(20).Should().OnlyContain(s => s.Length <= ProfileSlug.MaxLength && ProfileSlug.IsValid(s));
+        var alternatives = ProfileSlug.Alternatives(handle).Take(20).ToList();
+        Assert.NotEmpty(alternatives);
+        Assert.All(alternatives, s => Assert.True(s.Length <= ProfileSlug.MaxLength && ProfileSlug.IsValid(s)));
     }
 
     [Fact]
@@ -235,7 +236,7 @@ public class ProfileSlugTests : IDisposable
 
         var result = await CreateController(key, "octocat").UpdateSlug(new UpdateProfileSlugRequest("Octo"), default);
 
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().Be(new ProfileSlugResponse("octo"));
+        Assert.Equal(new ProfileSlugResponse("octo"), Assert.IsType<OkObjectResult>(result).Value);
     }
 
     [Fact]
@@ -245,7 +246,7 @@ public class ProfileSlugTests : IDisposable
 
         var result = await CreateController(key, "octocat").UpdateSlug(new UpdateProfileSlugRequest("no spaces"), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -256,6 +257,6 @@ public class ProfileSlugTests : IDisposable
 
         var result = await CreateController(key, "octocat").UpdateSlug(new UpdateProfileSlugRequest("hubot"), default);
 
-        result.Should().BeOfType<ConflictObjectResult>();
+        Assert.IsType<ConflictObjectResult>(result);
     }
 }

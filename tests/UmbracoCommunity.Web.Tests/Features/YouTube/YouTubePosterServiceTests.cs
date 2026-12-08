@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.YouTube;
 using Xunit;
 
@@ -9,19 +8,19 @@ public class YouTubePosterServiceTests
     [Fact]
     public void Picks_the_start_folder_named_after_the_site()
     {
-        YouTubePosterService.PickStartFolder([(1, "Community"), (2, "Codegarden")], "codegarden").Should().Be(2);
+        Assert.Equal(2, YouTubePosterService.PickStartFolder([(1, "Community"), (2, "Codegarden")], "codegarden"));
     }
 
     [Fact]
     public void Falls_back_to_the_first_start_folder()
     {
-        YouTubePosterService.PickStartFolder([(1, "Community"), (2, "Codegarden")], "Shared").Should().Be(1);
-        YouTubePosterService.PickStartFolder([(3, "Codegarden")], null).Should().Be(3);
+        Assert.Equal(1, YouTubePosterService.PickStartFolder([(1, "Community"), (2, "Codegarden")], "Shared"));
+        Assert.Equal(3, YouTubePosterService.PickStartFolder([(3, "Codegarden")], null));
     }
 
     [Fact]
     public void Returns_null_without_start_folders()
     {
-        YouTubePosterService.PickStartFolder([], "Codegarden").Should().BeNull();
+        Assert.Null(YouTubePosterService.PickStartFolder([], "Codegarden"));
     }
 }

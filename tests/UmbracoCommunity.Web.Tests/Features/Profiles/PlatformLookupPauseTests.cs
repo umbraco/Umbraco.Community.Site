@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -98,9 +97,9 @@ public class PlatformLookupPauseTests : IDisposable
 
         var profile = await _store.GetOrStartOnboardingAsync(_memberKey, "octocat", "The Octocat");
 
-        profile.PlatformLookupPaused.Should().BeTrue();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused.Should().BeTrue();
-        (await _store.IsPlatformLookupPausedAsync("OCTOCAT")).Should().BeTrue();
+        Assert.True(profile.PlatformLookupPaused);
+        Assert.True((await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused);
+        Assert.True(await _store.IsPlatformLookupPausedAsync("OCTOCAT"));
     }
 
     [Fact]
@@ -110,18 +109,18 @@ public class PlatformLookupPauseTests : IDisposable
 
         var profile = await _store.GetOrStartOnboardingAsync(_memberKey, Handle, "The Octocat");
 
-        profile.PlatformLookupPaused.Should().BeFalse();
-        (await _store.IsPlatformLookupPausedAsync(Handle)).Should().BeFalse();
+        Assert.False(profile.PlatformLookupPaused);
+        Assert.False(await _store.IsPlatformLookupPausedAsync(Handle));
     }
 
     [Fact]
     public async Task A_handle_that_deleted_its_account_is_paused_before_its_new_profile_exists()
     {
-        (await _store.IsPlatformLookupPausedAsync(Handle)).Should().BeFalse();
+        Assert.False(await _store.IsPlatformLookupPausedAsync(Handle));
 
         await RecordDeletedAccountAsync();
 
-        (await _store.IsPlatformLookupPausedAsync(Handle)).Should().BeTrue();
+        Assert.True(await _store.IsPlatformLookupPausedAsync(Handle));
     }
 
     [Fact]
@@ -133,10 +132,10 @@ public class PlatformLookupPauseTests : IDisposable
 
         await _deletedAccounts.RemoveAsync(record.Id);
 
-        (await _store.IsPlatformLookupPausedAsync(Handle)).Should().BeTrue();
-        (await _store.ResumePlatformLookupAsync(profileId)).Should().BeTrue();
-        (await _store.IsPlatformLookupPausedAsync(Handle)).Should().BeFalse();
-        (await _store.ResumePlatformLookupAsync(profileId)).Should().BeFalse();
+        Assert.True(await _store.IsPlatformLookupPausedAsync(Handle));
+        Assert.True(await _store.ResumePlatformLookupAsync(profileId));
+        Assert.False(await _store.IsPlatformLookupPausedAsync(Handle));
+        Assert.False(await _store.ResumePlatformLookupAsync(profileId));
     }
 
     // --- Skipped platform calls ------------------------------------------------------------------------------------
@@ -147,9 +146,9 @@ public class PlatformLookupPauseTests : IDisposable
         await RecordDeletedAccountAsync();
         await CreateProfileAsync();
 
-        (await _syncClient.FindProfileAsync(Handle)).Should().BeNull();
-        (await _syncClient.VerifyLinksAsync(Handle, [Mastodon])).Should().BeEmpty();
-        (await _syncClient.GetLastSyncedAtAsync(Handle)).Should().BeNull();
+        Assert.Null(await _syncClient.FindProfileAsync(Handle));
+        Assert.Empty(await _syncClient.VerifyLinksAsync(Handle, [Mastodon]));
+        Assert.Null(await _syncClient.GetLastSyncedAtAsync(Handle));
         await _syncClient.NotifyFeedAddedAsync(Handle, "Mastodon", Mastodon);
         await _syncClient.NotifyFeedHiddenAsync(Handle, Mastodon, true);
         await _syncClient.NotifyFeedRemovedAsync(Handle, Mastodon, null);
@@ -166,9 +165,9 @@ public class PlatformLookupPauseTests : IDisposable
     {
         await CreateProfileAsync();
 
-        (await _syncClient.FindProfileAsync(Handle))!.Id.Should().Be("old-profile");
-        (await _syncClient.VerifyLinksAsync(Handle, [Mastodon])).Should().HaveCount(1);
-        (await _syncClient.GetLastSyncedAtAsync(Handle)).Should().NotBeNull();
+        Assert.Equal("old-profile", (await _syncClient.FindProfileAsync(Handle))!.Id);
+        Assert.Single(await _syncClient.VerifyLinksAsync(Handle, [Mastodon]));
+        Assert.NotNull(await _syncClient.GetLastSyncedAtAsync(Handle));
     }
 
     [Fact]
@@ -186,7 +185,7 @@ public class PlatformLookupPauseTests : IDisposable
             Mock.Of<IOptionsMonitor<ProfileActivityOptions>>(o => o.CurrentValue == new ProfileActivityOptions()),
             NullLogger<ProfileActivityService>.Instance);
 
-        (await activityService.GetPlatformMvpYearsAsync(Handle)).Should().BeNull();
+        Assert.Null(await activityService.GetPlatformMvpYearsAsync(Handle));
 
         VerifyPlatformNeverAsked();
     }
@@ -202,7 +201,7 @@ public class PlatformLookupPauseTests : IDisposable
             Mock.Of<IOptionsMonitor<ProfileMatchingOptions>>(o => o.CurrentValue == new ProfileMatchingOptions()),
             NullLogger<ProfileLinkMatchingService>.Instance);
 
-        (await matching.GetSuggestionsAsync(Handle, [])).Should().BeEmpty();
+        Assert.Empty(await matching.GetSuggestionsAsync(Handle, []));
 
         VerifyPlatformNeverAsked();
     }
@@ -259,11 +258,11 @@ public class PlatformLookupPauseTests : IDisposable
 
         var result = await CreateFeedsController().Add(new AddFeedRequest("Mastodon", Mastodon), default);
 
-        result.Should().BeOfType<OkObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused.Should().BeFalse();
+        Assert.IsType<OkObjectResult>(result);
+        Assert.False((await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused);
         _platform.Verify(c => c.NotifyFeedAddedAsync(Handle, "Mastodon", Mastodon, It.IsAny<CancellationToken>()), Times.Once);
         _platform.Verify(c => c.VerifyLinksAsync(Handle, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Once);
-        (await _syncClient.FindProfileAsync(Handle)).Should().NotBeNull();
+        Assert.NotNull(await _syncClient.FindProfileAsync(Handle));
     }
 
     [Fact]
@@ -280,9 +279,9 @@ public class PlatformLookupPauseTests : IDisposable
 
         var change = await service.AddAsync(profileId, new AddActivityEntryRequest("blog", "My post", "https://example.dev/my-post", new DateOnly(2026, 10, 1), null));
 
-        change.Saved.Should().BeTrue();
-        change.ResumedPlatformLookup.Should().BeTrue();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused.Should().BeFalse();
+        Assert.True(change.Saved);
+        Assert.True(change.ResumedPlatformLookup);
+        Assert.False((await _store.GetByMemberKeyAsync(_memberKey))!.PlatformLookupPaused);
         _platform.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.IsAny<ActivityEntryRecord>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -294,7 +293,7 @@ public class PlatformLookupPauseTests : IDisposable
         var change = await new MemberActivityEntryStore(_database)
             .AddAsync(profileId, new AddActivityEntryRequest("blog", "My post", "https://example.dev/my-post", new DateOnly(2026, 10, 1), null));
 
-        change.Saved.Should().BeTrue();
-        change.ResumedPlatformLookup.Should().BeFalse();
+        Assert.True(change.Saved);
+        Assert.False(change.ResumedPlatformLookup);
     }
 }

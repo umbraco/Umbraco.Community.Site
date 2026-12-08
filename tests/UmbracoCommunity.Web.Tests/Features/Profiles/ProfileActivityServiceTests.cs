@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -74,8 +73,8 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client, packageVersions: packageVersions).EnrichAsync(Profile);
 
-        result.Packages.Select(p => p.IsNew).Should().Equal(true, false, false);
-        result.Packages.Select(p => p.IsMajor).Should().Equal(false, false, false);
+        Assert.Equal(new[] { true, false, false }, result.Packages.Select(p => p.IsNew));
+        Assert.Equal(new[] { false, false, false }, result.Packages.Select(p => p.IsMajor));
     }
 
     [Fact]
@@ -101,8 +100,9 @@ public class ProfileActivityServiceTests
         var result = await CreateService(client, packageVersions: packageVersions).EnrichAsync(Profile);
 
         // A package NuGet doesn't know (here "unknown") stays a routine release.
-        result.Packages.Select(p => p.IsMajor).Should().Equal(true, false, false, false);
-        result.Packages.Should().OnlyContain(p => !p.IsNew);
+        Assert.Equal(new[] { true, false, false, false }, result.Packages.Select(p => p.IsMajor));
+        Assert.NotEmpty(result.Packages);
+        Assert.All(result.Packages, p => Assert.True(!p.IsNew));
     }
 
     [Fact]
@@ -120,8 +120,8 @@ public class ProfileActivityServiceTests
         var result = await CreateService(client).EnrichAsync(Profile);
 
         // Everything in the window is held for the timeline, not just the ten newest.
-        result.BlogPosts.Should().HaveCount(25);
-        result.ActivityCounts![PlatformActivityGroups.Blog].Should().Be(25);
+        Assert.Equal(25, result.BlogPosts.Count());
+        Assert.Equal(25, result.ActivityCounts![PlatformActivityGroups.Blog]);
     }
 
     [Fact]
@@ -135,9 +135,9 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        var post = result.SocialPosts.Should().ContainSingle().Which;
-        (post.Platform, post.Text, post.Url).Should().Be(("linkedin", "Excited to share Content Lock", "https://www.linkedin.com/posts/x-1"));
-        result.ActivityCounts![PlatformActivityGroups.Social].Should().Be(1);
+        var post = Assert.Single(result.SocialPosts);
+        Assert.Equal(("linkedin", "Excited to share Content Lock", "https://www.linkedin.com/posts/x-1"), (post.Platform, post.Text, post.Url));
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Social]);
     }
 
     [Fact]
@@ -149,8 +149,8 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Select(p => p.Title).Should().Equal("Recent", "Old");
-        result.ActivityCounts![PlatformActivityGroups.Blog].Should().Be(1);
+        Assert.Equal(new[] { "Recent", "Old" }, result.BlogPosts.Select(p => p.Title));
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Blog]);
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class ProfileActivityServiceTests
         var result = await CreateService(client).EnrichAsync(Profile);
 
         // Fewer than the limit came back, so that is everything; the older item is outside the window.
-        result.ActivityCounts![PlatformActivityGroups.Blog].Should().Be(1);
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Blog]);
     }
 
     internal static MemberProfilesTestDatabase CreateDatabase()
@@ -211,10 +211,10 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Select(p => p.Title).Should().Equal("Newer", "Older");
-        result.ForumPosts.Should().ContainSingle().Which.Title.Should().Be("A thread");
-        result.SocialPosts.Should().ContainSingle().Which.Text.Should().Be("A post");
-        result.Identity.Should().Be(Profile.Identity);
+        Assert.Equal(new[] { "Newer", "Older" }, result.BlogPosts.Select(p => p.Title));
+        Assert.Equal("A thread", Assert.Single(result.ForumPosts).Title);
+        Assert.Equal("A post", Assert.Single(result.SocialPosts).Text);
+        Assert.Equal(Profile.Identity, result.Identity);
     }
 
     [Fact]
@@ -236,7 +236,7 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.Meetups.Select(m => m.Action).Should().Equal("Signed up", "Signed up");
+        Assert.Equal(new[] { "Signed up", "Signed up" }, result.Meetups.Select(m => m.Action));
     }
 
     [Fact]
@@ -258,11 +258,11 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.ForumStats.Should().Be(new PlatformForumStats(13, 31, 2));
-        result.ForumPosts.Select(p => p.IsSolution).Should().Equal(false, true);
+        Assert.Equal(new PlatformForumStats(13, 31, 2), result.ForumStats);
+        Assert.Equal(new[] { false, true }, result.ForumPosts.Select(p => p.IsSolution));
         // Topics and accepted answers in the window are counted from the listed items.
-        result.ActivityCounts![PlatformActivityGroups.Forum].Should().Be(1);
-        result.ActivityCounts[ProfileActivityGraph.SolvedKey].Should().Be(1);
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Forum]);
+        Assert.Equal(1, result.ActivityCounts[ProfileActivityGraph.SolvedKey]);
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.Meetups.Select(m => (m.EventName, m.Action)).Should().Equal(("Talk night", "Spoke at"), ("Hack night", "Hosted"));
+        Assert.Equal(new[] { ("Talk night", "Spoke at"), ("Hack night", "Hosted") }, result.Meetups.Select(m => (m.EventName, m.Action)));
     }
 
     [Fact]
@@ -307,7 +307,7 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Should().ContainSingle().Which.Title.Should().Be("Good");
+        Assert.Equal("Good", Assert.Single(result.BlogPosts).Title);
     }
 
     [Fact]
@@ -331,12 +331,12 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Single().ActivityId.Should().Be("b1");
-        result.Videos.Single().ActivityId.Should().Be("v1");
-        result.ForumPosts.Single().ActivityId.Should().Be("f1");
-        result.Packages.Single().ActivityId.Should().Be("p1");
-        result.SocialPosts.Single().ActivityId.Should().Be("s1");
-        result.Meetups.Single().ActivityId.Should().Be("m1");
+        Assert.Equal("b1", result.BlogPosts.Single().ActivityId);
+        Assert.Equal("v1", result.Videos.Single().ActivityId);
+        Assert.Equal("f1", result.ForumPosts.Single().ActivityId);
+        Assert.Equal("p1", result.Packages.Single().ActivityId);
+        Assert.Equal("s1", result.SocialPosts.Single().ActivityId);
+        Assert.Equal("m1", result.Meetups.Single().ActivityId);
     }
 
     [Fact]
@@ -347,8 +347,8 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client, mvp: listed).EnrichAsync(Profile);
 
-        result.Identity.MvpYears.Should().Equal(2027, 2023);
-        result.Identity.IsCurrentMvp.Should().BeTrue();
+        Assert.Equal(new[] { 2027, 2023 }, result.Identity.MvpYears);
+        Assert.True(result.Identity.IsCurrentMvp);
     }
 
     [Fact]
@@ -359,9 +359,9 @@ public class ProfileActivityServiceTests
         var noYears = await CreateService(new FakeSyncClient { Profile = new PlatformProfile("p1", []) }, mvp: listed).EnrichAsync(Profile);
         var down = await CreateService(new FakeSyncClient { Throws = true }, mvp: listed).EnrichAsync(Profile);
 
-        noYears.Identity.MvpYears.Should().Equal(2026, 2025);
-        down.Identity.MvpYears.Should().Equal(2026, 2025);
-        down.Identity.IsMvp.Should().BeTrue();
+        Assert.Equal(new[] { 2026, 2025 }, noYears.Identity.MvpYears);
+        Assert.Equal(new[] { 2026, 2025 }, down.Identity.MvpYears);
+        Assert.True(down.Identity.IsMvp);
     }
 
     [Fact]
@@ -371,8 +371,8 @@ public class ProfileActivityServiceTests
         var profile = await new MemberProfileStore(database).GetOrStartOnboardingAsync(Guid.NewGuid(), Handle, "The Octocat");
         var entries = new MemberActivityEntryStore(database);
         // On the profile as soon as it is added.
-        (await entries.AddAsync(profile.Id, new AddActivityEntryRequest("blog", "My own post", "https://not-mine.example/my-own-post", new DateOnly(2026, 1, 1), null)))
-            .Saved.Should().BeTrue();
+        Assert.True((await entries.AddAsync(profile.Id, new AddActivityEntryRequest("blog", "My own post", "https://not-mine.example/my-own-post", new DateOnly(2026, 1, 1), null)))
+            .Saved);
 
         var client = new FakeSyncClient
         {
@@ -389,7 +389,7 @@ public class ProfileActivityServiceTests
             },
         };
         var service = CreateService(client, database: database);
-        (await service.EnrichAsync(Profile)).BlogPosts.Should().HaveCount(3);
+        Assert.Equal(3, (await service.EnrichAsync(Profile)).BlogPosts.Count());
 
         var matches = new ProfileMatchStore(database);
         await matches.RecordMemberRejectionAsync(profile.Id, "https://not-mine.example", []);
@@ -397,10 +397,10 @@ public class ProfileActivityServiceTests
 
         var result = await service.EnrichAsync(Profile);
 
-        result.BlogPosts.Select(p => p.Title).Should().BeEquivalentTo("Mine", "My own post");
-        result.SocialPosts.Should().BeEmpty();
-        result.Meetups.Should().BeEmpty();
-        client.LookupCount.Should().Be(1);
+        Assert.Equal(new[] { "Mine", "My own post" }.Order(), result.BlogPosts.Select(p => p.Title).Order());
+        Assert.Empty(result.SocialPosts);
+        Assert.Empty(result.Meetups);
+        Assert.Equal(1, client.LookupCount);
     }
 
     [Fact]
@@ -418,7 +418,7 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client, database: database).EnrichAsync(Profile);
 
-        result.BlogPosts.Should().ContainSingle();
+        Assert.Single(result.BlogPosts);
     }
 
     [Fact]
@@ -437,12 +437,12 @@ public class ProfileActivityServiceTests
 
         var result = ProfileActivityService.WithoutRejectedSources(profile, ["https://x.example"]);
 
-        result.BlogPosts.Should().BeEmpty();
-        result.Videos.Should().BeEmpty();
-        result.ForumPosts.Should().BeEmpty();
-        result.Packages.Should().BeEmpty();
-        result.SocialPosts.Should().BeEmpty();
-        result.Meetups.Should().ContainSingle().Which.EventName.Should().Be("no link");
+        Assert.Empty(result.BlogPosts);
+        Assert.Empty(result.Videos);
+        Assert.Empty(result.ForumPosts);
+        Assert.Empty(result.Packages);
+        Assert.Empty(result.SocialPosts);
+        Assert.Equal("no link", Assert.Single(result.Meetups).EventName);
     }
 
     private static IMvpDataService Listed(params MvpYear[] years)
@@ -459,7 +459,7 @@ public class ProfileActivityServiceTests
     {
         var result = await CreateService(new FakeSyncClient { Profile = null }).EnrichAsync(Profile);
 
-        result.Should().BeSameAs(Profile);
+        Assert.Same(Profile, result);
     }
 
     [Fact]
@@ -467,7 +467,7 @@ public class ProfileActivityServiceTests
     {
         var result = await CreateService(new FakeSyncClient { Throws = true }).EnrichAsync(Profile);
 
-        result.Should().BeSameAs(Profile);
+        Assert.Same(Profile, result);
     }
 
     [Fact]
@@ -475,7 +475,7 @@ public class ProfileActivityServiceTests
     {
         var result = await CreateService(new FakeSyncClient { TimesOut = true }).EnrichAsync(Profile);
 
-        result.Should().BeSameAs(Profile);
+        Assert.Same(Profile, result);
     }
 
     [Fact]
@@ -486,7 +486,7 @@ public class ProfileActivityServiceTests
 
         var enrich = () => CreateService(new FakeSyncClient { TimesOut = true }).EnrichAsync(Profile, cancelled.Token);
 
-        await enrich.Should().ThrowAsync<OperationCanceledException>();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(enrich);
     }
 
     [Fact]
@@ -498,7 +498,7 @@ public class ProfileActivityServiceTests
         await service.EnrichAsync(Profile);
         await service.EnrichAsync(Profile with { Handle = "OctoCat" });
 
-        client.LookupCount.Should().Be(1);
+        Assert.Equal(1, client.LookupCount);
     }
 
     [Fact]
@@ -510,7 +510,7 @@ public class ProfileActivityServiceTests
         await service.EnrichAsync(Profile);
         await service.EnrichAsync(Profile);
 
-        client.LookupCount.Should().Be(1);
+        Assert.Equal(1, client.LookupCount);
     }
 
     [Fact]
@@ -520,8 +520,9 @@ public class ProfileActivityServiceTests
 
         await CreateService(client, new ProfileActivityOptions { ItemsPerSection = 3 }).EnrichAsync(Profile);
 
-        client.RequestedLimits.Should().OnlyContain(l => l == 3);
-        client.RequestedGroups.Should().BeEquivalentTo([.. PlatformActivityGroups.FromPlatform, "linkedin", ProfileActivityService.CodegardenGroup]);
+        Assert.NotEmpty(client.RequestedLimits);
+        Assert.All(client.RequestedLimits, l => Assert.True(l == 3));
+        Assert.Equal(PlatformActivityGroups.FromPlatform.Append("linkedin").Append(ProfileActivityService.CodegardenGroup).Order(), client.RequestedGroups.Order());
     }
 
     [Fact]
@@ -536,16 +537,16 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.PullRequests.Should().ContainSingle().Which.Repository.Should().Be("umbraco/Umbraco-CMS");
-        result.Issues.Should().ContainSingle().Which.Repository.Should().Be("umbraco/UmbracoDocs");
-        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(40);
-        result.ActivityCounts[PlatformActivityGroups.Issues].Should().Be(7);
-        result.ActivityCounts[ProfileActivityGraph.IssueCommentsKey].Should().Be(120);
-        result.ActivityCounts[ProfileActivityGraph.ReviewsKey].Should().Be(15);
+        Assert.Equal("umbraco/Umbraco-CMS", Assert.Single(result.PullRequests).Repository);
+        Assert.Equal("umbraco/UmbracoDocs", Assert.Single(result.Issues).Repository);
+        Assert.Equal(40, result.ActivityCounts![PlatformActivityGroups.PullRequests]);
+        Assert.Equal(7, result.ActivityCounts[PlatformActivityGroups.Issues]);
+        Assert.Equal(120, result.ActivityCounts[ProfileActivityGraph.IssueCommentsKey]);
+        Assert.Equal(15, result.ActivityCounts[ProfileActivityGraph.ReviewsKey]);
 
         // The counts cover the same 12 months as the other sections, both dates included.
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        client.GitHubStatsWindow.Should().Be((today.AddMonths(-12).AddDays(1), today));
+        Assert.Equal((today.AddMonths(-12).AddDays(1), today), client.GitHubStatsWindow);
     }
 
     [Fact]
@@ -561,9 +562,9 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(2);
-        result.ActivityCounts.Should().NotContainKey(ProfileActivityGraph.IssueCommentsKey)
-            .And.NotContainKey(ProfileActivityGraph.ReviewsKey);
+        Assert.Equal(2, result.ActivityCounts![PlatformActivityGroups.PullRequests]);
+        Assert.DoesNotContain(ProfileActivityGraph.IssueCommentsKey, result.ActivityCounts);
+        Assert.DoesNotContain(ProfileActivityGraph.ReviewsKey, result.ActivityCounts);
     }
 
     [Fact]
@@ -575,9 +576,9 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Should().ContainSingle();
-        result.PullRequests.Should().BeEmpty();
-        result.ActivityCounts![PlatformActivityGroups.PullRequests].Should().Be(0);
+        Assert.Single(result.BlogPosts);
+        Assert.Empty(result.PullRequests);
+        Assert.Equal(0, result.ActivityCounts![PlatformActivityGroups.PullRequests]);
     }
 
     [Fact]
@@ -595,12 +596,14 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.Codegarden.Select(c => (c.Title, c.Attendance)).Should().Equal(
+        Assert.Equal(new (string, string?)[]
+        {
             ("Attended Codegarden 2025", "Online"),
-            ("Attended Codegarden 2024", "In person"));
+            ("Attended Codegarden 2024", "In person"),
+        }, result.Codegarden.Select(c => (c.Title, c.Attendance)));
         // Counted with the events: only 2025 is in the last 12 months.
-        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(1);
-        result.ActivityCounts.Should().NotContainKey(ProfileActivityService.CodegardenGroup);
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Meetups]);
+        Assert.DoesNotContain(ProfileActivityService.CodegardenGroup, result.ActivityCounts);
     }
 
     [Fact]
@@ -612,9 +615,9 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Should().ContainSingle();
-        result.Codegarden.Should().BeEmpty();
-        result.ActivityCounts![PlatformActivityGroups.Meetups].Should().Be(0);
+        Assert.Single(result.BlogPosts);
+        Assert.Empty(result.Codegarden);
+        Assert.Equal(0, result.ActivityCounts![PlatformActivityGroups.Meetups]);
     }
 
     [Fact]
@@ -626,7 +629,7 @@ public class ProfileActivityServiceTests
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
-        result.BlogPosts.Should().BeEmpty();
+        Assert.Empty(result.BlogPosts);
     }
 
     [Theory]
@@ -635,9 +638,8 @@ public class ProfileActivityServiceTests
     [InlineData("event:attended", " Online ", "Online")]
     [InlineData("event:attended", null, null)]
     public void How_the_member_took_part_in_a_Codegarden_comes_from_the_type_else_the_summary(string type, string? summary, string? expected) =>
-        ProfileActivityService.CodegardenAttendance(
-            new PlatformActivity("c1", type, "codegarden", "Codegarden 2025", null, summary, null, DateTimeOffset.UtcNow))
-            .Should().Be(expected);
+        Assert.Equal(expected, ProfileActivityService.CodegardenAttendance(
+            new PlatformActivity("c1", type, "codegarden", "Codegarden 2025", null, summary, null, DateTimeOffset.UtcNow)));
 
     private static PlatformActivity Codegarden(string title, DateTimeOffset at, string type, string summary) =>
         new(Guid.NewGuid().ToString(), type, "codegarden", title, null, summary, null, at);
@@ -649,7 +651,7 @@ public class ProfileActivityServiceTests
     [InlineData("https://example.com/umbraco/Umbraco-CMS/pull/1", null)]
     [InlineData(null, null)]
     public void The_repository_comes_from_the_GitHub_address(string? url, string? expected) =>
-        ProfileActivityService.GitHubRepository(url).Should().Be(expected);
+        Assert.Equal(expected, ProfileActivityService.GitHubRepository(url));
 
     private sealed class FakeSyncClient : IProfileSyncClient
     {

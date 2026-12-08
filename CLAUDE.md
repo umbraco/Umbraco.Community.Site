@@ -132,6 +132,8 @@ npm run test:coverage
 
 Test files are colocated with components (`.test.ts` suffix).
 
+Backend tests live in `tests/*.Tests` (xUnit + Moq, run with `dotnet test`). Assert with xUnit's own `Assert` (expected value first); don't add FluentAssertions back, as version 8 needs a paid licence.
+
 **Visual regression** (local only): `tests/visual/` is a Playwright harness that screenshots and dumps computed styles for a fixed list of Community and Codegarden pages at 375/768/1280/1440px. Run `npm run baseline` before a CSS change and `npm run compare` after it (needs the site running). See [`tests/visual/README.md`](tests/visual/README.md).
 
 ## Architecture Patterns
@@ -777,7 +779,6 @@ gets updated. Read them from the manifests instead:
 
 **Frontend:**
 - Lit - Web components framework
-- RxJS - Reactive programming
 - Zod - TypeScript schema validation
 - Vite - Build tool and dev server
 - Vitest - Testing framework

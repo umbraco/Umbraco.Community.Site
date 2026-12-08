@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -68,8 +67,8 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.ListPostsAsync(new PostQuery(null, null, null, null, 0, 25), default);
 
-        result.Total.Should().Be(1);
-        result.Items.Single().Title.Should().Be("Recent");
+        Assert.Equal(1, result.Total);
+        Assert.Equal("Recent", result.Items.Single().Title);
     }
 
     [Fact]
@@ -82,15 +81,15 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var byStatus = await service.ListPostsAsync(
             new PostQuery(AnnouncementStatus.Announced, null, null, null, 0, 25), default);
-        byStatus.Total.Should().Be(2);
+        Assert.Equal(2, byStatus.Total);
 
         var bySearch = await service.ListPostsAsync(
             new PostQuery(AnnouncementStatus.Announced, "bob", null, null, 0, 25), default);
-        bySearch.Total.Should().Be(0); // Bob's post is Pending, not Announced
+        Assert.Equal(0, bySearch.Total); // Bob's post is Pending, not Announced
 
         var searchTitle = await service.ListPostsAsync(
             new PostQuery(null, "umbraco 18", null, null, 0, 25), default);
-        searchTitle.Total.Should().Be(2);
+        Assert.Equal(2, searchTitle.Total);
     }
 
     [Fact]
@@ -102,15 +101,15 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Repost, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
-        result.Status.Should().Be(AnnouncementStatus.Announced);
-        result.AnnouncedUtc.Should().Be(Now.UtcDateTime);
-        announcer.Calls.Should().Be(1);
+        Assert.Equal(ManualAnnounceOutcome.Delivered, result.Outcome);
+        Assert.Equal(AnnouncementStatus.Announced, result.Status);
+        Assert.Equal(Now.UtcDateTime, result.AnnouncedUtc);
+        Assert.Equal(1, announcer.Calls);
 
         await using var db = _factory.CreateDbContext();
         var attempt = await db.AnnouncementAttempts.SingleAsync();
-        attempt.Trigger.Should().Be(AnnouncementTrigger.Repost);
-        attempt.Outcome.Should().Be("Success");
+        Assert.Equal(AnnouncementTrigger.Repost, attempt.Trigger);
+        Assert.Equal("Success", attempt.Outcome);
     }
 
     [Fact]
@@ -122,8 +121,8 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.PostNow, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.InvalidStatusForPostNow);
-        announcer.Calls.Should().Be(0);
+        Assert.Equal(ManualAnnounceOutcome.InvalidStatusForPostNow, result.Outcome);
+        Assert.Equal(0, announcer.Calls);
     }
 
     [Fact]
@@ -135,8 +134,8 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.PostNow, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
-        result.Status.Should().Be(AnnouncementStatus.Announced);
+        Assert.Equal(ManualAnnounceOutcome.Delivered, result.Outcome);
+        Assert.Equal(AnnouncementStatus.Announced, result.Status);
     }
 
     [Fact]
@@ -148,12 +147,12 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.PostNow, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
-        result.Status.Should().Be(AnnouncementStatus.Pending);
-        result.AnnouncedUtc.Should().BeNull();
+        Assert.Equal(ManualAnnounceOutcome.Delivered, result.Outcome);
+        Assert.Equal(AnnouncementStatus.Pending, result.Status);
+        Assert.Null(result.AnnouncedUtc);
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncementAttempts.SingleAsync()).Outcome.Should().Be("DryRun");
+        Assert.Equal("DryRun", (await db.AnnouncementAttempts.SingleAsync()).Outcome);
     }
 
     [Fact]
@@ -163,7 +162,7 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(Guid.NewGuid(), AnnouncementTrigger.Repost, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.PostNotFound);
+        Assert.Equal(ManualAnnounceOutcome.PostNotFound, result.Outcome);
     }
 
     [Fact]
@@ -174,7 +173,7 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Auto, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.InvalidTrigger);
+        Assert.Equal(ManualAnnounceOutcome.InvalidTrigger, result.Outcome);
     }
 
     [Fact]
@@ -190,10 +189,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         // Second call for the same post while the first is in flight.
         var second = await service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Repost, default);
-        second.Outcome.Should().Be(ManualAnnounceOutcome.InFlight);
+        Assert.Equal(ManualAnnounceOutcome.InFlight, second.Outcome);
 
         gate.Release.SetResult(DeliveryResult.Ok(204));
-        (await first).Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
+        Assert.Equal(ManualAnnounceOutcome.Delivered, (await first).Outcome);
     }
 
     [Fact]
@@ -216,18 +215,18 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var outcome = await service.ResetAsync(post.PlatformPostId, default);
 
-        outcome.Should().Be(ResetOutcome.Reset);
+        Assert.Equal(ResetOutcome.Reset, outcome);
         await using var verify = _factory.CreateDbContext();
         var row = await verify.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Pending);
-        row.AnnouncedUtc.Should().BeNull();
+        Assert.Equal(AnnouncementStatus.Pending, row.Status);
+        Assert.Null(row.AnnouncedUtc);
 
         var attempts = await verify.AnnouncementAttempts.OrderBy(a => a.AttemptedUtc).ToListAsync();
-        attempts.Should().HaveCount(2); // original delivery history kept + reset row appended
-        attempts[1].Outcome.Should().Be("Reset");
-        attempts[1].Trigger.Should().Be(AnnouncementTrigger.Reset);
-        attempts[1].HttpStatus.Should().BeNull();
-        attempts[1].AttemptedUtc.Should().Be(Now.UtcDateTime);
+        Assert.Equal(2, attempts.Count); // original delivery history kept + reset row appended
+        Assert.Equal("Reset", attempts[1].Outcome);
+        Assert.Equal(AnnouncementTrigger.Reset, attempts[1].Trigger);
+        Assert.Null(attempts[1].HttpStatus);
+        Assert.Equal(Now.UtcDateTime, attempts[1].AttemptedUtc);
     }
 
     [Fact]
@@ -236,10 +235,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(AnnouncementStatus.Failed);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.ResetAsync(post.PlatformPostId, default)).Should().Be(ResetOutcome.Reset);
+        Assert.Equal(ResetOutcome.Reset, await service.ResetAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Pending);
+        Assert.Equal(AnnouncementStatus.Pending, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
     }
 
     [Theory]
@@ -251,18 +250,18 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(status);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.ResetAsync(post.PlatformPostId, default)).Should().Be(ResetOutcome.InvalidStatus);
+        Assert.Equal(ResetOutcome.InvalidStatus, await service.ResetAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(status);
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+        Assert.Equal(status, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(0, await db.AnnouncementAttempts.CountAsync());
     }
 
     [Fact]
     public async Task Reset_UnknownPost_ReturnsNotFound()
     {
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
-        (await service.ResetAsync(Guid.NewGuid(), default)).Should().Be(ResetOutcome.PostNotFound);
+        Assert.Equal(ResetOutcome.PostNotFound, await service.ResetAsync(Guid.NewGuid(), default));
     }
 
     [Fact]
@@ -276,10 +275,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var delivery = service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Repost, default);
         await gate.Entered.Task;
 
-        (await service.ResetAsync(post.PlatformPostId, default)).Should().Be(ResetOutcome.InFlight);
+        Assert.Equal(ResetOutcome.InFlight, await service.ResetAsync(post.PlatformPostId, default));
 
         gate.Release.SetResult(DeliveryResult.Ok(204));
-        (await delivery).Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
+        Assert.Equal(ManualAnnounceOutcome.Delivered, (await delivery).Outcome);
     }
 
     [Theory]
@@ -294,18 +293,18 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
         var service = CreateService(announcer);
 
-        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+        Assert.Equal(SuppressionOutcome.Done, await service.SuppressAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Suppressed);
-        row.AnnouncedUtc.Should().Be(announcedUtc); // kept, so unsuppress can restore Announced
+        Assert.Equal(AnnouncementStatus.Suppressed, row.Status);
+        Assert.Equal(announcedUtc, row.AnnouncedUtc); // kept, so unsuppress can restore Announced
         var attempt = await db.AnnouncementAttempts.SingleAsync();
-        attempt.Trigger.Should().Be(AnnouncementTrigger.Suppress);
-        attempt.Outcome.Should().Be("Suppressed");
-        attempt.HttpStatus.Should().BeNull();
-        attempt.AttemptedUtc.Should().Be(Now.UtcDateTime);
-        announcer.Calls.Should().Be(0);
+        Assert.Equal(AnnouncementTrigger.Suppress, attempt.Trigger);
+        Assert.Equal("Suppressed", attempt.Outcome);
+        Assert.Null(attempt.HttpStatus);
+        Assert.Equal(Now.UtcDateTime, attempt.AttemptedUtc);
+        Assert.Equal(0, announcer.Calls);
     }
 
     [Fact]
@@ -314,12 +313,12 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(AnnouncementStatus.Claimed);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InFlight);
+        Assert.Equal(SuppressionOutcome.InFlight, await service.SuppressAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Claimed);
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
-        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeFalse();
+        Assert.Equal(AnnouncementStatus.Claimed, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(0, await db.AnnouncementAttempts.CountAsync());
+        Assert.False(_suppressed.IsSuppressed(post.PlatformPostId));
     }
 
     [Fact]
@@ -328,18 +327,18 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(AnnouncementStatus.Suppressed);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InvalidStatus);
+        Assert.Equal(SuppressionOutcome.InvalidStatus, await service.SuppressAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+        Assert.Equal(0, await db.AnnouncementAttempts.CountAsync());
     }
 
     [Fact]
     public async Task Suppress_UnknownPost_ReturnsNotFound()
     {
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
-        (await service.SuppressAsync(Guid.NewGuid(), default)).Should().Be(SuppressionOutcome.PostNotFound);
-        (await service.UnsuppressAsync(Guid.NewGuid(), default)).Should().Be(SuppressionOutcome.PostNotFound);
+        Assert.Equal(SuppressionOutcome.PostNotFound, await service.SuppressAsync(Guid.NewGuid(), default));
+        Assert.Equal(SuppressionOutcome.PostNotFound, await service.UnsuppressAsync(Guid.NewGuid(), default));
     }
 
     [Fact]
@@ -352,10 +351,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var delivery = service.AnnounceAsync(post.PlatformPostId, AnnouncementTrigger.Repost, default);
         await gate.Entered.Task;
 
-        (await service.SuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.InFlight);
+        Assert.Equal(SuppressionOutcome.InFlight, await service.SuppressAsync(post.PlatformPostId, default));
 
         gate.Release.SetResult(DeliveryResult.Ok(204));
-        (await delivery).Outcome.Should().Be(ManualAnnounceOutcome.Delivered);
+        Assert.Equal(ManualAnnounceOutcome.Delivered, (await delivery).Outcome);
     }
 
     [Fact]
@@ -365,15 +364,15 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(AnnouncementStatus.Suppressed, announcedUtc: announcedUtc);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.UnsuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+        Assert.Equal(SuppressionOutcome.Done, await service.UnsuppressAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Announced);
-        row.AnnouncedUtc.Should().Be(announcedUtc);
+        Assert.Equal(AnnouncementStatus.Announced, row.Status);
+        Assert.Equal(announcedUtc, row.AnnouncedUtc);
         var attempt = await db.AnnouncementAttempts.SingleAsync();
-        attempt.Trigger.Should().Be(AnnouncementTrigger.Unsuppress);
-        attempt.Outcome.Should().Be("Unsuppressed");
+        Assert.Equal(AnnouncementTrigger.Unsuppress, attempt.Trigger);
+        Assert.Equal("Unsuppressed", attempt.Outcome);
     }
 
     [Fact]
@@ -382,10 +381,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var post = Seed(AnnouncementStatus.Suppressed);
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
-        (await service.UnsuppressAsync(post.PlatformPostId, default)).Should().Be(SuppressionOutcome.Done);
+        Assert.Equal(SuppressionOutcome.Done, await service.UnsuppressAsync(post.PlatformPostId, default));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.SkippedTooOld);
+        Assert.Equal(AnnouncementStatus.SkippedTooOld, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
     }
 
     [Theory]
@@ -401,10 +400,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var outcome = await service.UnsuppressAsync(post.PlatformPostId, default);
 
-        outcome.Should().Be(status == AnnouncementStatus.Claimed ? SuppressionOutcome.InFlight : SuppressionOutcome.InvalidStatus);
+        Assert.Equal(status == AnnouncementStatus.Claimed ? SuppressionOutcome.InFlight : SuppressionOutcome.InvalidStatus, outcome);
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(status);
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(0);
+        Assert.Equal(status, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(0, await db.AnnouncementAttempts.CountAsync());
     }
 
     [Fact]
@@ -415,15 +414,15 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
         // Loaded from the database (the time is frozen, so it would never reload by itself).
-        _suppressed.GetSuppressedPostIds().Should().BeEquivalentTo([other.PlatformPostId]);
+        Assert.Equal(other.PlatformPostId, Assert.Single(_suppressed.GetSuppressedPostIds()));
 
         await service.SuppressAsync(post.PlatformPostId, default);
-        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeTrue();
-        _suppressed.IsSuppressed(other.PlatformPostId).Should().BeTrue();
+        Assert.True(_suppressed.IsSuppressed(post.PlatformPostId));
+        Assert.True(_suppressed.IsSuppressed(other.PlatformPostId));
 
         await service.UnsuppressAsync(post.PlatformPostId, default);
-        _suppressed.IsSuppressed(post.PlatformPostId).Should().BeFalse();
-        _suppressed.IsSuppressed(other.PlatformPostId).Should().BeTrue();
+        Assert.False(_suppressed.IsSuppressed(post.PlatformPostId));
+        Assert.True(_suppressed.IsSuppressed(other.PlatformPostId));
     }
 
     [Theory]
@@ -437,10 +436,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.AnnounceAsync(post.PlatformPostId, trigger, default);
 
-        result.Outcome.Should().Be(ManualAnnounceOutcome.PostSuppressed);
-        announcer.Calls.Should().Be(0);
+        Assert.Equal(ManualAnnounceOutcome.PostSuppressed, result.Outcome);
+        Assert.Equal(0, announcer.Calls);
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Suppressed);
+        Assert.Equal(AnnouncementStatus.Suppressed, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
     }
 
     [Fact]
@@ -457,10 +456,10 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var settings = service.GetSettings();
 
-        settings.RecencyWindowDays.Should().Be(14);
-        settings.MaxAnnouncementsPerCycle.Should().Be(3);
-        settings.DryRun.Should().BeFalse();
-        settings.WebhookConfigured.Should().BeTrue();
+        Assert.Equal(14, settings.RecencyWindowDays);
+        Assert.Equal(3, settings.MaxAnnouncementsPerCycle);
+        Assert.False(settings.DryRun);
+        Assert.True(settings.WebhookConfigured);
     }
 
     [Fact]
@@ -484,22 +483,22 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)));
 
         var listItem = (await service.ListPostsAsync(new PostQuery(null, null, null, null, 0, 25), default)).Items.Single();
-        listItem.PublishedAtUtc.Kind.Should().Be(DateTimeKind.Utc);
+        Assert.Equal(DateTimeKind.Utc, listItem.PublishedAtUtc.Kind);
 
         var detail = (await service.GetPostAsync(post.PlatformPostId, default))!;
-        detail.PublishedAtUtc.Kind.Should().Be(DateTimeKind.Utc);
-        detail.FirstSeenUtc.Kind.Should().Be(DateTimeKind.Utc);
-        detail.Attempts.Single().AttemptedUtc.Kind.Should().Be(DateTimeKind.Utc);
+        Assert.Equal(DateTimeKind.Utc, detail.PublishedAtUtc.Kind);
+        Assert.Equal(DateTimeKind.Utc, detail.FirstSeenUtc.Kind);
+        Assert.Equal(DateTimeKind.Utc, detail.Attempts.Single().AttemptedUtc.Kind);
 
         var run = (await service.ListRunsAsync(0, 25, default)).Items.Single();
-        run.RunUtc.Kind.Should().Be(DateTimeKind.Utc);
+        Assert.Equal(DateTimeKind.Utc, run.RunUtc.Kind);
     }
 
     [Fact]
     public void GetSettings_EmptyWebhook_ReportsNotConfigured()
     {
         var service = CreateService(new RecordingAnnouncer(DeliveryResult.Ok(204)), new BlogAnnouncementsOptions());
-        service.GetSettings().WebhookConfigured.Should().BeFalse();
+        Assert.False(service.GetSettings().WebhookConfigured);
     }
 
     [Fact]
@@ -510,9 +509,9 @@ public class BlogAnnouncementDashboardServiceTests : IDisposable
 
         var result = await service.SendTestMessageAsync(default);
 
-        result.Success.Should().BeTrue();
-        announcer.Calls.Should().Be(1);
-        announcer.Payloads.Single().Title.Should().Contain("Test message");
+        Assert.True(result.Success);
+        Assert.Equal(1, announcer.Calls);
+        Assert.Contains("Test message", announcer.Payloads.Single().Title);
     }
 
     public void Dispose() => _factory.Dispose();

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -23,7 +22,7 @@ public class MediaImageResizerTests
     [InlineData("   ")]
     public void Resize_NoUrl_ReturnsItUnchanged(string? url)
     {
-        Resizer().Resize(url, 720).Should().Be(url);
+        Assert.Equal(url, Resizer().Resize(url, 720));
     }
 
     [Theory]
@@ -35,13 +34,13 @@ public class MediaImageResizerTests
     [InlineData("media/profile-timeline/a.jpg")]
     public void Resize_NotInTheMediaFileSystem_ReturnsItUnchanged(string url)
     {
-        Resizer().Resize(url, 720).Should().Be(url);
+        Assert.Equal(url, Resizer().Resize(url, 720));
     }
 
     [Fact]
     public void Resize_Svg_ReturnsItUnchanged()
     {
-        Resizer().Resize("/media/profile-activity/a.svg", 720).Should().Be("/media/profile-activity/a.svg");
+        Assert.Equal("/media/profile-activity/a.svg", Resizer().Resize("/media/profile-activity/a.svg", 720));
     }
 
     [Fact]
@@ -49,7 +48,7 @@ public class MediaImageResizerTests
     {
         const string url = "/media/profile-timeline/a.jpg?width=100&hmac=abc";
 
-        Resizer().Resize(url, 720).Should().Be(url);
+        Assert.Equal(url, Resizer().Resize(url, 720));
     }
 
     [Theory]
@@ -60,11 +59,11 @@ public class MediaImageResizerTests
     {
         var query = Query(Resizer().Resize(url, 720));
 
-        query["width"].ToString().Should().Be("720");
-        query.Should().NotContainKey("height");
-        query["rmode"].ToString().Should().Be("min");
-        query["format"].ToString().Should().Be("webp");
-        query["quality"].ToString().Should().Be(MediaImageResizer.Quality.ToString());
+        Assert.Equal("720", query["width"].ToString());
+        Assert.DoesNotContain("height", query);
+        Assert.Equal("min", query["rmode"].ToString());
+        Assert.Equal("webp", query["format"].ToString());
+        Assert.Equal(MediaImageResizer.Quality.ToString(), query["quality"].ToString());
     }
 
     [Fact]
@@ -72,9 +71,9 @@ public class MediaImageResizerTests
     {
         var query = Query(Resizer().Resize("/media/profile-activity/a.png", 192, 128));
 
-        query["width"].ToString().Should().Be("192");
-        query["height"].ToString().Should().Be("128");
-        query["rmode"].ToString().Should().Be("min");
+        Assert.Equal("192", query["width"].ToString());
+        Assert.Equal("128", query["height"].ToString());
+        Assert.Equal("min", query["rmode"].ToString());
     }
 
     [Fact]
@@ -83,9 +82,9 @@ public class MediaImageResizerTests
         var resized = Resizer().Resize("/media/profile-timeline/a.gif", 720);
 
         var query = Query(resized);
-        query["width"].ToString().Should().Be("720");
-        query.Should().NotContainKey("format");
-        query.Should().NotContainKey("quality");
+        Assert.Equal("720", query["width"].ToString());
+        Assert.DoesNotContain("format", query);
+        Assert.DoesNotContain("quality", query);
     }
 
     [Fact]
@@ -93,8 +92,8 @@ public class MediaImageResizerTests
     {
         var query = Query(Resizer().Resize("/media/profile-timeline/a.webp", 720));
 
-        query["width"].ToString().Should().Be("720");
-        query.Should().NotContainKey("format");
+        Assert.Equal("720", query["width"].ToString());
+        Assert.DoesNotContain("format", query);
     }
 
     [Fact]
@@ -102,9 +101,9 @@ public class MediaImageResizerTests
     {
         var resized = Resizer().Resize("/media/profile-timeline/a.jpg?v=2", 720);
 
-        resized.Should().StartWith("/media/profile-timeline/a.jpg?v=2&");
-        resized!.Count(c => c == '?').Should().Be(1);
-        Query(resized)["width"].ToString().Should().Be("720");
+        Assert.StartsWith("/media/profile-timeline/a.jpg?v=2&", resized);
+        Assert.Equal(1, resized!.Count(c => c == '?'));
+        Assert.Equal("720", Query(resized)["width"].ToString());
     }
 
     [Fact]
@@ -116,9 +115,9 @@ public class MediaImageResizerTests
         var resized = resizer.Resize("/media/profile-timeline/a.jpg", 720)!;
 
         var hmac = Query(resized)["hmac"].ToString();
-        hmac.Should().NotBeNullOrEmpty();
+        Assert.False(string.IsNullOrEmpty(hmac));
         var unsigned = resized[..resized.IndexOf("&hmac=", StringComparison.Ordinal)];
-        authorization.ComputeHMAC(unsigned, CommandHandling.None).Should().Be(hmac);
+        Assert.Equal(hmac, authorization.ComputeHMAC(unsigned, CommandHandling.None));
     }
 
     [Fact]
@@ -128,7 +127,7 @@ public class MediaImageResizerTests
 
         var resized = new MediaImageResizer(generator, MediaFileSystem()).Resize("/media/profile-timeline/a.jpg", 720);
 
-        Query(resized).Should().NotContainKey("hmac");
+        Assert.DoesNotContain("hmac", Query(resized));
     }
 
     [Fact]
@@ -136,7 +135,7 @@ public class MediaImageResizerTests
     {
         var resizer = new MediaImageResizer(Mock.Of<IImageUrlGenerator>(), MediaFileSystem());
 
-        resizer.Resize("/media/profile-timeline/a.jpg", 720).Should().Be("/media/profile-timeline/a.jpg");
+        Assert.Equal("/media/profile-timeline/a.jpg", resizer.Resize("/media/profile-timeline/a.jpg", 720));
     }
 
     [Theory]
@@ -146,7 +145,7 @@ public class MediaImageResizerTests
     {
         var act = () => Resizer().Resize("/media/a.jpg", width);
 
-        act.Should().Throw<ArgumentOutOfRangeException>();
+        Assert.ThrowsAny<ArgumentOutOfRangeException>(act);
     }
 
     private static MediaImageResizer Resizer() => new(RealGenerator(Key).Generator, MediaFileSystem());
@@ -172,7 +171,7 @@ public class MediaImageResizerTests
 
     private static Dictionary<string, Microsoft.Extensions.Primitives.StringValues> Query(string? url)
     {
-        url.Should().NotBeNull();
+        Assert.NotNull(url);
         var start = url!.IndexOf('?');
         return start < 0 ? [] : QueryHelpers.ParseQuery(url[start..]);
     }

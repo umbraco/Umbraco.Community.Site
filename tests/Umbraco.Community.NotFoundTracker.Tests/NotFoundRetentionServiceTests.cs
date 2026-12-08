@@ -52,7 +52,7 @@ public class NotFoundRetentionServiceTests : IDisposable
 
         using var verify = Ctx();
         var paths = await verify.NotFoundHits.Select(h => h.Path).ToListAsync();
-        paths.Should().BeEquivalentTo(["/new"]);
+        Assert.Equivalent(new[] { "/new" }, paths, strict: true);
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class NotFoundRetentionServiceTests : IDisposable
 
         using var verify = Ctx();
         var paths = await verify.NotFoundHits.Select(h => h.Path).ToListAsync();
-        paths.Should().BeEquivalentTo(["/redirected-new"]);
+        Assert.Equivalent(new[] { "/redirected-new" }, paths, strict: true);
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public class NotFoundRetentionServiceTests : IDisposable
 
         using var verify = Ctx();
         var qs = await verify.NotFoundHitQueryStrings.Select(q => q.QueryString).ToListAsync();
-        qs.Should().BeEquivalentTo(["?b=2"]);
+        Assert.Equivalent(new[] { "?b=2" }, qs, strict: true);
     }
 
     private sealed class TestFactory : IDbContextFactory<NotFoundTrackerDbContext>

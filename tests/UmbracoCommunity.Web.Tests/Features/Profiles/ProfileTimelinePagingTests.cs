@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using Xunit;
@@ -20,11 +19,12 @@ public class ProfileTimelinePagingTests
         var first = ProfileTimeline.Paginate(entries, null, true, null);
         var third = ProfileTimeline.Paginate(entries, null, true, "3");
 
-        first.PageCount.Should().Be(3);
-        first.Total.Should().Be(entries.Count);
-        first.Entries.Should().HaveCount(ProfileTimeline.PageSize).And.StartWith(entries[0]);
-        third.Page.Should().Be(3);
-        third.Entries.Should().Equal(entries.Skip(ProfileTimeline.PageSize * 2));
+        Assert.Equal(3, first.PageCount);
+        Assert.Equal(entries.Count, first.Total);
+        Assert.Equal(ProfileTimeline.PageSize, first.Entries.Count());
+        Assert.Equal(entries[0], first.Entries.First());
+        Assert.Equal(3, third.Page);
+        Assert.Equal(entries.Skip(ProfileTimeline.PageSize * 2), third.Entries);
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public class ProfileTimelinePagingTests
     [InlineData("-4", 1)]
     [InlineData("99", 3)]
     public void A_missing_or_bad_page_gives_the_nearest_real_page(string? requested, int expected) =>
-        ProfileTimeline.Paginate(Entries(ProfileTimeline.PageSize * 2 + 1), null, true, requested).Page.Should().Be(expected);
+        Assert.Equal(expected, ProfileTimeline.Paginate(Entries(ProfileTimeline.PageSize * 2 + 1), null, true, requested).Page);
 
     [Fact]
     public void Paging_counts_only_the_entries_that_match_the_filter()
@@ -44,9 +44,10 @@ public class ProfileTimelinePagingTests
 
         var videos = ProfileTimeline.Paginate(entries, PlatformActivityGroups.Videos, true, null);
 
-        videos.Total.Should().Be(5);
-        videos.PageCount.Should().Be(1);
-        videos.Entries.Should().OnlyContain(e => e.Group == PlatformActivityGroups.Videos);
+        Assert.Equal(5, videos.Total);
+        Assert.Equal(1, videos.PageCount);
+        Assert.NotEmpty(videos.Entries);
+        Assert.All(videos.Entries, e => Assert.True(e.Group == PlatformActivityGroups.Videos));
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public class ProfileTimelinePagingTests
     {
         var page = ProfileTimeline.Paginate([], null, true, "2");
 
-        (page.Page, page.PageCount, page.Total).Should().Be((1, 1, 0));
-        page.Entries.Should().BeEmpty();
+        Assert.Equal((1, 1, 0), (page.Page, page.PageCount, page.Total));
+        Assert.Empty(page.Entries);
     }
 }

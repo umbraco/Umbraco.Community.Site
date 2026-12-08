@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -75,9 +74,10 @@ public class LinkPreviewRecheckJobTests : IDisposable
         await CreateJob().RunJobAsync(CancellationToken.None);
 
         var feed = await FeedAsync(id);
-        feed.PreviewStatus.Should().Be(LinkPreviewStatus.Available);
-        feed.PreviewTitle.Should().Be("Back again");
-        feed.PreviewCheckedUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        Assert.Equal(LinkPreviewStatus.Available, feed.PreviewStatus);
+        Assert.Equal("Back again", feed.PreviewTitle);
+        Assert.NotNull(feed.PreviewCheckedUtc);
+        Assert.Equal(DateTime.UtcNow, feed.PreviewCheckedUtc.Value, TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class LinkPreviewRecheckJobTests : IDisposable
 
         await CreateJob().RunJobAsync(CancellationToken.None);
 
-        _requests.Should().BeEmpty();
-        (await FeedAsync(recent)).PreviewStatus.Should().Be(LinkPreviewStatus.Unreachable);
+        Assert.Empty(_requests);
+        Assert.Equal(LinkPreviewStatus.Unreachable, (await FeedAsync(recent)).PreviewStatus);
     }
 
     [Fact]
@@ -109,8 +109,9 @@ public class LinkPreviewRecheckJobTests : IDisposable
         await CreateJob().RunJobAsync(CancellationToken.None);
 
         var feed = await FeedAsync(id);
-        feed.PreviewStatus.Should().Be(LinkPreviewStatus.Unreachable);
-        feed.PreviewCheckedUtc.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromMinutes(1));
+        Assert.Equal(LinkPreviewStatus.Unreachable, feed.PreviewStatus);
+        Assert.NotNull(feed.PreviewCheckedUtc);
+        Assert.Equal(DateTime.UtcNow, feed.PreviewCheckedUtc.Value, TimeSpan.FromMinutes(1));
     }
 
     [Fact]
@@ -125,9 +126,9 @@ public class LinkPreviewRecheckJobTests : IDisposable
 
         await CreateJob().RunJobAsync(CancellationToken.None);
 
-        _requests.Should().HaveCount(LinkPreviewRecheckJob.BatchSize);
-        (await FeedAsync(ids[0])).PreviewStatus.Should().Be(LinkPreviewStatus.Unreachable, "it was checked most recently");
-        (await FeedAsync(ids[^1])).PreviewStatus.Should().Be(LinkPreviewStatus.Available);
+        Assert.Equal(LinkPreviewRecheckJob.BatchSize, _requests.Count);
+        Assert.Equal(LinkPreviewStatus.Unreachable, (await FeedAsync(ids[0])).PreviewStatus); // it was checked most recently
+        Assert.Equal(LinkPreviewStatus.Available, (await FeedAsync(ids[^1])).PreviewStatus);
     }
 
     [Fact]
@@ -136,8 +137,8 @@ public class LinkPreviewRecheckJobTests : IDisposable
         await MigrateAsync();
         var id = await AddFeedAsync("old", LinkPreview.Unreachable, DateTime.UtcNow.AddDays(-2));
 
-        (await _store.RefreshFeedPreviewAsync(id, Host + "other", new LinkPreview(LinkPreviewStatus.Available, "x", null, null))).Should().BeFalse();
-        (await FeedAsync(id)).PreviewStatus.Should().Be(LinkPreviewStatus.Unreachable);
+        Assert.False(await _store.RefreshFeedPreviewAsync(id, Host + "other", new LinkPreview(LinkPreviewStatus.Available, "x", null, null)));
+        Assert.Equal(LinkPreviewStatus.Unreachable, (await FeedAsync(id)).PreviewStatus);
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

@@ -1,5 +1,4 @@
 using System.Data;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core;
@@ -80,7 +79,7 @@ public class ExternalMemberGroupServiceTests
     {
         var result = await CreateService().GetAsync(Guid.NewGuid());
 
-        result.Should().BeNull();
+        Assert.Null(result);
     }
 
     [Fact]
@@ -90,10 +89,14 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().GetAsync(MemberKey);
 
-        result!.UserName.Should().Be("octocat");
-        result.Groups.Should().Equal(
-            new ExternalMemberGroup(_communityMembers.Key, "Community Members"),
-            new ExternalMemberGroup(_earlyAccess.Key, "Early access"));
+        Assert.Equal("octocat", result!.UserName);
+        Assert.Equal(
+            new[]
+            {
+                new ExternalMemberGroup(_communityMembers.Key, "Community Members"),
+                new ExternalMemberGroup(_earlyAccess.Key, "Early access"),
+            },
+            result.Groups);
     }
 
     [Fact]
@@ -103,10 +106,10 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().SetAsync(MemberKey, [_communityMembers.Key, _earlyAccess.Key], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.Success);
-        result.Added.Should().Equal("Early access");
-        result.Removed.Should().Equal("Moderators");
-        result.Groups!.Groups.Select(g => g.Name).Should().Equal("Community Members", "Early access");
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.Success, result.Status);
+        Assert.Equal(new[] { "Early access" }, result.Added);
+        Assert.Equal(new[] { "Moderators" }, result.Removed);
+        Assert.Equal(new[] { "Community Members", "Early access" }, result.Groups!.Groups.Select(g => g.Name));
         _scope.Verify(s => s.Complete(), Times.Once);
     }
 
@@ -117,8 +120,8 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().SetAsync(MemberKey, [], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.Success);
-        result.Groups!.Groups.Should().BeEmpty();
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.Success, result.Status);
+        Assert.Empty(result.Groups!.Groups);
         _externalMemberService.Verify(s => s.AssignRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
     }
 
@@ -129,9 +132,9 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().SetAsync(MemberKey, [_communityMembers.Key], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.Success);
-        result.Added.Should().BeEmpty();
-        result.Removed.Should().BeEmpty();
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.Success, result.Status);
+        Assert.Empty(result.Added);
+        Assert.Empty(result.Removed);
         _externalMemberService.Verify(s => s.AssignRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
         _externalMemberService.Verify(s => s.RemoveRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
     }
@@ -144,9 +147,9 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().SetAsync(MemberKey, [_earlyAccess.Key, unknown], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.UnknownGroups);
-        result.UnknownGroupKeys.Should().Equal(unknown);
-        _roles.Should().Equal("Community Members");
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.UnknownGroups, result.Status);
+        Assert.Equal(new[] { unknown }, result.UnknownGroupKeys);
+        Assert.Equal(new[] { "Community Members" }, _roles);
         _externalMemberService.Verify(s => s.AssignRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
         _externalMemberService.Verify(s => s.RemoveRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
     }
@@ -156,7 +159,7 @@ public class ExternalMemberGroupServiceTests
     {
         var result = await CreateService().SetAsync(Guid.NewGuid(), [_earlyAccess.Key], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.MemberNotFound);
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.MemberNotFound, result.Status);
         _externalMemberService.Verify(s => s.AssignRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
     }
 
@@ -170,7 +173,7 @@ public class ExternalMemberGroupServiceTests
 
         var result = await CreateService().SetAsync(MemberKey, [_earlyAccess.Key], "test");
 
-        result.Status.Should().Be(ExternalMemberGroupsUpdateStatus.Failed);
+        Assert.Equal(ExternalMemberGroupsUpdateStatus.Failed, result.Status);
         _scope.Verify(s => s.Complete(), Times.Never);
         _scope.Verify(s => s.Dispose(), Times.Once);
     }

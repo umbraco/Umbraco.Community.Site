@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Umbraco.Community.FormsSpamGuard.Signals;
 using Umbraco.Community.FormsSpamGuard.Tokens;
 using Xunit;
@@ -15,14 +14,14 @@ public class DecoyFieldSignalTests
         SpamSignalContext context = TestHelpers.CreateContext(
             postedValues: new Dictionary<string, string> { ["emailConfirm_abc123"] = string.Empty });
 
-        _signal.Evaluate(context).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(context).IsSpam);
     }
 
     [Fact]
     public void Passes_when_the_decoy_key_is_absent_entirely()
     {
         // A form posted without the field at all is odd but not evidence of a bot; a stale cached page can do it.
-        _signal.Evaluate(TestHelpers.CreateContext()).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(TestHelpers.CreateContext()).IsSpam);
     }
 
     [Fact]
@@ -32,7 +31,7 @@ public class DecoyFieldSignalTests
         SpamSignalContext context = TestHelpers.CreateContext(
             postedValues: new Dictionary<string, string> { ["emailConfirm_abc123"] = "   " });
 
-        _signal.Evaluate(context).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(context).IsSpam);
     }
 
     [Fact]
@@ -43,8 +42,8 @@ public class DecoyFieldSignalTests
 
         SpamSignalResult result = _signal.Evaluate(context);
 
-        result.IsSpam.Should().BeTrue();
-        result.Reason.Should().Contain("emailConfirm_abc123");
+        Assert.True(result.IsSpam);
+        Assert.Contains("emailConfirm_abc123", result.Reason);
     }
 
     [Fact]
@@ -56,14 +55,14 @@ public class DecoyFieldSignalTests
             token: TestHelpers.CreateToken(decoyFieldName: "faxNumber_deadbe"),
             postedValues: new Dictionary<string, string> { ["faxNumber_deadbe"] = "filled" });
 
-        _signal.Evaluate(context).IsSpam.Should().BeTrue();
+        Assert.True(_signal.Evaluate(context).IsSpam);
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Is_enabled_according_to_settings(bool enabled) =>
-        _signal.IsEnabled(new SpamGuardFieldSettings { EnableDecoyField = enabled }).Should().Be(enabled);
+        Assert.Equal(enabled, _signal.IsEnabled(new SpamGuardFieldSettings { EnableDecoyField = enabled }));
 }
 
 public class SubmissionTimingSignalTests
@@ -79,7 +78,7 @@ public class SubmissionTimingSignalTests
     [Fact]
     public void Passes_for_a_plausible_fill_time()
     {
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(30))).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(30))).IsSpam);
     }
 
     [Fact]
@@ -87,15 +86,15 @@ public class SubmissionTimingSignalTests
     {
         SpamSignalResult result = _signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(1)));
 
-        result.IsSpam.Should().BeTrue();
-        result.Reason.Should().Contain("minimum");
+        Assert.True(result.IsSpam);
+        Assert.Contains("minimum", result.Reason);
     }
 
     [Fact]
     public void Passes_exactly_at_the_minimum()
     {
         // The bound is exclusive: three seconds flat is acceptable when the minimum is three seconds.
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(3))).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(3))).IsSpam);
     }
 
     [Fact]
@@ -103,14 +102,14 @@ public class SubmissionTimingSignalTests
     {
         SpamSignalResult result = _signal.Evaluate(ContextForElapsed(TimeSpan.FromHours(3)));
 
-        result.IsSpam.Should().BeTrue();
-        result.Reason.Should().Contain("maximum");
+        Assert.True(result.IsSpam);
+        Assert.Contains("maximum", result.Reason);
     }
 
     [Fact]
     public void Passes_exactly_at_the_maximum()
     {
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromHours(2))).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(ContextForElapsed(TimeSpan.FromHours(2))).IsSpam);
     }
 
     [Fact]
@@ -122,9 +121,9 @@ public class SubmissionTimingSignalTests
             MaximumFormAge = TimeSpan.FromMinutes(30),
         };
 
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(5), settings)).IsSpam.Should().BeTrue();
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(45), settings)).IsSpam.Should().BeTrue();
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(5), settings)).IsSpam.Should().BeFalse();
+        Assert.True(_signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(5), settings)).IsSpam);
+        Assert.True(_signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(45), settings)).IsSpam);
+        Assert.False(_signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(5), settings)).IsSpam);
     }
 
     [Fact]
@@ -132,13 +131,13 @@ public class SubmissionTimingSignalTests
     {
         // A token issued a few seconds "in the future" by another instance with a slightly fast clock must not
         // cost a real submission.
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(-5))).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(ContextForElapsed(TimeSpan.FromSeconds(-5))).IsSpam);
     }
 
     [Fact]
     public void Rejects_a_token_issued_implausibly_far_in_the_future()
     {
-        _signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(-10))).IsSpam.Should().BeTrue();
+        Assert.True(_signal.Evaluate(ContextForElapsed(TimeSpan.FromMinutes(-10))).IsSpam);
     }
 }
 
@@ -161,7 +160,7 @@ public class JavaScriptTokenSignalTests
             token: token,
             postedValues: new Dictionary<string, string> { [FieldKey + Constants.FormKeys.JavaScriptSuffix] = answer });
 
-        _signal.Evaluate(context).IsSpam.Should().BeFalse();
+        Assert.False(_signal.Evaluate(context).IsSpam);
     }
 
     [Fact]
@@ -169,8 +168,8 @@ public class JavaScriptTokenSignalTests
     {
         SpamSignalResult result = _signal.Evaluate(TestHelpers.CreateContext());
 
-        result.IsSpam.Should().BeTrue();
-        result.Reason.Should().Contain("scripts did not run");
+        Assert.True(result.IsSpam);
+        Assert.Contains("scripts did not run", result.Reason);
     }
 
     [Fact]
@@ -179,13 +178,13 @@ public class JavaScriptTokenSignalTests
         SpamSignalContext context = TestHelpers.CreateContext(
             postedValues: new Dictionary<string, string> { [FieldKey + Constants.FormKeys.JavaScriptSuffix] = "guessed" });
 
-        _signal.Evaluate(context).IsSpam.Should().BeTrue();
+        Assert.True(_signal.Evaluate(context).IsSpam);
     }
 
     [Fact]
     public void Is_off_by_default()
     {
         // Enabling it stops visitors without JavaScript submitting at all, so it must never be on unless asked for.
-        _signal.IsEnabled(new SpamGuardFieldSettings()).Should().BeFalse();
+        Assert.False(_signal.IsEnabled(new SpamGuardFieldSettings()));
     }
 }

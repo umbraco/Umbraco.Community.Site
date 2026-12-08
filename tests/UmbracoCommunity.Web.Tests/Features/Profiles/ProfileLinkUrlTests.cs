@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 using Xunit;
 
@@ -9,7 +8,7 @@ public class ProfileLinkUrlTests
     [Theory]
     [InlineData("https://example.org/me")]
     [InlineData("  https://example.org/me  ")]
-    public void Accepts_https_addresses(string url) => ProfileLinkUrl.TryParse(url, out _).Should().BeTrue();
+    public void Accepts_https_addresses(string url) => Assert.True(ProfileLinkUrl.TryParse(url, out _));
 
     [Theory]
     [InlineData(null)]
@@ -19,7 +18,7 @@ public class ProfileLinkUrlTests
     [InlineData("javascript:alert(1)")]
     [InlineData("/relative/path")]
     [InlineData("https://user:secret@example.org/me")]
-    public void Refuses_everything_else(string? url) => ProfileLinkUrl.TryParse(url, out _).Should().BeFalse();
+    public void Refuses_everything_else(string? url) => Assert.False(ProfileLinkUrl.TryParse(url, out _));
 
     [Theory]
     [InlineData("https://isitumbracoteesday", false)]
@@ -34,7 +33,7 @@ public class ProfileLinkUrlTests
     [InlineData("https://[2606:4700::1]/", true)]
     public void Only_addresses_with_a_domain_ending_count_as_real_sites(string url, bool expected)
     {
-        ProfileLinkUrl.TryParse(url, out var uri).Should().BeTrue();
-        ProfileLinkUrl.HasDomainEnding(uri).Should().Be(expected);
+        Assert.True(ProfileLinkUrl.TryParse(url, out var uri));
+        Assert.Equal(expected, ProfileLinkUrl.HasDomainEnding(uri));
     }
 }

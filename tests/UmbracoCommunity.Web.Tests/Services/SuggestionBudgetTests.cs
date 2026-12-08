@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using UmbracoCommunity.Web.Services;
 using Xunit;
@@ -32,7 +31,7 @@ public class SuggestionBudgetTests
     {
         using var budget = new SuggestionBudget(TimeProvider.System);
 
-        budget.TryConsume(Visitor(userAgent: userAgent)).Should().BeFalse();
+        Assert.False(budget.TryConsume(Visitor(userAgent: userAgent)));
     }
 
     [Fact]
@@ -40,7 +39,7 @@ public class SuggestionBudgetTests
     {
         using var budget = new SuggestionBudget(TimeProvider.System);
 
-        budget.TryConsume(null).Should().BeFalse();
+        Assert.False(budget.TryConsume(null));
     }
 
     [Fact]
@@ -56,8 +55,8 @@ public class SuggestionBudgetTests
             if (budget.TryConsume(Visitor())) allowed++;
         }
 
-        allowed.Should().Be(SuggestionBudget.PerVisitorPerHour);
-        budget.TryConsume(Visitor(ip: "198.51.100.7")).Should().BeTrue();
+        Assert.Equal(SuggestionBudget.PerVisitorPerHour, allowed);
+        Assert.True(budget.TryConsume(Visitor(ip: "198.51.100.7")));
     }
 
     [Fact]
@@ -68,6 +67,6 @@ public class SuggestionBudgetTests
         var allowed = Enumerable.Range(0, SuggestionBudget.SiteWidePerMinute + 10)
             .Count(i => budget.TryConsume(Visitor(ip: $"203.0.113.{i % 250}", userAgent: $"{Browser} {i}")));
 
-        allowed.Should().Be(SuggestionBudget.SiteWidePerMinute);
+        Assert.Equal(SuggestionBudget.SiteWidePerMinute, allowed);
     }
 }
