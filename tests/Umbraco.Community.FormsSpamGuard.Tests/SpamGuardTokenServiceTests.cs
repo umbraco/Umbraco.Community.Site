@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Umbraco.Community.FormsSpamGuard.Tokens;
 using Xunit;
 
@@ -12,12 +11,12 @@ public class SpamGuardTokenServiceTests
         SpamGuardTokenService service = TestHelpers.CreateTokenService();
         SpamGuardToken issued = service.Issue();
 
-        service.TryUnprotect(service.Protect(issued), out SpamGuardToken? result).Should().BeTrue();
+        Assert.True(service.TryUnprotect(service.Protect(issued), out SpamGuardToken? result));
 
-        result!.DecoyFieldName.Should().Be(issued.DecoyFieldName);
-        result.Nonce.Should().Be(issued.Nonce);
+        Assert.Equal(issued.DecoyFieldName, result!.DecoyFieldName);
+        Assert.Equal(issued.Nonce, result.Nonce);
         // Serialised to whole seconds, so compare at that resolution.
-        result.RenderedUtc.ToUnixTimeSeconds().Should().Be(issued.RenderedUtc.ToUnixTimeSeconds());
+        Assert.Equal(issued.RenderedUtc.ToUnixTimeSeconds(), result.RenderedUtc.ToUnixTimeSeconds());
     }
 
     [Fact]
@@ -29,7 +28,7 @@ public class SpamGuardTokenServiceTests
 
         // This is the property the whole design rests on: a scraper cannot learn the decoy name once and reuse
         // it. Twenty-five draws from ten candidates each with a random suffix should never repeat.
-        names.Should().OnlyHaveUniqueItems();
+        Assert.Equal(names.Count, names.Distinct().Count());
     }
 
     [Fact]
@@ -39,7 +38,7 @@ public class SpamGuardTokenServiceTests
 
         // The built-in Forms honeypot is named with the form GUID stripped of dashes, i.e. exactly 32 hex
         // characters, which is what makes it trivially skippable. Ours must never match that shape.
-        service.Issue().DecoyFieldName.Should().NotMatchRegex("^[0-9a-f]{32}$");
+        Assert.DoesNotMatch("^[0-9a-f]{32}$", service.Issue().DecoyFieldName);
     }
 
     [Fact]
@@ -62,7 +61,7 @@ public class SpamGuardTokenServiceTests
                      "card", "username", "password",
                  })
         {
-            names.Should().NotContain(n => n.Contains(token), $"'{token}' is browser autofill vocabulary");
+            Assert.DoesNotContain(names, n => n.Contains(token)); // '{token}' is browser autofill vocabulary
         }
     }
 
@@ -75,8 +74,8 @@ public class SpamGuardTokenServiceTests
     {
         SpamGuardTokenService service = TestHelpers.CreateTokenService();
 
-        service.TryUnprotect(value, out SpamGuardToken? result).Should().BeFalse();
-        result.Should().BeNull();
+        Assert.False(service.TryUnprotect(value, out SpamGuardToken? result));
+        Assert.Null(result);
     }
 
     [Fact]
@@ -87,8 +86,8 @@ public class SpamGuardTokenServiceTests
 
         var tampered = protectedValue[..^4] + "AAAA";
 
-        service.TryUnprotect(tampered, out SpamGuardToken? result).Should().BeFalse();
-        result.Should().BeNull();
+        Assert.False(service.TryUnprotect(tampered, out SpamGuardToken? result));
+        Assert.Null(result);
     }
 
     [Fact]
@@ -97,7 +96,7 @@ public class SpamGuardTokenServiceTests
         SpamGuardTokenService service = TestHelpers.CreateTokenService();
         var protectedValue = service.Protect(service.Issue());
 
-        service.TryUnprotect(protectedValue[..(protectedValue.Length / 2)], out _).Should().BeFalse();
+        Assert.False(service.TryUnprotect(protectedValue[..(protectedValue.Length / 2)], out _));
     }
 
     [Fact]
@@ -106,7 +105,7 @@ public class SpamGuardTokenServiceTests
         // Two providers stand in for two installations, or one installation whose purpose string changed.
         var protectedValue = TestHelpers.CreateTokenService().Protect(TestHelpers.CreateToken());
 
-        TestHelpers.CreateTokenService().TryUnprotect(protectedValue, out _).Should().BeFalse();
+        Assert.False(TestHelpers.CreateTokenService().TryUnprotect(protectedValue, out _));
     }
 
     [Fact]
@@ -117,12 +116,12 @@ public class SpamGuardTokenServiceTests
         // Expected value derived by hand from the documented algorithm (reverse, base64, url-safe, unpadded).
         // spam-guard.js must produce the same string for the same nonce; if this assertion changes, that file
         // has to change with it.
-        service.ComputeJavaScriptAnswer("abc123").Should().Be("MzIxY2Jh");
+        Assert.Equal("MzIxY2Jh", service.ComputeJavaScriptAnswer("abc123"));
     }
 
     [Fact]
     public void ComputeJavaScriptAnswer_returns_empty_for_an_empty_nonce()
     {
-        TestHelpers.CreateTokenService().ComputeJavaScriptAnswer(string.Empty).Should().BeEmpty();
+        Assert.Empty(TestHelpers.CreateTokenService().ComputeJavaScriptAnswer(string.Empty));
     }
 }

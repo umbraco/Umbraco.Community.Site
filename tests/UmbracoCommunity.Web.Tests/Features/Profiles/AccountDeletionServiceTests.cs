@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -142,7 +141,7 @@ public class AccountDeletionServiceTests : IDisposable
     [InlineData(null, false)]
     public void The_confirmation_must_be_the_handle(string? typed, bool matches)
     {
-        AccountDeletionService.ConfirmationMatches(typed, Handle).Should().Be(matches);
+        Assert.Equal(matches, AccountDeletionService.ConfirmationMatches(typed, Handle));
     }
 
     [Fact]
@@ -156,23 +155,23 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.Deleted);
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
         await using (var context = _database.CreateDbContext())
         {
-            (await context.MemberProfiles.CountAsync()).Should().Be(0);
-            (await context.MemberFeeds.CountAsync()).Should().Be(0);
-            (await context.MemberPinnedItems.CountAsync()).Should().Be(0);
-            (await context.MemberActivityEntries.CountAsync()).Should().Be(0);
-            (await context.ProfileMatches.CountAsync()).Should().Be(0);
-            (await context.SocialPostJudgments.CountAsync()).Should().Be(1);
+            Assert.Equal(0, await context.MemberProfiles.CountAsync());
+            Assert.Equal(0, await context.MemberFeeds.CountAsync());
+            Assert.Equal(0, await context.MemberPinnedItems.CountAsync());
+            Assert.Equal(0, await context.MemberActivityEntries.CountAsync());
+            Assert.Equal(0, await context.ProfileMatches.CountAsync());
+            Assert.Equal(1, await context.SocialPostJudgments.CountAsync());
         }
 
         _externalMembers.Verify(m => m.DeleteAsync(_memberKey), Times.Once);
-        _remainingLogins.Should().BeEmpty();
+        Assert.Empty(_remainingLogins);
         _media.Verify(m => m.Delete(It.Is<IMedia>(x => x.Key == _avatarKey), It.IsAny<int>()), Times.Once);
-        _files.Files.Should().NotContainKey("profile-activity/abc.png");
-        _caches.RuntimeCache.Get(ProfileActivityService.CacheKey(Handle)).Should().BeNull();
-        _caches.RuntimeCache.Get(ProfileActivityEntryService.CacheKey(Handle)).Should().BeNull();
+        Assert.DoesNotContain("profile-activity/abc.png", _files.Files);
+        Assert.Null(_caches.RuntimeCache.Get(ProfileActivityService.CacheKey(Handle)));
+        Assert.Null(_caches.RuntimeCache.Get(ProfileActivityEntryService.CacheKey(Handle)));
     }
 
     [Fact]
@@ -185,10 +184,10 @@ public class AccountDeletionServiceTests : IDisposable
 
         await CreateService().DeleteAsync(_memberKey, Handle);
 
-        var note = (await _deletedAccounts.ListAsync()).Should().ContainSingle().Subject;
-        note.GitHubHandle.Should().Be(Handle);
-        note.PlatformProfileId.Should().Be(PlatformProfileId);
-        note.DeletedUtc.Should().BeOnOrAfter(before);
+        var note = Assert.Single(await _deletedAccounts.ListAsync());
+        Assert.Equal(Handle, note.GitHubHandle);
+        Assert.Equal(PlatformProfileId, note.PlatformProfileId);
+        Assert.True(note.DeletedUtc >= before, $"Expected {note.DeletedUtc:O} to be on or after {before:O}.");
     }
 
     [Fact]
@@ -200,13 +199,13 @@ public class AccountDeletionServiceTests : IDisposable
 
         await CreateService().DeleteAsync(_memberKey, Handle);
 
-        (await _profiles.GetByHandleAsync(Handle)).Should().BeNull();
+        Assert.Null(await _profiles.GetByHandleAsync(Handle));
 
         var newMemberKey = Guid.NewGuid();
         var fresh = await _profiles.GetOrStartOnboardingAsync(newMemberKey, Handle, "The Octocat");
-        fresh.Feeds.Should().BeEmpty();
-        fresh.AvatarMediaKey.Should().BeNull();
-        fresh.IsProfileVisible.Should().BeFalse();
+        Assert.Empty(fresh.Feeds);
+        Assert.Null(fresh.AvatarMediaKey);
+        Assert.False(fresh.IsProfileVisible);
     }
 
     [Fact]
@@ -221,10 +220,10 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.Deleted);
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
         _members.Verify(m => m.Delete(contentMember, It.IsAny<int>()), Times.Once);
         _externalMembers.Verify(m => m.DeleteAsync(It.IsAny<Guid>()), Times.Never);
-        _remainingLogins.Should().BeEmpty();
+        Assert.Empty(_remainingLogins);
     }
 
     [Fact]
@@ -236,9 +235,9 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.DeletedWithProblems);
-        (await _profiles.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
-        (await _deletedAccounts.ListAsync()).Should().ContainSingle();
+        Assert.Equal(AccountDeletionStatus.DeletedWithProblems, status);
+        Assert.Null(await _profiles.GetByMemberKeyAsync(_memberKey));
+        Assert.Single(await _deletedAccounts.ListAsync());
         _media.Verify(m => m.Delete(It.IsAny<IMedia>(), It.IsAny<int>()), Times.Once);
     }
 
@@ -252,8 +251,8 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.DeletedWithProblems);
-        (await _profiles.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
+        Assert.Equal(AccountDeletionStatus.DeletedWithProblems, status);
+        Assert.Null(await _profiles.GetByMemberKeyAsync(_memberKey));
     }
 
     [Fact]
@@ -272,8 +271,8 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.Deleted);
-        (await _profiles.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
+        Assert.Null(await _profiles.GetByMemberKeyAsync(_memberKey));
     }
 
     [Fact]
@@ -285,7 +284,7 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService(broken).DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.Failed);
+        Assert.Equal(AccountDeletionStatus.Failed, status);
         _externalMembers.Verify(m => m.DeleteAsync(It.IsAny<Guid>()), Times.Never);
         _logins.Verify(l => l.DeleteUserLogins(It.IsAny<Guid>()), Times.Never);
     }
@@ -298,10 +297,10 @@ public class AccountDeletionServiceTests : IDisposable
 
         var status = await CreateService().DeleteAsync(_memberKey, Handle);
 
-        status.Should().Be(AccountDeletionStatus.Deleted);
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
         _externalMembers.Verify(m => m.DeleteAsync(_memberKey), Times.Once);
-        var note = (await _deletedAccounts.ListAsync()).Should().ContainSingle().Subject;
-        note.PlatformProfileId.Should().BeNull();
+        var note = Assert.Single(await _deletedAccounts.ListAsync());
+        Assert.Null(note.PlatformProfileId);
     }
 
     [Fact]
@@ -311,12 +310,12 @@ public class AccountDeletionServiceTests : IDisposable
         await _deletedAccounts.RecordAsync("OctoCat", PlatformProfileId, DateTime.UtcNow.AddMinutes(-5));
         await _deletedAccounts.RecordAsync(Handle, null, DateTime.UtcNow);
 
-        var note = (await _deletedAccounts.ListAsync()).Should().ContainSingle().Subject;
-        note.PlatformProfileId.Should().Be(PlatformProfileId);
+        var note = Assert.Single(await _deletedAccounts.ListAsync());
+        Assert.Equal(PlatformProfileId, note.PlatformProfileId);
 
-        (await _deletedAccounts.RemoveAsync(note.Id)).Should().BeTrue();
-        (await _deletedAccounts.ListAsync()).Should().BeEmpty();
-        (await _deletedAccounts.RemoveAsync(note.Id)).Should().BeFalse();
+        Assert.True(await _deletedAccounts.RemoveAsync(note.Id));
+        Assert.Empty(await _deletedAccounts.ListAsync());
+        Assert.False(await _deletedAccounts.RemoveAsync(note.Id));
     }
 
     private (AccountDeletionApiController Controller, Mock<IMemberSignInManager> SignIn) CreateController(MemberProfilesTestDatabase? database = null)
@@ -341,9 +340,9 @@ public class AccountDeletionServiceTests : IDisposable
 
         var result = await controller.Delete(new DeleteAccountRequest("someone-else"), CancellationToken.None);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _profiles.GetByMemberKeyAsync(_memberKey)).Should().NotBeNull();
-        (await _deletedAccounts.ListAsync()).Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.NotNull(await _profiles.GetByMemberKeyAsync(_memberKey));
+        Assert.Empty(await _deletedAccounts.ListAsync());
         signIn.Verify(s => s.SignOutAsync(), Times.Never);
     }
 
@@ -357,8 +356,8 @@ public class AccountDeletionServiceTests : IDisposable
 
         var result = await controller.Delete(new DeleteAccountRequest("OCTOCAT"), CancellationToken.None);
 
-        result.Should().BeOfType<NoContentResult>();
-        (await _profiles.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
+        Assert.IsType<NoContentResult>(result);
+        Assert.Null(await _profiles.GetByMemberKeyAsync(_memberKey));
         signIn.Verify(s => s.SignOutAsync(), Times.Once);
     }
 
@@ -370,7 +369,7 @@ public class AccountDeletionServiceTests : IDisposable
 
         var result = await controller.Delete(new DeleteAccountRequest(Handle), CancellationToken.None);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status500InternalServerError);
+        Assert.Equal(StatusCodes.Status500InternalServerError, Assert.IsType<ObjectResult>(result).StatusCode);
         signIn.Verify(s => s.SignOutAsync(), Times.Never);
     }
 }

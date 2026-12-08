@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { GetPostsByIdData, GetPostsByIdErrors, GetPostsByIdResponses, GetPostsData, GetPostsErrors, GetPostsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, PostPostsByIdAnnounceData, PostPostsByIdAnnounceErrors, PostPostsByIdAnnounceResponses, PostPostsByIdResetData, PostPostsByIdResetErrors, PostPostsByIdResetResponses, PostPostsByIdSuppressData, PostPostsByIdSuppressErrors, PostPostsByIdSuppressResponses, PostPostsByIdUnsuppressData, PostPostsByIdUnsuppressErrors, PostPostsByIdUnsuppressResponses, PostTestMessageData, PostTestMessageErrors, PostTestMessageResponses } from './types.gen';
+import type { DeletePostsByIdSuppressionData, DeletePostsByIdSuppressionErrors, DeletePostsByIdSuppressionResponses, GetPostsByIdData, GetPostsByIdErrors, GetPostsByIdResponses, GetPostsData, GetPostsErrors, GetPostsResponses, GetRunsData, GetRunsErrors, GetRunsResponses, GetSettingsData, GetSettingsErrors, GetSettingsResponses, PostPostsByIdAnnounceData, PostPostsByIdAnnounceErrors, PostPostsByIdAnnounceResponses, PostPostsByIdResetData, PostPostsByIdResetErrors, PostPostsByIdResetResponses, PostTestMessageData, PostTestMessageErrors, PostTestMessageResponses, PutPostsByIdSuppressionData, PutPostsByIdSuppressionErrors, PutPostsByIdSuppressionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -46,15 +46,15 @@ export const postPostsByIdReset = <ThrowOnError extends boolean = true>(options:
     ...options
 });
 
-export const postPostsByIdSuppress = <ThrowOnError extends boolean = true>(options: Options<PostPostsByIdSuppressData, ThrowOnError>): RequestResult<PostPostsByIdSuppressResponses, PostPostsByIdSuppressErrors, ThrowOnError> => (options.client ?? client).post<PostPostsByIdSuppressResponses, PostPostsByIdSuppressErrors, ThrowOnError>({
+export const deletePostsByIdSuppression = <ThrowOnError extends boolean = true>(options: Options<DeletePostsByIdSuppressionData, ThrowOnError>): RequestResult<DeletePostsByIdSuppressionResponses, DeletePostsByIdSuppressionErrors, ThrowOnError> => (options.client ?? client).delete<DeletePostsByIdSuppressionResponses, DeletePostsByIdSuppressionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppress',
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppression',
     ...options
 });
 
-export const postPostsByIdUnsuppress = <ThrowOnError extends boolean = true>(options: Options<PostPostsByIdUnsuppressData, ThrowOnError>): RequestResult<PostPostsByIdUnsuppressResponses, PostPostsByIdUnsuppressErrors, ThrowOnError> => (options.client ?? client).post<PostPostsByIdUnsuppressResponses, PostPostsByIdUnsuppressErrors, ThrowOnError>({
+export const putPostsByIdSuppression = <ThrowOnError extends boolean = true>(options: Options<PutPostsByIdSuppressionData, ThrowOnError>): RequestResult<PutPostsByIdSuppressionResponses, PutPostsByIdSuppressionErrors, ThrowOnError> => (options.client ?? client).put<PutPostsByIdSuppressionResponses, PutPostsByIdSuppressionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/umbraco/blogannouncements/api/v1/posts/{id}/unsuppress',
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppression',
     ...options
 });
 

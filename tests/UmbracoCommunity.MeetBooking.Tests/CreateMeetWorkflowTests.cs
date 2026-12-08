@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Forms.Core;
@@ -42,10 +41,10 @@ public class CreateMeetWorkflowTests
     public void Identity_is_stable()
     {
         var sut = Create();
-        sut.Id.Should().Be(CreateMeetWorkflow.WorkflowId);
-        sut.Name.Should().Be("Community Meet: create Meet");
-        sut.Group.Should().Be("Community Meet");
-        sut.ValidateSettings().Should().BeEmpty();
+        Assert.Equal(CreateMeetWorkflow.WorkflowId, sut.Id);
+        Assert.Equal("Community Meet: create Meet", sut.Name);
+        Assert.Equal("Community Meet", sut.Group);
+        Assert.Empty(sut.ValidateSettings());
     }
 
     [Fact]
@@ -57,9 +56,9 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij");
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().BeEmpty();
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false));
+        Assert.Empty(record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
         _persister.Verify(p => p.Save(record, _form, It.Is<IReadOnlyCollection<RecordField>>(c => c.Count == 3)), Times.Once);
     }
 
@@ -73,11 +72,11 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().Be("cohost: HTTP 403");
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij");
-        _stateStore.Read(TestHelpers.RecordId)!.EventId.Should().Be("evt1", "the partial state must survive so a re-run resumes instead of minting a second Meet");
-        _stateStore.ErrorFor(TestHelpers.RecordId).Should().Be("cohost: HTTP 403");
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Equal("cohost: HTTP 403", record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false));
+        Assert.Equal("evt1", _stateStore.Read(TestHelpers.RecordId)!.EventId); // the partial state must survive so a re-run resumes instead of minting a second Meet
+        Assert.Equal("cohost: HTTP 403", _stateStore.ErrorFor(TestHelpers.RecordId));
         _persister.Verify(p => p.Save(record, _form, It.IsAny<IReadOnlyCollection<RecordField>>()), Times.Once);
     }
 
@@ -96,8 +95,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed, "a cosmetic write-back failure must not fail the workflow");
-        _stateStore.Read(TestHelpers.RecordId)!.EventId.Should().Be("evt1");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status); // a cosmetic write-back failure must not fail the workflow
+        Assert.Equal("evt1", _stateStore.Read(TestHelpers.RecordId)!.EventId);
     }
 
     [Fact]
@@ -113,8 +112,8 @@ public class CreateMeetWorkflowTests
 
         await Create().ExecuteAsync(Context(record));
 
-        _stateStore.WriteCount.Should().Be(1);
-        order.Should().Equal(["state", "record"]);
+        Assert.Equal(1, _stateStore.WriteCount);
+        Assert.Equal(new[] { "state", "record" }, order);
     }
 
     [Fact]
@@ -128,8 +127,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().BeEmpty("the error clears on success");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Empty(record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false)); // the error clears on success
         _provisioner.VerifyAll();
     }
 
@@ -141,7 +140,7 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
         _provisioner.VerifyNoOtherCalls();
         _persister.Verify(p => p.Save(It.IsAny<Record>(), It.IsAny<Form>(), It.IsAny<IReadOnlyCollection<RecordField>>()), Times.Never);
     }
@@ -153,8 +152,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().Contain("googleEmail");
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Contains("googleEmail", record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
         _provisioner.VerifyNoOtherCalls();
     }
 
@@ -165,8 +164,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().Contain("in the past");
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Contains("in the past", record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
         _provisioner.VerifyNoOtherCalls();
     }
 
@@ -179,7 +178,7 @@ public class CreateMeetWorkflowTests
         _provisioner.Setup(p => p.ProvisionAsync(It.IsAny<MeetRequest>(), It.IsAny<MeetProvisioningState>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ProvisionResult.Success(TestHelpers.CompleteState()));
 
-        (await Create().ExecuteAsync(Context(record))).Should().Be(WorkflowExecutionStatus.Completed);
+        Assert.Equal(WorkflowExecutionStatus.Completed, await Create().ExecuteAsync(Context(record)));
     }
 
     [Fact]
@@ -189,10 +188,9 @@ public class CreateMeetWorkflowTests
 
         var status = await Create(o => o.DryRun = true).ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/dry-run");
-        _stateStore.Read(TestHelpers.RecordId)!.IsComplete
-            .Should().BeFalse("a dry-run placeholder must not block the real run later");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal("https://meet.google.com/dry-run", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false));
+        Assert.False(_stateStore.Read(TestHelpers.RecordId)!.IsComplete, "a dry-run placeholder must not block the real run later");
         _provisioner.VerifyNoOtherCalls();
     }
 
@@ -206,8 +204,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false));
         _provisioner.Verify(p => p.ProvisionAsync(It.IsAny<MeetRequest>(), It.IsAny<MeetProvisioningState?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -218,8 +216,8 @@ public class CreateMeetWorkflowTests
 
         var status = await Create(o => o.Enabled = false).ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        record.GetRecordFieldByAlias("meetLink").Should().BeNull();
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Null(record.GetRecordFieldByAlias("meetLink"));
         _provisioner.VerifyNoOtherCalls();
     }
 
@@ -233,7 +231,7 @@ public class CreateMeetWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(record));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed, "the Meet exists; the write-back failure is logged, not surfaced as a provisioning failure");
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij", "in-memory record still carries the link for the next workflow");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status); // the Meet exists; the write-back failure is logged, not surfaced as a provisioning failure
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false)); // in-memory record still carries the link for the next workflow
     }
 }

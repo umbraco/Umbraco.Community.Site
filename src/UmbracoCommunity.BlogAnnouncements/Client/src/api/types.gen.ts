@@ -230,16 +230,16 @@ export type PostPostsByIdResetResponses = {
 
 export type PostPostsByIdResetResponse = PostPostsByIdResetResponses[keyof PostPostsByIdResetResponses];
 
-export type PostPostsByIdSuppressData = {
+export type DeletePostsByIdSuppressionData = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
-    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppress';
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppression';
 };
 
-export type PostPostsByIdSuppressErrors = {
+export type DeletePostsByIdSuppressionErrors = {
     /**
      * Bad Request
      */
@@ -258,27 +258,27 @@ export type PostPostsByIdSuppressErrors = {
     409: ProblemDetails;
 };
 
-export type PostPostsByIdSuppressError = PostPostsByIdSuppressErrors[keyof PostPostsByIdSuppressErrors];
+export type DeletePostsByIdSuppressionError = DeletePostsByIdSuppressionErrors[keyof DeletePostsByIdSuppressionErrors];
 
-export type PostPostsByIdSuppressResponses = {
+export type DeletePostsByIdSuppressionResponses = {
     /**
      * No Content
      */
     204: void;
 };
 
-export type PostPostsByIdSuppressResponse = PostPostsByIdSuppressResponses[keyof PostPostsByIdSuppressResponses];
+export type DeletePostsByIdSuppressionResponse = DeletePostsByIdSuppressionResponses[keyof DeletePostsByIdSuppressionResponses];
 
-export type PostPostsByIdUnsuppressData = {
+export type PutPostsByIdSuppressionData = {
     body?: never;
     path: {
         id: string;
     };
     query?: never;
-    url: '/umbraco/blogannouncements/api/v1/posts/{id}/unsuppress';
+    url: '/umbraco/blogannouncements/api/v1/posts/{id}/suppression';
 };
 
-export type PostPostsByIdUnsuppressErrors = {
+export type PutPostsByIdSuppressionErrors = {
     /**
      * Bad Request
      */
@@ -297,16 +297,16 @@ export type PostPostsByIdUnsuppressErrors = {
     409: ProblemDetails;
 };
 
-export type PostPostsByIdUnsuppressError = PostPostsByIdUnsuppressErrors[keyof PostPostsByIdUnsuppressErrors];
+export type PutPostsByIdSuppressionError = PutPostsByIdSuppressionErrors[keyof PutPostsByIdSuppressionErrors];
 
-export type PostPostsByIdUnsuppressResponses = {
+export type PutPostsByIdSuppressionResponses = {
     /**
      * No Content
      */
     204: void;
 };
 
-export type PostPostsByIdUnsuppressResponse = PostPostsByIdUnsuppressResponses[keyof PostPostsByIdUnsuppressResponses];
+export type PutPostsByIdSuppressionResponse = PutPostsByIdSuppressionResponses[keyof PutPostsByIdSuppressionResponses];
 
 export type GetRunsData = {
     body?: never;

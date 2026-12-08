@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
@@ -19,14 +18,14 @@ public class MvpBadgeArtworkTests
     {
         var artwork = Artwork();
 
-        artwork.HasDesign(2026).Should().BeTrue();
+        Assert.True(artwork.HasDesign(2026));
         var png = artwork.GetPng(2026);
 
-        png.Should().NotBeNull();
-        PngBadgeBaker.IsPng(png).Should().BeTrue();
+        Assert.NotNull(png);
+        Assert.True(PngBadgeBaker.IsPng(png));
         var info = Image.Identify(png);
-        info.Width.Should().Be(400);
-        info.Height.Should().Be(400);
+        Assert.Equal(400, info.Width);
+        Assert.Equal(400, info.Height);
     }
 
     [Theory]
@@ -38,11 +37,11 @@ public class MvpBadgeArtworkTests
     {
         var artwork = Artwork();
 
-        artwork.HasDesign(year).Should().BeFalse();
+        Assert.False(artwork.HasDesign(year));
         var png = artwork.GetPng(year);
 
-        png.Should().NotBeNull();
-        Image.Identify(png).Width.Should().Be(400);
+        Assert.NotNull(png);
+        Assert.Equal(400, Image.Identify(png).Width);
     }
 
     [Fact]
@@ -52,8 +51,9 @@ public class MvpBadgeArtworkTests
         using var a = artwork.Compose(2027)!;
         using var b = artwork.Compose(2031)!;
 
-        DifferingPixels(a, b, outside: YearArea).Should().Be(0);
-        DifferingPixels(a, b, inside: YearArea).Should().BeGreaterThan(0);
+        Assert.Equal(0, DifferingPixels(a, b, outside: YearArea));
+        var differing = DifferingPixels(a, b, inside: YearArea);
+        Assert.True(differing > 0, $"Expected pixels inside the year area to differ, but {differing} did.");
     }
 
     [Fact]
@@ -66,7 +66,8 @@ public class MvpBadgeArtworkTests
 
         // The same glyphs in the same place; the designed year sits on fractional pixels, so the anti-aliased edges
         // differ a little (about 5). Off by a whole pixel in any direction is about 7 or more.
-        MeanDifference(composed, designed, YearArea).Should().BeLessThan(6);
+        var mean = MeanDifference(composed, designed, YearArea);
+        Assert.True(mean < 6, $"Expected a mean difference below 6, but it was {mean}.");
     }
 
     [Theory]
@@ -76,8 +77,8 @@ public class MvpBadgeArtworkTests
     {
         var artwork = Artwork();
 
-        artwork.CanDraw(year).Should().BeFalse();
-        artwork.GetPng(year).Should().BeNull();
+        Assert.False(artwork.CanDraw(year));
+        Assert.Null(artwork.GetPng(year));
     }
 
     private static readonly Rectangle YearArea = new(290, 465, 161, 76);

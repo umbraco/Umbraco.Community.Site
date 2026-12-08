@@ -32,10 +32,10 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var summary = await Service.GetSummaryAsync(AllSites, SiteScope.Full, CancellationToken.None);
 
-        summary.TotalSearches.Should().Be(16);
-        summary.ZeroResultSearches.Should().Be(4);
-        summary.UniqueTerms.Should().Be(3);
-        summary.Days.Select(d => d.Searches).Should().Equal(4, 0, 5, 0, 7);
+        Assert.Equal(16, summary.TotalSearches);
+        Assert.Equal(4, summary.ZeroResultSearches);
+        Assert.Equal(3, summary.UniqueTerms);
+        Assert.Equal(new[] { 4, 0, 5, 0, 7 }, summary.Days.Select(d => d.Searches));
     }
 
     [Fact]
@@ -43,9 +43,9 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var (items, total) = await Service.GetTermsAsync(AllSites, Query(), SiteScope.Full, CancellationToken.None);
 
-        total.Should().Be(3);
-        items.Select(i => (i.Term, i.Searches)).Should().Equal(("forms", 7), ("tickets", 6), ("headless", 3));
-        items[0].LastSearched.Should().Be(new DateOnly(2026, 11, 5));
+        Assert.Equal(3, total);
+        Assert.Equal(new[] { ("forms", 7), ("tickets", 6), ("headless", 3) }, items.Select(i => (i.Term, i.Searches)));
+        Assert.Equal(new DateOnly(2026, 11, 5), items[0].LastSearched);
     }
 
     [Fact]
@@ -54,9 +54,9 @@ public class SearchReportServiceTests : SqliteTestBase
         var (items, _) = await Service.GetTermsAsync(AllSites, Query(), SiteScope.Full, CancellationToken.None);
         var (siteBItems, _) = await Service.GetTermsAsync(AllSites with { SiteKey = SiteB }, Query(), SiteScope.Full, CancellationToken.None);
 
-        items.Single(i => i.Term == "forms").SiteKeys.Should().BeEquivalentTo([SiteA, SiteB]);
-        items.Single(i => i.Term == "headless").SiteKeys.Should().Equal(SiteA);
-        siteBItems.Single(i => i.Term == "forms").SiteKeys.Should().Equal(SiteB);
+        Assert.Equivalent(new[] { SiteA, SiteB }, items.Single(i => i.Term == "forms").SiteKeys, strict: true);
+        Assert.Equal(new[] { SiteA }, items.Single(i => i.Term == "headless").SiteKeys);
+        Assert.Equal(new[] { SiteB }, siteBItems.Single(i => i.Term == "forms").SiteKeys);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var (items, _) = await Service.GetTermsAsync(AllSites, Query(), SiteScope.Full, CancellationToken.None);
 
-        items.Select(i => (i.Term, i.LatestResultCount)).Should().Equal(("forms", 3), ("tickets", 4), ("headless", 0));
+        Assert.Equal(new (string, int?)[] { ("forms", 3), ("tickets", 4), ("headless", 0) }, items.Select(i => (i.Term, i.LatestResultCount)));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var (items, _) = await Service.GetTermsAsync(AllSites, Query(nothingFoundOnly: true), SiteScope.Full, CancellationToken.None);
 
-        items.Select(i => i.Term).Should().Equal("headless");
+        Assert.Equal(new[] { "headless" }, items.Select(i => i.Term));
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var (items, _) = await Service.GetTermsAsync(AllSites, Query(TermSort.FewestResults), SiteScope.Full, CancellationToken.None);
 
-        items.Select(i => i.Term).Should().Equal("headless", "forms", "tickets");
+        Assert.Equal(new[] { "headless", "forms", "tickets" }, items.Select(i => i.Term));
     }
 
     [Fact]
@@ -88,8 +88,8 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var (items, total) = await Service.GetTermsAsync(AllSites, Query(contains: "TICK"), SiteScope.Full, CancellationToken.None);
 
-        total.Should().Be(1);
-        items.Single().Term.Should().Be("tickets");
+        Assert.Equal(1, total);
+        Assert.Equal("tickets", items.Single().Term);
     }
 
     [Fact]
@@ -100,9 +100,9 @@ public class SearchReportServiceTests : SqliteTestBase
         var (items, _) = await Service.GetTermsAsync(AllSites, Query(), scope, CancellationToken.None);
         var forbiddenSite = await Service.GetSummaryAsync(AllSites with { SiteKey = SiteA }, scope, CancellationToken.None);
 
-        items.Select(i => i.Term).Should().Equal("tickets", "forms");
-        forbiddenSite.TotalSearches.Should().Be(0);
-        (await Service.GetSiteKeysAsync(scope, CancellationToken.None)).Should().Equal(SiteB);
+        Assert.Equal(new[] { "tickets", "forms" }, items.Select(i => i.Term));
+        Assert.Equal(0, forbiddenSite.TotalSearches);
+        Assert.Equal(new[] { SiteB }, (await Service.GetSiteKeysAsync(scope, CancellationToken.None)));
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var trend = await Service.GetTermTrendAsync(AllSites, "forms", SiteScope.Full, CancellationToken.None);
 
-        trend.Select(d => d.Searches).Should().Equal(4, 0, 2, 0, 1);
+        Assert.Equal(new[] { 4, 0, 2, 0, 1 }, trend.Select(d => d.Searches));
     }
 
     [Fact]
@@ -118,9 +118,9 @@ public class SearchReportServiceTests : SqliteTestBase
     {
         var deleted = await Service.DeleteTermAsync(SiteA, "forms", SiteScope.Full, CancellationToken.None);
 
-        deleted.Should().Be(2);
+        Assert.Equal(2, deleted);
         using var context = CreateContext();
-        context.SearchTermDaily.Count(r => r.Term == "forms").Should().Be(1);
+        Assert.Equal(1, context.SearchTermDaily.Count(r => r.Term == "forms"));
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class SearchReportServiceTests : SqliteTestBase
 
         var deleted = await Service.DeleteTermAsync(SiteA, "forms", scope, CancellationToken.None);
 
-        deleted.Should().Be(0);
+        Assert.Equal(0, deleted);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class SearchReportServiceTests : SqliteTestBase
         await sweeper.SweepAsync(CancellationToken.None);
 
         using var context = CreateContext();
-        context.SearchTermDaily.Any(r => r.Term == "old term").Should().BeFalse();
-        context.SearchTermDaily.Count().Should().Be(5);
+        Assert.False(context.SearchTermDaily.Any(r => r.Term == "old term"));
+        Assert.Equal(5, context.SearchTermDaily.Count());
     }
 }

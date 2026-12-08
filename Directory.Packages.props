@@ -17,10 +17,10 @@
     <!-- Umbraco Cloud & Deploy -->
     <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc2" />
     <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0-rc1" />
+    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0-rc2" />
     <!-- Umbraco Forms -->
     <PackageVersion Include="Umbraco.Forms" Version="19.0.0-rc1" />
     <PackageVersion Include="Umbraco.Forms.Core" Version="19.0.0-rc1" />
@@ -58,9 +58,8 @@
     <!-- Testing -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="Moq" Version="4.21.0" />
-    <PackageVersion Include="FluentAssertions" Version="[7.2.2,8.0.0)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.0" />

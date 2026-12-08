@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using Xunit;
 
@@ -17,7 +16,7 @@ public class CommunityBlogAuthorTests
     [InlineData(new[] { "A", "B", "C", "D" }, "A, B, C & D")]
     public void JoinNames_lists_names_with_commas_and_a_final_ampersand(string[] names, string? expected)
     {
-        CommunityBlogAuthor.JoinNames(Authors(names)).Should().Be(expected);
+        Assert.Equal(expected, CommunityBlogAuthor.JoinNames(Authors(names)));
     }
 
     [Fact]
@@ -25,8 +24,8 @@ public class CommunityBlogAuthorTests
     {
         var authors = Authors("A", "B", "C");
 
-        string.Concat(authors.Select((a, i) => CommunityBlogAuthor.Separator(i, authors.Length) + a.Name))
-            .Should().Be(CommunityBlogAuthor.JoinNames(authors));
+        Assert.Equal(CommunityBlogAuthor.JoinNames(authors),
+            string.Concat(authors.Select((a, i) => CommunityBlogAuthor.Separator(i, authors.Length) + a.Name)));
     }
 
     [Fact]
@@ -41,9 +40,13 @@ public class CommunityBlogAuthorTests
             new CommunityBlogAuthor("Jane", null, "https://other-jane.example"),
         ]);
 
-        result.Should().Equal(
-            new CommunityBlogAuthor("Jane", "https://a.example/a.png", "https://jane.example"),
-            new CommunityBlogAuthor("Jane", null, "https://other-jane.example"));
+        Assert.Equal(
+            new[]
+            {
+                new CommunityBlogAuthor("Jane", "https://a.example/a.png", "https://jane.example"),
+                new CommunityBlogAuthor("Jane", null, "https://other-jane.example"),
+            },
+            result);
     }
 
     [Theory]
@@ -54,6 +57,6 @@ public class CommunityBlogAuthorTests
     [InlineData("(x)", "(")]
     public void Initials_are_the_first_letters_of_the_first_and_last_words(string name, string expected)
     {
-        new CommunityBlogAuthor(name, null, null).Initials.Should().Be(expected);
+        Assert.Equal(expected, new CommunityBlogAuthor(name, null, null).Initials);
     }
 }

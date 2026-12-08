@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core;
@@ -95,7 +94,7 @@ public class EarlyAccessLoginHandlerTests
 
         var act = Handle;
 
-        await act.Should().NotThrowAsync();
+        await act();
         _externalMemberService.Verify(s => s.AssignRolesAsync(It.IsAny<Guid>(), It.IsAny<string[]>()), Times.Never);
     }
 
@@ -154,7 +153,7 @@ public class EarlyAccessLoginHandlerTests
 
         var act = Handle;
 
-        await act.Should().NotThrowAsync();
+        await act();
     }
 
     private void SetMember(string userName) =>

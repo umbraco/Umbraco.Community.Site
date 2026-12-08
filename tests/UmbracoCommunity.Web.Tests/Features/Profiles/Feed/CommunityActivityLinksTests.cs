@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using UmbracoCommunity.Web.Features.Profiles.Feed;
 using Xunit;
@@ -17,14 +16,15 @@ public class CommunityActivityLinksTests
         var url = CommunityActivityLinks.PageUrl(
             "/hub/", new QueryString("?page=2&activity-before=2026-01-01"), Day, "activity");
 
-        url.Should().Be("/hub/?page=2&activity-before=2026-12-07#activity");
+        Assert.Equal("/hub/?page=2&activity-before=2026-12-07#activity", url);
     }
 
     [Fact]
     public void Api_link_names_the_page_and_the_next_day()
     {
-        CommunityActivityLinks.ApiUrl(PageKey, Day, 10, "activity", 3)
-            .Should().Be("/api/community-activity/11111111-1111-1111-1111-111111111111?before=2026-12-07&take=10&anchor=activity&level=3");
+        Assert.Equal(
+            "/api/community-activity/11111111-1111-1111-1111-111111111111?before=2026-12-07&take=10&anchor=activity&level=3",
+            CommunityActivityLinks.ApiUrl(PageKey, Day, 10, "activity", 3));
     }
 
     [Theory]
@@ -35,7 +35,7 @@ public class CommunityActivityLinksTests
     [InlineData("", "fallback")]
     [InlineData(null, "fallback")]
     public void Only_uses_safe_anchors(string? anchor, string expected) =>
-        CommunityActivityLinks.SafeAnchor(anchor, "fallback").Should().Be(expected);
+        Assert.Equal(expected, CommunityActivityLinks.SafeAnchor(anchor, "fallback"));
 
     [Theory]
     [InlineData(null, ProfileFeed.DefaultPageSize)]
@@ -44,19 +44,19 @@ public class CommunityActivityLinksTests
     [InlineData(5, 5)]
     [InlineData(500, ProfileFeed.MaxPageSize)]
     public void Caps_the_page_size(int? requested, int expected) =>
-        ProfileFeed.PageSizeFor(requested).Should().Be(expected);
+        Assert.Equal(expected, ProfileFeed.PageSizeFor(requested));
 
     [Fact]
     public void Leaves_out_load_more_when_the_block_hides_it_or_on_the_last_page()
     {
         var feed = new ProfileFeedPage([], Day);
 
-        Create(feed, showLoadMore: false).NextPageUrl.Should().BeNull();
-        Create(ProfileFeedPage.Empty, showLoadMore: true).NextPageUrl.Should().BeNull();
+        Assert.Null(Create(feed, showLoadMore: false).NextPageUrl);
+        Assert.Null(Create(ProfileFeedPage.Empty, showLoadMore: true).NextPageUrl);
 
         var view = Create(feed, showLoadMore: true);
-        view.NextPageUrl.Should().Be("/hub/?activity-before=2026-12-07#activity");
-        view.NextApiUrl.Should().Contain("before=2026-12-07");
+        Assert.Equal("/hub/?activity-before=2026-12-07#activity", view.NextPageUrl);
+        Assert.Contains("before=2026-12-07", view.NextApiUrl);
     }
 
     private static CommunityActivityFeedView Create(ProfileFeedPage feed, bool showLoadMore) =>

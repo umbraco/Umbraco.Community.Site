@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -102,10 +101,10 @@ public class ProfileActivityEntryImageTests : IDisposable
         new FormFile(new MemoryStream(bytes), 0, bytes.Length, "image", fileName);
 
     private static MemberActivityEntryResponse Added(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<MemberActivityEntryResponse>().Subject;
+        Assert.IsType<MemberActivityEntryResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     private static string? Error(IActionResult result) =>
-        result.Should().BeAssignableTo<ObjectResult>().Which.Value!.GetType().GetProperty("error")!.GetValue(
+        Assert.IsAssignableFrom<ObjectResult>(result).Value!.GetType().GetProperty("error")!.GetValue(
             ((ObjectResult)result).Value) as string;
 
     private async Task<string?> StoredImagePathAsync(int entryId)
@@ -132,10 +131,10 @@ public class ProfileActivityEntryImageTests : IDisposable
     {
         var (path, error) = await _images.SaveAsync(new MemoryStream(bytes), bytes.Length);
 
-        error.Should().BeNull();
-        path.Should().MatchRegex($@"^{ProfileActivityImageStore.Folder}/[0-9a-f]{{32}}\{extension}$");
-        _media.Files.Should().ContainKey(path!).WhoseValue.Should().Equal(bytes);
-        _images.Url(path!).Should().Be("/media/" + path);
+        Assert.Null(error);
+        Assert.Matches($@"^{ProfileActivityImageStore.Folder}/[0-9a-f]{{32}}\{extension}$", path);
+        Assert.Equal(bytes, Assert.Contains(path!, _media.Files));
+        Assert.Equal("/media/" + path, _images.Url(path!));
     }
 
     [Fact]
@@ -144,7 +143,7 @@ public class ProfileActivityEntryImageTests : IDisposable
         var (first, _) = await _images.SaveAsync(new MemoryStream(Png), Png.Length);
         var (second, _) = await _images.SaveAsync(new MemoryStream(Png), Png.Length);
 
-        first.Should().NotBe(second);
+        Assert.NotEqual(second, first);
     }
 
     [Fact]
@@ -154,9 +153,9 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var (path, error) = await _images.SaveAsync(new MemoryStream(svg), svg.Length);
 
-        path.Should().BeNull();
-        error.Should().Contain("JPEG, PNG, GIF or WebP");
-        _media.Files.Should().BeEmpty();
+        Assert.Null(path);
+        Assert.Contains("JPEG, PNG, GIF or WebP", error);
+        Assert.Empty(_media.Files);
     }
 
     [Fact]
@@ -165,11 +164,11 @@ public class ProfileActivityEntryImageTests : IDisposable
         var big = new byte[ProfileActivityEntry.MaxImageBytes + 1];
         Png.CopyTo(big, 0);
 
-        (await _images.SaveAsync(new MemoryStream(big), big.Length)).Error.Should().Contain("2 MB");
+        Assert.Contains("2 MB", (await _images.SaveAsync(new MemoryStream(big), big.Length)).Error);
         // An upload that says it is small but isn't.
-        (await _images.SaveAsync(new MemoryStream(big), 10)).Error.Should().Contain("2 MB");
-        (await _images.SaveAsync(new MemoryStream([]), 0)).Error.Should().NotBeNull();
-        _media.Files.Should().BeEmpty();
+        Assert.Contains("2 MB", (await _images.SaveAsync(new MemoryStream(big), 10)).Error);
+        Assert.NotNull((await _images.SaveAsync(new MemoryStream([]), 0)).Error);
+        Assert.Empty(_media.Files);
     }
 
     [Fact]
@@ -178,14 +177,14 @@ public class ProfileActivityEntryImageTests : IDisposable
         var exact = new byte[ProfileActivityEntry.MaxImageBytes];
         Png.CopyTo(exact, 0);
 
-        (await _images.SaveAsync(new MemoryStream(exact), exact.Length)).Path.Should().NotBeNull();
+        Assert.NotNull((await _images.SaveAsync(new MemoryStream(exact), exact.Length)).Path);
     }
 
     [Fact]
     public void The_request_limit_leaves_room_for_the_largest_picture_and_the_fields()
     {
-        ProfileActivityEntry.MaxAddRequestBytes.Should().BeGreaterThan(
-            ProfileActivityEntry.MaxImageBytes + ProfileActivityEntry.MaxTitleLength + ProfileActivityEntry.MaxDescriptionLength + 2048);
+        var needed = ProfileActivityEntry.MaxImageBytes + ProfileActivityEntry.MaxTitleLength + ProfileActivityEntry.MaxDescriptionLength + 2048;
+        Assert.True(ProfileActivityEntry.MaxAddRequestBytes > needed, $"Expected {ProfileActivityEntry.MaxAddRequestBytes} to be greater than {needed}.");
     }
 
     [Fact]
@@ -193,10 +192,10 @@ public class ProfileActivityEntryImageTests : IDisposable
     {
         var request = Form(date: "01/10/2026").ToRequest();
 
-        request.Date.Should().BeNull();
-        ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out _, out var error).Should().BeFalse();
-        error.Should().Contain("date");
-        Form(date: " 2026-10-01 ").ToRequest().Date.Should().Be(new DateOnly(2026, 10, 1));
+        Assert.Null(request.Date);
+        Assert.False(ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out _, out var error));
+        Assert.Contains("date", error);
+        Assert.Equal(new DateOnly(2026, 10, 1), Form(date: " 2026-10-01 ").ToRequest().Date);
     }
 
     // ---- adding through the member API ----
@@ -209,9 +208,11 @@ public class ProfileActivityEntryImageTests : IDisposable
         var added = Added(await CreateController().Add(Form(Upload(Png))));
 
         var path = await StoredImagePathAsync(added.Id);
-        path.Should().StartWith(ProfileActivityImageStore.Folder + "/").And.EndWith(".png").And.NotContain("evil");
-        added.ImageUrl.Should().Be("/media/" + path);
-        _media.Files.Should().ContainKey(path!);
+        Assert.StartsWith(ProfileActivityImageStore.Folder + "/", path);
+        Assert.EndsWith(".png", path);
+        Assert.DoesNotContain("evil", path);
+        Assert.Equal("/media/" + path, added.ImageUrl);
+        Assert.Contains(path!, _media.Files);
     }
 
     [Fact]
@@ -222,7 +223,7 @@ public class ProfileActivityEntryImageTests : IDisposable
         var added = Added(await CreateController(TestImageResizer.Marking()).Add(Form(Upload(Png))));
 
         var path = await StoredImagePathAsync(added.Id);
-        added.ImageUrl.Should().Be($"/media/{path}?w={ProfileImageSizes.TimelineCardWidth}");
+        Assert.Equal($"/media/{path}?w={ProfileImageSizes.TimelineCardWidth}", added.ImageUrl);
     }
 
     [Fact]
@@ -232,8 +233,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var added = Added(await CreateController().Add(Form()));
 
-        added.ImageUrl.Should().BeNull();
-        (await StoredImagePathAsync(added.Id)).Should().BeNull();
+        Assert.Null(added.ImageUrl);
+        Assert.Null(await StoredImagePathAsync(added.Id));
     }
 
     [Fact]
@@ -244,10 +245,10 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var result = await controller.Add(Form(Upload("not a picture"u8.ToArray(), "photo.jpg")));
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        Error(result).Should().Contain("JPEG, PNG, GIF or WebP");
-        _media.Files.Should().BeEmpty();
-        (await _activityEntryService.ListForMemberAsync((await _store.GetByMemberKeyAsync(_memberKey))!.Id)).Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Contains("JPEG, PNG, GIF or WebP", Error(result));
+        Assert.Empty(_media.Files);
+        Assert.Empty(await _activityEntryService.ListForMemberAsync((await _store.GetByMemberKeyAsync(_memberKey))!.Id));
     }
 
     [Fact]
@@ -255,9 +256,9 @@ public class ProfileActivityEntryImageTests : IDisposable
     {
         await CreateProfileAsync();
 
-        (await CreateController().Add(Form(Upload(Png), url: "http://example.dev/a"))).Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(await CreateController().Add(Form(Upload(Png), url: "http://example.dev/a")));
 
-        _media.Files.Should().BeEmpty();
+        Assert.Empty(_media.Files);
     }
 
     [Fact]
@@ -269,9 +270,9 @@ public class ProfileActivityEntryImageTests : IDisposable
         var kept = StoredPictures.ToList();
 
         // The same link again: refused after the picture was stored.
-        (await controller.Add(Form(Upload(Jpeg)))).Should().BeOfType<ConflictObjectResult>();
+        Assert.IsType<ConflictObjectResult>(await controller.Add(Form(Upload(Jpeg))));
 
-        StoredPictures.Should().BeEquivalentTo(kept);
+        Assert.Equivalent(kept, StoredPictures, strict: true);
     }
 
     [Fact]
@@ -282,8 +283,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var adding = () => _activityEntryService.AddAsync(1, new AddActivityEntryRequest("blog", "T", Link, new DateOnly(2026, 10, 1), null), path, cancelled);
 
-        await adding.Should().ThrowAsync<OperationCanceledException>();
-        _media.Files.Should().NotContainKey(path!);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(adding);
+        Assert.DoesNotContain(path!, _media.Files);
     }
 
     // ---- withdrawing and rejecting ----
@@ -296,10 +297,10 @@ public class ProfileActivityEntryImageTests : IDisposable
         var added = Added(await controller.Add(Form(Upload(Png))));
         var path = await StoredImagePathAsync(added.Id);
 
-        (await controller.Withdraw(added.Id)).Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(await controller.Withdraw(added.Id));
 
-        _media.Files.Should().NotContainKey(path!);
-        (await StoredImagePathAsync(added.Id)).Should().BeNull();
+        Assert.DoesNotContain(path!, _media.Files);
+        Assert.Null(await StoredImagePathAsync(added.Id));
     }
 
     [Fact]
@@ -312,12 +313,12 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var removed = await _activityEntryService.RejectAsync(added.Id, "Not sure.", null, "Moderator");
 
-        _media.Files.Should().ContainKey(path!);
-        _activityEntryService.ImageUrl(removed!).Should().Be("/media/" + path);
+        Assert.Contains(path!, _media.Files);
+        Assert.Equal("/media/" + path, _activityEntryService.ImageUrl(removed!));
 
-        (await controller.Withdraw(added.Id)).Should().BeOfType<NoContentResult>();
-        _media.Files.Should().NotContainKey(path!);
-        (await StoredImagePathAsync(added.Id)).Should().BeNull();
+        Assert.IsType<NoContentResult>(await controller.Withdraw(added.Id));
+        Assert.DoesNotContain(path!, _media.Files);
+        Assert.Null(await StoredImagePathAsync(added.Id));
     }
 
     // ---- editing ----
@@ -335,9 +336,9 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var edited = Added(await controller.Update(added.Id, EditForm(title: "Renamed")));
 
-        edited.ImageUrl.Should().Be(added.ImageUrl);
-        (await StoredImagePathAsync(added.Id)).Should().Be(path);
-        _media.Files.Should().ContainKey(path!);
+        Assert.Equal(added.ImageUrl, edited.ImageUrl);
+        Assert.Equal(path, await StoredImagePathAsync(added.Id));
+        Assert.Contains(path!, _media.Files);
     }
 
     [Fact]
@@ -351,9 +352,10 @@ public class ProfileActivityEntryImageTests : IDisposable
         var edited = Added(await controller.Update(added.Id, EditForm(Upload(Jpeg, "new.jpg"))));
 
         var newPath = await StoredImagePathAsync(added.Id);
-        newPath.Should().NotBe(oldPath).And.EndWith(".jpg");
-        edited.ImageUrl.Should().Be("/media/" + newPath);
-        StoredPictures.Should().BeEquivalentTo(newPath);
+        Assert.NotEqual(oldPath, newPath);
+        Assert.EndsWith(".jpg", newPath);
+        Assert.Equal("/media/" + newPath, edited.ImageUrl);
+        Assert.Equal(newPath, Assert.Single(StoredPictures));
     }
 
     [Fact]
@@ -365,8 +367,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var edited = Added(await controller.Update(added.Id, EditForm(Upload(Png))));
 
-        edited.ImageUrl.Should().NotBeNull();
-        StoredPictures.Should().ContainSingle();
+        Assert.NotNull(edited.ImageUrl);
+        Assert.Single(StoredPictures);
     }
 
     [Fact]
@@ -378,9 +380,9 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var edited = Added(await controller.Update(added.Id, EditForm(removeImage: true)));
 
-        edited.ImageUrl.Should().BeNull();
-        (await StoredImagePathAsync(added.Id)).Should().BeNull();
-        StoredPictures.Should().BeEmpty();
+        Assert.Null(edited.ImageUrl);
+        Assert.Null(await StoredImagePathAsync(added.Id));
+        Assert.Empty(StoredPictures);
     }
 
     [Fact]
@@ -392,8 +394,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         Added(await controller.Update(added.Id, EditForm(Upload(Gif, "new.gif"), removeImage: true)));
 
-        (await StoredImagePathAsync(added.Id)).Should().EndWith(".gif");
-        StoredPictures.Should().ContainSingle();
+        Assert.EndsWith(".gif", await StoredImagePathAsync(added.Id));
+        Assert.Single(StoredPictures);
     }
 
     [Fact]
@@ -406,10 +408,10 @@ public class ProfileActivityEntryImageTests : IDisposable
         var oldPath = await StoredImagePathAsync(added.Id);
 
         // Another entry's link: refused after the new picture was stored.
-        (await controller.Update(added.Id, EditForm(Upload(Jpeg), url: "https://example.dev/other"))).Should().BeOfType<ConflictObjectResult>();
+        Assert.IsType<ConflictObjectResult>(await controller.Update(added.Id, EditForm(Upload(Jpeg), url: "https://example.dev/other")));
 
-        StoredPictures.Should().BeEquivalentTo(oldPath);
-        (await StoredImagePathAsync(added.Id)).Should().Be(oldPath);
+        Assert.Equal(oldPath, Assert.Single(StoredPictures));
+        Assert.Equal(oldPath, await StoredImagePathAsync(added.Id));
     }
 
     [Fact]
@@ -421,9 +423,9 @@ public class ProfileActivityEntryImageTests : IDisposable
         var oldPath = await StoredImagePathAsync(added.Id);
         await _activityEntryService.RejectAsync(added.Id, "No.", null, "Moderator");
 
-        (await controller.Update(added.Id, EditForm(Upload(Jpeg), removeImage: true))).Should().BeOfType<ConflictObjectResult>();
+        Assert.IsType<ConflictObjectResult>(await controller.Update(added.Id, EditForm(Upload(Jpeg), removeImage: true)));
 
-        StoredPictures.Should().BeEquivalentTo(oldPath);
+        Assert.Equal(oldPath, Assert.Single(StoredPictures));
     }
 
     [Fact]
@@ -436,8 +438,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var result = await controller.Update(added.Id, EditForm(Upload("not a picture"u8.ToArray(), "photo.jpg")));
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        StoredPictures.Should().BeEquivalentTo(oldPath);
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Equal(oldPath, Assert.Single(StoredPictures));
     }
 
     [Fact]
@@ -456,10 +458,10 @@ public class ProfileActivityEntryImageTests : IDisposable
             ActivityEntryImageChange.Replace(newPath!),
             new CancellationToken(canceled: true));
 
-        await editing.Should().ThrowAsync<OperationCanceledException>();
-        _media.Files.Should().NotContainKey(newPath!);
-        StoredPictures.Should().BeEquivalentTo(oldPath);
-        (await StoredImagePathAsync(added.Id)).Should().Be(oldPath);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(editing);
+        Assert.DoesNotContain(newPath!, _media.Files);
+        Assert.Equal(oldPath, Assert.Single(StoredPictures));
+        Assert.Equal(oldPath, await StoredImagePathAsync(added.Id));
     }
 
     // ---- the timeline ----
@@ -476,9 +478,8 @@ public class ProfileActivityEntryImageTests : IDisposable
 
         var enriched = await CreateActivityService().EnrichAsync((await provider.GetProfileAsync(Handle, includeHidden: true))!);
 
-        enriched.ActivityImages.Should().ContainKey(ProfileActivityEntry.ActivityId(added.Id)).WhoseValue.Should().Be(added.ImageUrl);
-        ProfileTimeline.Entries(enriched).Should().ContainSingle(e => e.ActivityId == ProfileActivityEntry.ActivityId(added.Id))
-            .Which.OwnImageUrl.Should().Be(added.ImageUrl);
+        Assert.Equal(added.ImageUrl, Assert.Contains(ProfileActivityEntry.ActivityId(added.Id), enriched.ActivityImages));
+        Assert.Equal(added.ImageUrl, Assert.Single(ProfileTimeline.Entries(enriched), e => e.ActivityId == ProfileActivityEntry.ActivityId(added.Id)).OwnImageUrl);
     }
 
     [Fact]
@@ -490,8 +491,8 @@ public class ProfileActivityEntryImageTests : IDisposable
         var profile = ProfileActivityService.AddVerifiedActivity(
             EmptyProfile(), [withPicture, without], e => e.ImagePath == null ? null : "/media/" + e.ImagePath);
 
-        profile.ActivityImages.Should().Equal(new Dictionary<string, string> { [ProfileActivityEntry.ActivityId(1)] = "/media/profile-activity/a.png" });
-        ProfileTimeline.Entries(profile).Single(e => e.ActivityId == ProfileActivityEntry.ActivityId(2)).OwnImageUrl.Should().BeNull();
+        Assert.Equal(KeyValuePair.Create(ProfileActivityEntry.ActivityId(1), "/media/profile-activity/a.png"), Assert.Single(profile.ActivityImages));
+        Assert.Null(ProfileTimeline.Entries(profile).Single(e => e.ActivityId == ProfileActivityEntry.ActivityId(2)).OwnImageUrl);
     }
 
     private static ActivityEntryRecord Record(int id, string? imagePath) =>

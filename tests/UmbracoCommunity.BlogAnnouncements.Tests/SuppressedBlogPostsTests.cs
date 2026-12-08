@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -55,7 +54,7 @@ public class SuppressedBlogPostsTests : IDisposable
         Seed(AnnouncementStatus.Announced);
         Seed(AnnouncementStatus.SkippedTooOld);
 
-        Create().GetSuppressedPostIds().Should().BeEquivalentTo([suppressed]);
+        Assert.Equal(suppressed, Assert.Single(Create().GetSuppressedPostIds()));
     }
 
     [Fact]
@@ -63,15 +62,15 @@ public class SuppressedBlogPostsTests : IDisposable
     {
         CreateSchema();
         var sut = Create();
-        sut.GetSuppressedPostIds().Should().BeEmpty();
+        Assert.Empty(sut.GetSuppressedPostIds());
 
         // Suppressed by another instance: not seen until the cached set is a minute old.
         var id = Seed(AnnouncementStatus.Suppressed);
         _time.Advance(SuppressedBlogPosts.RefreshInterval - TimeSpan.FromSeconds(1));
-        sut.IsSuppressed(id).Should().BeFalse();
+        Assert.False(sut.IsSuppressed(id));
 
         _time.Advance(TimeSpan.FromSeconds(1));
-        sut.IsSuppressed(id).Should().BeTrue();
+        Assert.True(sut.IsSuppressed(id));
     }
 
     [Fact]
@@ -80,14 +79,14 @@ public class SuppressedBlogPostsTests : IDisposable
         // No schema: the startup migration hasn't run yet.
         var sut = Create();
 
-        sut.GetSuppressedPostIds().Should().BeEmpty();
-        sut.IsSuppressed(Guid.NewGuid()).Should().BeFalse();
+        Assert.Empty(sut.GetSuppressedPostIds());
+        Assert.False(sut.IsSuppressed(Guid.NewGuid()));
 
         // Once the table exists it's picked up on the next reload.
         CreateSchema();
         var id = Seed(AnnouncementStatus.Suppressed);
         _time.Advance(SuppressedBlogPosts.RefreshInterval);
-        sut.IsSuppressed(id).Should().BeTrue();
+        Assert.True(sut.IsSuppressed(id));
     }
 
     [Fact]
@@ -96,13 +95,13 @@ public class SuppressedBlogPostsTests : IDisposable
         CreateSchema();
         var id = Seed(AnnouncementStatus.Suppressed);
         var sut = Create();
-        sut.IsSuppressed(id).Should().BeTrue();
+        Assert.True(sut.IsSuppressed(id));
 
         // Closing the in-memory connection drops the database; the next read opens an empty one.
         _connection.Close();
         _time.Advance(SuppressedBlogPosts.RefreshInterval);
 
-        sut.IsSuppressed(id).Should().BeTrue();
+        Assert.True(sut.IsSuppressed(id));
     }
 
     [Fact]
@@ -114,7 +113,7 @@ public class SuppressedBlogPostsTests : IDisposable
 
         sut.MarkSuppressed(id); // nothing loaded yet: a no-op, the load sees the saved row
 
-        sut.IsSuppressed(id).Should().BeTrue();
+        Assert.True(sut.IsSuppressed(id));
     }
 
     public void Dispose() => _connection.Dispose();

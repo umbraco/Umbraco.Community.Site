@@ -18,7 +18,6 @@ import {
   LocaleResolver,
 } from "@umbraco-community/util";
 
-import '@umbraco-ui/uui-loader';
 import '@ungap/custom-elements';
 
 // must be available globally for dc-currency elements to reference

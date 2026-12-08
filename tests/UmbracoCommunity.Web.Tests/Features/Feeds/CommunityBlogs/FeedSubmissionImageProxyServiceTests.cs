@@ -1,5 +1,4 @@
 using System.Reflection;
-using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
@@ -26,9 +25,9 @@ public class FeedSubmissionImageProxyServiceTests
         var service = Create();
         var token = TokenOf(service.CreateProxyUrl("https://example.org/a.png"));
 
-        (await service.FetchAsync(token + "x", CancellationToken.None)).Should().BeNull();
-        (await service.FetchAsync("not-a-token", CancellationToken.None)).Should().BeNull();
-        (await Create().FetchAsync(token, CancellationToken.None)).Should().BeNull("a token from another key ring is not ours");
+        Assert.Null((await service.FetchAsync(token + "x", CancellationToken.None)));
+        Assert.Null((await service.FetchAsync("not-a-token", CancellationToken.None)));
+        Assert.Null((await Create().FetchAsync(token, CancellationToken.None)));
     }
 
     [Theory]
@@ -39,7 +38,7 @@ public class FeedSubmissionImageProxyServiceTests
     {
         var service = Create();
 
-        (await service.FetchAsync(TokenOf(service.CreateProxyUrl(url)), CancellationToken.None)).Should().BeNull();
+        Assert.Null((await service.FetchAsync(TokenOf(service.CreateProxyUrl(url)), CancellationToken.None)));
     }
 
     [Fact]
@@ -53,8 +52,8 @@ public class FeedSubmissionImageProxyServiceTests
         var again = service.CreateProxyUrl("https://example.org/favicon.ico");
         var other = service.CreateProxyUrl("https://example.org/other.ico");
 
-        again.Should().Be(first);
-        other.Should().NotBe(first);
+        Assert.Equal(first, again);
+        Assert.NotEqual(first, other);
     }
 
     [Fact]
@@ -70,8 +69,9 @@ public class FeedSubmissionImageProxyServiceTests
 
         var token = TokenOf(service.CreateProxyUrl("https://example.org/favicon.ico"));
 
-        protector.CreateProtector("UmbracoCommunity.FeedSubmissionImageProxy.v1").ToTimeLimitedDataProtector()
-            .Unprotect(token).Should().Be("https://example.org/favicon.ico");
+        Assert.Equal("https://example.org/favicon.ico",
+            protector.CreateProtector("UmbracoCommunity.FeedSubmissionImageProxy.v1").ToTimeLimitedDataProtector()
+                .Unprotect(token));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public class FeedSubmissionImageProxyServiceTests
     {
         var action = typeof(FeedSubmissionApiController).GetMethod(nameof(FeedSubmissionApiController.ImageProxy))!;
 
-        action.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName
-            .Should().Be(FeedSubmissionRateLimiting.ImageProxyPolicyName);
+        Assert.Equal(FeedSubmissionRateLimiting.ImageProxyPolicyName,
+            action.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
     }
 }

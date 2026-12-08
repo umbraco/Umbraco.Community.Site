@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using FluentAssertions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
@@ -62,9 +61,9 @@ public class ForumBadgeClientTests
 
         var result = await CreateClient(handler).GetBadgesAsync("octocat");
 
-        requested.Should().Be(new Uri("https://forum.umbraco.com/user-badges/octocat.json"));
-        result.Status.Should().Be(ForumBadgesStatus.Ok);
-        result.Badges.Select(b => b.Name).Should().Equal("Umbraco MVP", "Great Topic", "Member", "Nice Reply");
+        Assert.Equal(new Uri("https://forum.umbraco.com/user-badges/octocat.json"), requested);
+        Assert.Equal(ForumBadgesStatus.Ok, result.Status);
+        Assert.Equal(new[] { "Umbraco MVP", "Great Topic", "Member", "Nice Reply" }, result.Badges.Select(b => b.Name));
     }
 
     [Fact]
@@ -74,26 +73,27 @@ public class ForumBadgeClientTests
 
         var badges = ForumBadgeClient.Parse(document.RootElement).ToDictionary(b => b.Id);
 
-        badges.Keys.Should().BeEquivalentTo([107, 8, 2, 5], "the switched-off badge and the grant without a definition are skipped");
+        // The switched-off badge and the grant without a definition are skipped.
+        Assert.Equal(new[] { 2, 5, 8, 107 }, badges.Keys.Order());
 
-        badges[107].ImageUrl.Should().Be("https://forum.umbraco.com/uploads/default/original/1X/mvp.png");
-        badges[107].BadgeType.Should().Be("Gold");
-        badges[107].GrantCount.Should().Be(113);
+        Assert.Equal("https://forum.umbraco.com/uploads/default/original/1X/mvp.png", badges[107].ImageUrl);
+        Assert.Equal("Gold", badges[107].BadgeType);
+        Assert.Equal(113, badges[107].GrantCount);
 
-        badges[2].Description.Should().Be("Granted invitations & more");
-        badges[2].ImageUrl.Should().BeNull();
+        Assert.Equal("Granted invitations & more", badges[2].Description);
+        Assert.Null(badges[2].ImageUrl);
 
-        badges[5].ImageUrl.Should().Be("https://cdn.example.com/nice.png");
-        badges[5].GrantedAt.Should().Be(new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero), "its first grant counts");
-        badges[5].Description.Should().BeNull();
+        Assert.Equal("https://cdn.example.com/nice.png", badges[5].ImageUrl);
+        Assert.Equal(new DateTimeOffset(2025, 3, 1, 0, 0, 0, TimeSpan.Zero), badges[5].GrantedAt); // its first grant counts
+        Assert.Null(badges[5].Description);
 
-        badges[8].ImageUrl.Should().BeNull("only https pictures are used");
+        Assert.Null(badges[8].ImageUrl); // only https pictures are used
 
         // Links to the badges' pages are built from id and slug on the forum's own host.
-        badges[107].Url.Should().Be("https://forum.umbraco.com/badges/107/umbraco-mvp");
-        badges[5].Url.Should().Be("https://forum.umbraco.com/badges/5/nice-reply", "a slug that isn't plain is made from the name");
-        badges[8].Url.Should().Be("https://forum.umbraco.com/badges/8/great-topic", "a missing slug is made from the name");
-        badges[8].Description.Should().BeNull();
+        Assert.Equal("https://forum.umbraco.com/badges/107/umbraco-mvp", badges[107].Url);
+        Assert.Equal("https://forum.umbraco.com/badges/5/nice-reply", badges[5].Url); // a slug that isn't plain is made from the name
+        Assert.Equal("https://forum.umbraco.com/badges/8/great-topic", badges[8].Url); // a missing slug is made from the name
+        Assert.Null(badges[8].Description);
     }
 
     [Theory]
@@ -107,8 +107,8 @@ public class ForumBadgeClientTests
 
         var result = await CreateClient(handler).GetBadgesAsync("octocat");
 
-        result.Status.Should().Be(ForumBadgesStatus.Ok);
-        result.Badges.Should().BeEmpty();
+        Assert.Equal(ForumBadgesStatus.Ok, result.Status);
+        Assert.Empty(result.Badges);
     }
 
     [Theory]
@@ -119,8 +119,8 @@ public class ForumBadgeClientTests
     {
         var result = await CreateClient(StubHandler.Json(body)).GetBadgesAsync("octocat");
 
-        result.Status.Should().Be(ForumBadgesStatus.Unavailable);
-        result.Badges.Should().BeEmpty();
+        Assert.Equal(ForumBadgesStatus.Unavailable, result.Status);
+        Assert.Empty(result.Badges);
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class ForumBadgeClientTests
     {
         var result = await CreateClient(StubHandler.Status(HttpStatusCode.NotFound)).GetBadgesAsync("nobody");
 
-        result.Status.Should().Be(ForumBadgesStatus.NotFound);
+        Assert.Equal(ForumBadgesStatus.NotFound, result.Status);
     }
 
     [Theory]
@@ -139,7 +139,7 @@ public class ForumBadgeClientTests
     {
         var result = await CreateClient(StubHandler.Status(status)).GetBadgesAsync("octocat");
 
-        result.Status.Should().Be(ForumBadgesStatus.Unavailable);
+        Assert.Equal(ForumBadgesStatus.Unavailable, result.Status);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class ForumBadgeClientTests
     {
         var result = await CreateClient(StubHandler.Throws()).GetBadgesAsync("octocat");
 
-        result.Status.Should().Be(ForumBadgesStatus.Unavailable);
+        Assert.Equal(ForumBadgesStatus.Unavailable, result.Status);
     }
 
     [Theory]
@@ -165,8 +165,8 @@ public class ForumBadgeClientTests
 
         var result = await CreateClient(handler).GetBadgesAsync(username);
 
-        result.Status.Should().Be(ForumBadgesStatus.NotFound);
-        handler.CallCount.Should().Be(0);
+        Assert.Equal(ForumBadgesStatus.NotFound, result.Status);
+        Assert.Equal(0, handler.CallCount);
     }
 
     [Fact]
@@ -178,8 +178,8 @@ public class ForumBadgeClientTests
         await client.GetBadgesAsync("Octocat");
         var again = await client.GetBadgesAsync("octocat");
 
-        handler.CallCount.Should().Be(1);
-        again.Badges.Should().HaveCount(4);
+        Assert.Equal(1, handler.CallCount);
+        Assert.Equal(4, again.Badges.Count);
     }
 
     [Fact]
@@ -191,9 +191,9 @@ public class ForumBadgeClientTests
         await client.GetBadgesAsync("octocat");
         var again = await client.GetBadgesAsync("octocat");
 
-        handler.CallCount.Should().Be(1);
-        again.Status.Should().Be(ForumBadgesStatus.Unavailable);
-        ForumBadgeClient.FailureCacheDuration.Should().BeLessThan(ForumBadgeClient.CacheDuration);
+        Assert.Equal(1, handler.CallCount);
+        Assert.Equal(ForumBadgesStatus.Unavailable, again.Status);
+        Assert.True(ForumBadgeClient.FailureCacheDuration < ForumBadgeClient.CacheDuration, $"Expected {ForumBadgeClient.FailureCacheDuration} to be less than {ForumBadgeClient.CacheDuration}.");
     }
 
     [Theory]
@@ -205,13 +205,13 @@ public class ForumBadgeClientTests
     [InlineData("a/../b", false)]
     [InlineData("a\\b", false)]
     public void Only_plain_usernames_are_valid(string username, bool valid) =>
-        ForumProfileUrl.IsValidUsername(username).Should().Be(valid);
+        Assert.Equal(valid, ForumProfileUrl.IsValidUsername(username));
 
     [Fact]
     public void A_username_longer_than_the_forum_allows_is_not_valid()
     {
-        ForumProfileUrl.IsValidUsername(new string('a', ForumProfileUrl.MaxUsernameLength)).Should().BeTrue();
-        ForumProfileUrl.IsValidUsername(new string('a', ForumProfileUrl.MaxUsernameLength + 1)).Should().BeFalse();
+        Assert.True(ForumProfileUrl.IsValidUsername(new string('a', ForumProfileUrl.MaxUsernameLength)));
+        Assert.False(ForumProfileUrl.IsValidUsername(new string('a', ForumProfileUrl.MaxUsernameLength + 1)));
     }
 
     [Theory]
@@ -222,8 +222,8 @@ public class ForumBadgeClientTests
     [InlineData("  https://forum.umbraco.com/u/jane?tab=badges  ", "jane")]
     public void Reads_the_username_from_a_forum_profile_link(string url, string username)
     {
-        ForumProfileUrl.TryGetUsername(url, out var found).Should().BeTrue();
-        found.Should().Be(username);
+        Assert.True(ForumProfileUrl.TryGetUsername(url, out var found));
+        Assert.Equal(username, found);
     }
 
     [Theory]
@@ -241,8 +241,8 @@ public class ForumBadgeClientTests
     [InlineData("https://forum.umbraco.com/u/a%20b")]
     public void Ignores_any_other_link(string? url)
     {
-        ForumProfileUrl.TryGetUsername(url, out var found).Should().BeFalse();
-        found.Should().BeEmpty();
+        Assert.False(ForumProfileUrl.TryGetUsername(url, out var found));
+        Assert.Empty(found);
     }
 
     [Fact]
@@ -251,21 +251,21 @@ public class ForumBadgeClientTests
         static MemberFeedEntity Feed(int id, string url, int order, bool hidden = false, bool removed = false) =>
             new() { Id = id, Platform = "Forum", Url = url, SortOrder = order, IsHidden = hidden, IsRemoved = removed };
 
-        ForumProfileUrl.FindUsername([
+        Assert.Equal("shown", ForumProfileUrl.FindUsername([
             Feed(1, "https://forum.umbraco.com/u/removed", 0, removed: true),
             Feed(2, "https://forum.umbraco.com/u/hidden", 1, hidden: true),
             Feed(3, "https://octo.example", 2),
             Feed(4, "https://forum.umbraco.com/u/shown", 3),
             Feed(5, "https://forum.umbraco.com/u/later", 4),
-        ]).Should().Be("shown");
+        ]));
 
-        ForumProfileUrl.FindUsername([
+        Assert.Equal("hidden", ForumProfileUrl.FindUsername([
             Feed(1, "https://forum.umbraco.com/u/removed", 0, removed: true),
             Feed(2, "https://forum.umbraco.com/u/hidden", 1, hidden: true),
-        ]).Should().Be("hidden");
+        ]));
 
-        ForumProfileUrl.FindUsername([Feed(1, "https://octo.example", 0)]).Should().BeNull();
-        ForumProfileUrl.FindUsername([]).Should().BeNull();
+        Assert.Null(ForumProfileUrl.FindUsername([Feed(1, "https://octo.example", 0)]));
+        Assert.Null(ForumProfileUrl.FindUsername([]));
     }
 
     [Theory]
@@ -283,15 +283,15 @@ public class ForumBadgeClientTests
     [InlineData(null, "!!!", null)]
     [InlineData(null, null, null)]
     public void Badge_slugs_are_plain_or_made_from_the_name(string? forumSlug, string? name, string? expected) =>
-        ForumProfileUrl.BadgeSlug(forumSlug, name).Should().Be(expected);
+        Assert.Equal(expected, ForumProfileUrl.BadgeSlug(forumSlug, name));
 
     [Fact]
     public void A_long_badge_slug_is_cut_to_the_limit()
     {
         var slug = ForumProfileUrl.BadgeSlug(null, string.Join(" ", Enumerable.Repeat("word", 50)))!;
 
-        slug.Length.Should().BeLessThanOrEqualTo(ForumProfileUrl.MaxSlugLength);
-        slug.Should().NotEndWith("-");
+        Assert.True(slug.Length <= ForumProfileUrl.MaxSlugLength, $"Expected a slug of at most {ForumProfileUrl.MaxSlugLength} characters, got {slug.Length}.");
+        Assert.False(slug.EndsWith('-'), $"Expected \"{slug}\" not to end with \"-\".");
     }
 
     [Theory]
@@ -304,14 +304,14 @@ public class ForumBadgeClientTests
     [InlineData(0, "zero", null)]
     [InlineData(-3, "negative", null)]
     public void Badge_links_point_at_the_forums_badge_page(int id, string? slug, string? expected) =>
-        ForumProfileUrl.BadgeUrl(id, slug).Should().Be(expected);
+        Assert.Equal(expected, ForumProfileUrl.BadgeUrl(id, slug));
 
     [Fact]
     public void A_long_description_is_cut()
     {
         var text = ForumBadgeClient.PlainText(new string('x', 1000))!;
 
-        text.Length.Should().Be(ForumBadgeClient.MaxDescriptionLength);
-        text.Should().EndWith("…");
+        Assert.Equal(ForumBadgeClient.MaxDescriptionLength, text.Length);
+        Assert.EndsWith("…", text);
     }
 }

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Members.SignUp;
 using Xunit;
 
@@ -25,11 +24,11 @@ public class SignInLinksTests
     [InlineData("/a\r\nLocation: https://evil.example/", null)]
     [InlineData("/a\tb", null)]
     public void LocalReturnUrl_only_allows_paths_on_this_site(string? url, string? expected) =>
-        SignInLinks.LocalReturnUrl(url).Should().Be(expected);
+        Assert.Equal(expected, SignInLinks.LocalReturnUrl(url));
 
     [Fact]
     public void LocalReturnUrl_refuses_very_long_urls() =>
-        SignInLinks.LocalReturnUrl("/" + new string('a', 3000)).Should().BeNull();
+        Assert.Null(SignInLinks.LocalReturnUrl("/" + new string('a', 3000)));
 
     [Theory]
     [InlineData("/onboarding/", "/blog/2026/", "/onboarding/?returnUrl=%2Fblog%2F2026%2F")]
@@ -40,17 +39,17 @@ public class SignInLinksTests
     [InlineData("/onboarding/", null, "/onboarding/")]
     [InlineData("https://codegarden.umbraco.com/onboarding/", "/tickets/", "https://codegarden.umbraco.com/onboarding/?returnUrl=%2Ftickets%2F")]
     public void ToOnboarding_carries_a_local_return_url(string onboardingUrl, string? current, string expected) =>
-        SignInLinks.ToOnboarding(onboardingUrl, current).Should().Be(expected);
+        Assert.Equal(expected, SignInLinks.ToOnboarding(onboardingUrl, current));
 
     [Fact]
     public void BackToOnboarding_keeps_the_return_url_and_points_at_the_sign_up_section() =>
-        SignInLinks.BackToOnboarding("/onboarding/", "/blog/", SignUpErrors.NoProfile)
-            .Should().Be("/onboarding/?returnUrl=%2Fblog%2F&signup=no-profile#create-profile");
+        Assert.Equal("/onboarding/?returnUrl=%2Fblog%2F&signup=no-profile#create-profile",
+            SignInLinks.BackToOnboarding("/onboarding/", "/blog/", SignUpErrors.NoProfile));
 
     [Fact]
     public void BackToOnboarding_drops_a_return_url_that_is_not_local() =>
-        SignInLinks.BackToOnboarding("/onboarding/", "https://evil.example/", SignUpErrors.ConsentRequired)
-            .Should().Be("/onboarding/?signup=consent-required#create-profile");
+        Assert.Equal("/onboarding/?signup=consent-required#create-profile",
+            SignInLinks.BackToOnboarding("/onboarding/", "https://evil.example/", SignUpErrors.ConsentRequired));
 
     [Theory]
     [InlineData("/onboarding/", "/onboarding/")]
@@ -58,21 +57,21 @@ public class SignInLinksTests
     [InlineData("/onboarding/#x", "/onboarding/")]
     [InlineData("https://community.umbraco.com/onboarding/?a=b", "/onboarding/")]
     public void PathOf_strips_host_query_and_fragment(string url, string expected) =>
-        SignInLinks.PathOf(url).Should().Be(expected);
+        Assert.Equal(expected, SignInLinks.PathOf(url));
 }
 
 public class PrivacyPolicyVersionProviderTests
 {
     [Fact]
     public void Version_is_the_update_date_in_utc_iso_8601() =>
-        PrivacyPolicyVersionProvider.FormatVersion(new DateTime(2026, 11, 1, 9, 30, 15, 123, DateTimeKind.Utc))
-            .Should().Be("2026-11-01T09:30:15Z");
+        Assert.Equal("2026-11-01T09:30:15Z",
+            PrivacyPolicyVersionProvider.FormatVersion(new DateTime(2026, 11, 1, 9, 30, 15, 123, DateTimeKind.Utc)));
 
     [Fact]
     public void A_local_update_date_is_converted_to_utc()
     {
         var utc = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
 
-        PrivacyPolicyVersionProvider.FormatVersion(utc.ToLocalTime()).Should().Be("2026-06-01T08:00:00Z");
+        Assert.Equal("2026-06-01T08:00:00Z", PrivacyPolicyVersionProvider.FormatVersion(utc.ToLocalTime()));
     }
 }

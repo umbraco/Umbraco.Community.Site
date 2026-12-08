@@ -29,7 +29,7 @@ public class IgnoreRuleMatcherTests : IDisposable
     public void Without_refresh_an_empty_matcher_ignores_nothing()
     {
         var matcher = BuildMatcher();
-        matcher.IsIgnored("example.com", "/wp-admin").Should().BeFalse();
+        Assert.False(matcher.IsIgnored("example.com", "/wp-admin"));
     }
 
     [Fact]
@@ -46,9 +46,9 @@ public class IgnoreRuleMatcherTests : IDisposable
         var matcher = BuildMatcher();
         await matcher.RefreshAsync();
 
-        matcher.IsIgnored("site-a.example", "/wp-admin").Should().BeTrue();
-        matcher.IsIgnored("site-b.example", "/wp-admin/login").Should().BeTrue();
-        matcher.IsIgnored("any-host", "/legit-page").Should().BeFalse();
+        Assert.True(matcher.IsIgnored("site-a.example", "/wp-admin"));
+        Assert.True(matcher.IsIgnored("site-b.example", "/wp-admin/login"));
+        Assert.False(matcher.IsIgnored("any-host", "/legit-page"));
     }
 
     [Fact]
@@ -67,8 +67,8 @@ public class IgnoreRuleMatcherTests : IDisposable
         var matcher = BuildMatcher();
         await matcher.RefreshAsync();
 
-        matcher.IsIgnored("site-a.example", "/old-page").Should().BeTrue();
-        matcher.IsIgnored("site-b.example", "/old-page").Should().BeFalse();
+        Assert.True(matcher.IsIgnored("site-a.example", "/old-page"));
+        Assert.False(matcher.IsIgnored("site-b.example", "/old-page"));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class IgnoreRuleMatcherTests : IDisposable
     {
         var matcher = BuildMatcher();
         await matcher.RefreshAsync();
-        matcher.IsIgnored("example.com", "/foo").Should().BeFalse();
+        Assert.False(matcher.IsIgnored("example.com", "/foo"));
 
         using (var ctx = Ctx())
         {
@@ -88,10 +88,10 @@ public class IgnoreRuleMatcherTests : IDisposable
         }
 
         // Without refresh the matcher still sees the old (empty) snapshot.
-        matcher.IsIgnored("example.com", "/foo").Should().BeFalse();
+        Assert.False(matcher.IsIgnored("example.com", "/foo"));
 
         await matcher.RefreshAsync();
-        matcher.IsIgnored("example.com", "/foo").Should().BeTrue();
+        Assert.True(matcher.IsIgnored("example.com", "/foo"));
     }
 
     private sealed class TestFactory : IDbContextFactory<NotFoundTrackerDbContext>

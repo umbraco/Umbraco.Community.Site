@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-using FluentAssertions;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
@@ -17,10 +16,10 @@ public class PngBadgeBakerTests
     {
         var baked = PngBadgeBaker.Bake(SamplePng(), Assertion);
 
-        PngBadgeBaker.IsPng(baked).Should().BeTrue();
+        Assert.True(PngBadgeBaker.IsPng(baked));
         using var image = Image.Load<Rgba32>(baked);
-        image.Width.Should().Be(8);
-        image.Height.Should().Be(8);
+        Assert.Equal(8, image.Width);
+        Assert.Equal(8, image.Height);
     }
 
     [Fact]
@@ -30,10 +29,10 @@ public class PngBadgeBakerTests
 
         var types = PngBadgeBaker.ReadChunks(baked).Select(c => c.Type).ToList();
         var itxt = types.IndexOf("iTXt");
-        itxt.Should().BeGreaterThan(0);
-        types[itxt + 1].Should().Be("IDAT");
-        types.IndexOf("IDAT").Should().Be(itxt + 1);
-        OpenBadgesChunks(baked).Should().HaveCount(1);
+        Assert.True(itxt > 0, $"Expected the iTXt chunk after the first chunk, but its index was {itxt}.");
+        Assert.Equal("IDAT", types[itxt + 1]);
+        Assert.Equal(itxt + 1, types.IndexOf("IDAT"));
+        Assert.Single(OpenBadgesChunks(baked));
     }
 
     [Fact]
@@ -43,13 +42,13 @@ public class PngBadgeBakerTests
 
         var data = OpenBadgesChunks(baked).Single();
         var keyword = Encoding.Latin1.GetBytes("openbadges");
-        data[..keyword.Length].Should().Equal(keyword);
-        data[keyword.Length].Should().Be(0);     // keyword terminator
-        data[keyword.Length + 1].Should().Be(0); // compression flag: uncompressed
-        data[keyword.Length + 2].Should().Be(0); // compression method
-        data[keyword.Length + 3].Should().Be(0); // empty language tag
-        data[keyword.Length + 4].Should().Be(0); // empty translated keyword
-        Encoding.UTF8.GetString(data[(keyword.Length + 5)..]).Should().Be(Assertion);
+        Assert.Equal(keyword, data[..keyword.Length]);
+        Assert.Equal(0, data[keyword.Length]);     // keyword terminator
+        Assert.Equal(0, data[keyword.Length + 1]); // compression flag: uncompressed
+        Assert.Equal(0, data[keyword.Length + 2]); // compression method
+        Assert.Equal(0, data[keyword.Length + 3]); // empty language tag
+        Assert.Equal(0, data[keyword.Length + 4]); // empty translated keyword
+        Assert.Equal(Assertion, Encoding.UTF8.GetString(data[(keyword.Length + 5)..]));
     }
 
     [Fact]
@@ -60,13 +59,14 @@ public class PngBadgeBakerTests
         foreach (var chunk in PngBadgeBaker.ReadChunks(baked))
         {
             var stored = BinaryPrimitives.ReadUInt32BigEndian(baked.AsSpan(chunk.DataOffset + chunk.Length, 4));
-            PngBadgeBaker.Crc32(baked.AsSpan(chunk.Offset + 4, chunk.Length + 4)).Should().Be(stored, $"chunk {chunk.Type}");
+            var crc = PngBadgeBaker.Crc32(baked.AsSpan(chunk.Offset + 4, chunk.Length + 4));
+            Assert.True(crc == stored, $"chunk {chunk.Type}: expected CRC {stored:X8}, got {crc:X8}");
         }
     }
 
     [Fact]
     public void The_crc_matches_the_png_reference_value() =>
-        PngBadgeBaker.Crc32(Encoding.ASCII.GetBytes("IEND")).Should().Be(0xAE426082u);
+        Assert.Equal(0xAE426082u, PngBadgeBaker.Crc32(Encoding.ASCII.GetBytes("IEND")));
 
     [Fact]
     public void Baking_again_replaces_the_existing_badge_data()
@@ -75,8 +75,8 @@ public class PngBadgeBakerTests
 
         var twice = PngBadgeBaker.Bake(once, Assertion);
 
-        var data = OpenBadgesChunks(twice).Should().ContainSingle().Subject;
-        Encoding.UTF8.GetString(data).Should().EndWith(Assertion);
+        var data = Assert.Single(OpenBadgesChunks(twice));
+        Assert.EndsWith(Assertion, Encoding.UTF8.GetString(data));
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class PngBadgeBakerTests
     {
         var act = () => PngBadgeBaker.Bake(Encoding.ASCII.GetBytes("GIF89a not a png"), Assertion);
 
-        act.Should().Throw<ArgumentException>();
+        Assert.ThrowsAny<ArgumentException>(act);
     }
 
     private static List<byte[]> OpenBadgesChunks(byte[] png) =>

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Moq;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using UmbracoCommunity.Web.Controllers.Render;
@@ -21,7 +20,7 @@ public class SearchPageControllerTests
 
         var related = SearchPageController.SelectRelated([Page(shown), Page(other)], [Result(shown), Result(null)], max: 3);
 
-        related.Select(p => p.Key).Should().Equal(other);
+        Assert.Equal(new[] { other }, related.Select(p => p.Key));
     }
 
     [Fact]
@@ -29,6 +28,6 @@ public class SearchPageControllerTests
     {
         var suggestions = Enumerable.Range(0, 5).Select(_ => Page(Guid.NewGuid())).ToList();
 
-        SearchPageController.SelectRelated(suggestions, [], max: 3).Should().HaveCount(3);
+        Assert.Equal(3, SearchPageController.SelectRelated(suggestions, [], max: 3).Count);
     }
 }

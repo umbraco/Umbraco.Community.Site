@@ -18,9 +18,9 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.HasFullAccess.Should().BeTrue();
-        scope.AccessibleHostnames.Should().BeEmpty();
-        scope.CanAccessHostname("any-host.example").Should().BeTrue();
+        Assert.True(scope.HasFullAccess);
+        Assert.Empty(scope.AccessibleHostnames);
+        Assert.True(scope.CanAccessHostname("any-host.example"));
     }
 
     [Fact]
@@ -30,9 +30,9 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.HasFullAccess.Should().BeFalse();
-        scope.AccessibleHostnames.Should().BeEmpty();
-        scope.CanAccessHostname("any").Should().BeFalse();
+        Assert.False(scope.HasFullAccess);
+        Assert.Empty(scope.AccessibleHostnames);
+        Assert.False(scope.CanAccessHostname("any"));
     }
 
     [Fact]
@@ -48,10 +48,10 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.HasFullAccess.Should().BeFalse();
-        scope.AccessibleHostnames.Should().BeEquivalentTo(["site-a.example"]);
-        scope.CanAccessHostname("site-a.example").Should().BeTrue();
-        scope.CanAccessHostname("site-b.example").Should().BeFalse();
+        Assert.False(scope.HasFullAccess);
+        Assert.Equivalent(new[] { "site-a.example" }, scope.AccessibleHostnames, strict: true);
+        Assert.True(scope.CanAccessHostname("site-a.example"));
+        Assert.False(scope.CanAccessHostname("site-b.example"));
     }
 
     [Fact]
@@ -63,8 +63,8 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.AccessibleHostnames.Should().Contain("site-a.example");
-        scope.CanAccessHostname("site-a.example").Should().BeTrue();
+        Assert.Contains("site-a.example", scope.AccessibleHostnames);
+        Assert.True(scope.CanAccessHostname("site-a.example"));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.AccessibleHostnames.Should().BeEquivalentTo(["a.example", "b.example"]);
+        Assert.Equivalent(new[] { "a.example", "b.example" }, scope.AccessibleHostnames, strict: true);
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class NotFoundUserScopeServiceTests
 
         var scope = await sut.GetCurrentScopeAsync();
 
-        scope.AccessibleHostnames.Should().BeEquivalentTo(["a.example"]);
+        Assert.Equivalent(new[] { "a.example" }, scope.AccessibleHostnames, strict: true);
     }
 
     private static IUser MockUser(int[] startNodes)

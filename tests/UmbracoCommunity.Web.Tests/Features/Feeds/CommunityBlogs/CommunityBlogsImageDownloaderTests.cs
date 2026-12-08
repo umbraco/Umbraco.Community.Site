@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -54,11 +53,12 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         var result = await d.LocalizeAsync(DataWith(post), CancellationToken.None);
 
         var authors = result.Posts.Single().Authors;
-        authors.Select(a => a.Name).Should().Equal("Jane", "Joe", "Kim");
-        authors[0].AvatarUrl.Should().StartWith("/community-blog-images/");
-        authors[0].ProfileUrl.Should().Be("https://jane.example");
-        authors[1].AvatarUrl.Should().BeNull();
-        authors[2].AvatarUrl.Should().StartWith("/community-blog-images/").And.NotBe(authors[0].AvatarUrl);
+        Assert.Equal(new[] { "Jane", "Joe", "Kim" }, authors.Select(a => a.Name));
+        Assert.StartsWith("/community-blog-images/", authors[0].AvatarUrl);
+        Assert.Equal("https://jane.example", authors[0].ProfileUrl);
+        Assert.Null(authors[1].AvatarUrl);
+        Assert.StartsWith("/community-blog-images/", authors[2].AvatarUrl);
+        Assert.NotEqual(authors[0].AvatarUrl, authors[2].AvatarUrl);
     }
 
     [Fact]
@@ -68,9 +68,11 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         var result = await d.LocalizeAsync(DataWith(Post("1", "https://x/cover.png", "https://x/avatar.png")), CancellationToken.None);
 
         var post = result.Posts.Single();
-        post.CoverImageUrl.Should().StartWith("/community-blog-images/").And.EndWith(".png");
-        post.AuthorAvatarUrl.Should().StartWith("/community-blog-images/").And.EndWith(".png");
-        Directory.GetFiles(Path.Combine(_webRoot, "community-blog-images")).Should().HaveCount(2);
+        Assert.StartsWith("/community-blog-images/", post.CoverImageUrl);
+        Assert.EndsWith(".png", post.CoverImageUrl);
+        Assert.StartsWith("/community-blog-images/", post.AuthorAvatarUrl);
+        Assert.EndsWith(".png", post.AuthorAvatarUrl);
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(_webRoot, "community-blog-images")).Length);
     }
 
     [Fact]
@@ -82,7 +84,7 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = c };
         }));
         var result = await d.LocalizeAsync(DataWith(Post("1", "https://x/notimage", null)), CancellationToken.None);
-        result.Posts.Single().CoverImageUrl.Should().BeNull();
+        Assert.Null(result.Posts.Single().CoverImageUrl);
     }
 
     [Fact]
@@ -90,7 +92,7 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
     {
         var d = Create(StubHandler.Throws());
         var result = await d.LocalizeAsync(DataWith(Post("1", "https://x/cover.png", null)), CancellationToken.None);
-        result.Posts.Single().CoverImageUrl.Should().BeNull();
+        Assert.Null(result.Posts.Single().CoverImageUrl);
     }
 
     [Fact]
@@ -99,8 +101,8 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         var handler = ImageResponder("image/png", new byte[] { 1 });
         var d = Create(handler);
         var result = await d.LocalizeAsync(DataWith(Post("1", null, null)), CancellationToken.None);
-        result.Posts.Single().CoverImageUrl.Should().BeNull();
-        handler.CallCount.Should().Be(0);
+        Assert.Null(result.Posts.Single().CoverImageUrl);
+        Assert.Equal(0, handler.CallCount);
     }
 
     [Fact]
@@ -112,9 +114,9 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
             DataWith(Post("1", "https://x/same.png", null), Post("2", "https://x/same.png", null)),
             CancellationToken.None);
 
-        result.Posts[0].CoverImageUrl.Should().Be(result.Posts[1].CoverImageUrl);
-        handler.CallCount.Should().Be(1); // second post reused the existing file
-        Directory.GetFiles(Path.Combine(_webRoot, "community-blog-images")).Should().HaveCount(1);
+        Assert.Equal(result.Posts[1].CoverImageUrl, result.Posts[0].CoverImageUrl);
+        Assert.Equal(1, handler.CallCount); // second post reused the existing file
+        Assert.Single(Directory.GetFiles(Path.Combine(_webRoot, "community-blog-images")));
     }
 
     [Fact]
@@ -128,8 +130,8 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         var d = Create(ImageResponder("image/png", new byte[] { 1, 2 }));
         await d.LocalizeAsync(DataWith(Post("1", "https://x/cover.png", null)), CancellationToken.None);
 
-        File.Exists(stale).Should().BeFalse(); // pruned
-        Directory.GetFiles(dir).Should().ContainSingle().Which.Should().EndWith(".png");
+        Assert.False(File.Exists(stale)); // pruned
+        Assert.EndsWith(".png", Assert.Single(Directory.GetFiles(dir)));
     }
 
     [Fact]
@@ -143,9 +145,9 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         var d = Create(handler);
         var result = await d.LocalizeAsync(DataWith(Post("1", "/community-blog-images/keep.png", null)), CancellationToken.None);
 
-        result.Posts.Single().CoverImageUrl.Should().Be("/community-blog-images/keep.png");
-        handler.CallCount.Should().Be(0);
-        File.Exists(Path.Combine(dir, "keep.png")).Should().BeTrue();
+        Assert.Equal("/community-blog-images/keep.png", result.Posts.Single().CoverImageUrl);
+        Assert.Equal(0, handler.CallCount);
+        Assert.True(File.Exists(Path.Combine(dir, "keep.png")));
     }
 
     public void Dispose()

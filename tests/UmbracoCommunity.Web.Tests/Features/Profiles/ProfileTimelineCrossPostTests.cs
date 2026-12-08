@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using Xunit;
@@ -17,7 +16,7 @@ public class ProfileTimelineCrossPostTests
     [Fact]
     public void Without_a_model_answer_nothing_is_merged()
     {
-        ProfileTimeline.MergeCrossPosts([Post("mastodon", "Same text", 20, "m"), Post("bluesky", "Same text", 20, "b")]).Should().HaveCount(2);
+        Assert.Equal(2, ProfileTimeline.MergeCrossPosts([Post("mastodon", "Same text", 20, "m"), Post("bluesky", "Same text", 20, "b")]).Count());
     }
 
     [Fact]
@@ -26,7 +25,7 @@ public class ProfileTimelineCrossPostTests
         var merged = ProfileTimeline.MergeCrossPosts(
             [Post("mastodon", "one", 20, "m"), Post("bluesky", "two", 20, "b")], Confirmed(("b", "m")));
 
-        merged.Should().ContainSingle().Which.Meta.Should().Be("bluesky, mastodon");
+        Assert.Equal("bluesky, mastodon", Assert.Single(merged).Meta);
     }
 
     [Fact]
@@ -35,7 +34,7 @@ public class ProfileTimelineCrossPostTests
         var merged = ProfileTimeline.MergeCrossPosts(
             [Post("mastodon", "one", 20, "m"), Post("bluesky", "two", 21, "b")], Confirmed(("b", "m")));
 
-        merged.Should().ContainSingle().Which.ActivityId.Should().Be("b");
+        Assert.Equal("b", Assert.Single(merged).ActivityId);
     }
 
     [Fact]
@@ -45,7 +44,7 @@ public class ProfileTimelineCrossPostTests
             [Post("mastodon", "one", 20, "m1"), Post("bluesky", "two", 20, "b"), Post("mastodon", "three", 20, "m2")],
             Confirmed(("m1", "b"), ("m2", "m1")));
 
-        merged.Should().ContainSingle().Which.Meta.Should().Be("bluesky, mastodon");
+        Assert.Equal("bluesky, mastodon", Assert.Single(merged).Meta);
     }
 
     [Fact]
@@ -59,8 +58,7 @@ public class ProfileTimelineCrossPostTests
             Post("twitter", "d", 4, "t"),
         };
 
-        ProfileTimeline.MergeCrossPosts(posts, Confirmed(("b", "m"), ("m", "l"), ("l", "t")))
-            .Should().ContainSingle().Which.Meta.Should().Be("bluesky, linkedin, mastodon, twitter");
+        Assert.Equal("bluesky, linkedin, mastodon, twitter", Assert.Single(ProfileTimeline.MergeCrossPosts(posts, Confirmed(("b", "m"), ("m", "l"), ("l", "t")))).Meta);
     }
 
     [Fact]
@@ -73,13 +71,12 @@ public class ProfileTimelineCrossPostTests
             Post("linkedin", "next day", 21, "l"),
         ]);
 
-        pairs.Select(p => ProfileTimeline.PairKey(p.A.ActivityId, p.B.ActivityId))
-            .Should().BeEquivalentTo(Confirmed(("b", "m"), ("b2", "m"), ("b", "b2")));
+        Assert.Equal(Confirmed(("b", "m"), ("b2", "m"), ("b", "b2")).Order(), pairs.Select(p => ProfileTimeline.PairKey(p.A.ActivityId, p.B.ActivityId)).Order());
     }
 
     [Fact]
     public void Posts_without_an_id_or_text_are_not_candidates()
     {
-        ProfileTimeline.CandidatePairs([Post("mastodon", "one", 20, ""), Post("bluesky", "  ", 20, "b")]).Should().BeEmpty();
+        Assert.Empty(ProfileTimeline.CandidatePairs([Post("mastodon", "one", 20, ""), Post("bluesky", "  ", 20, "b")]));
     }
 }

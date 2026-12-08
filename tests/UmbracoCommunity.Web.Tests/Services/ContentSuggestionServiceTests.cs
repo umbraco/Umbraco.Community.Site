@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Services;
 using Xunit;
 
@@ -12,13 +11,13 @@ public class ContentSuggestionServiceTests
     [InlineData("   \t ")]
     public void NormaliseQuery_Empty_ReturnsNull(string? query)
     {
-        ContentSuggestionService.NormaliseQuery(query).Should().BeNull();
+        Assert.Null(ContentSuggestionService.NormaliseQuery(query));
     }
 
     [Fact]
     public void NormaliseQuery_CollapsesWhitespaceAndLowerCases()
     {
-        ContentSuggestionService.NormaliseQuery("  How much   is a\tTICKET ").Should().Be("how much is a ticket");
+        Assert.Equal("how much is a ticket", ContentSuggestionService.NormaliseQuery("  How much   is a\tTICKET "));
     }
 
     [Fact]
@@ -26,7 +25,9 @@ public class ContentSuggestionServiceTests
     {
         var query = new string('a', ContentSuggestionService.MaxQueryLength + 50);
 
-        ContentSuggestionService.NormaliseQuery(query).Should().HaveLength(ContentSuggestionService.MaxQueryLength);
+        var normalised = ContentSuggestionService.NormaliseQuery(query);
+        Assert.NotNull(normalised);
+        Assert.Equal(ContentSuggestionService.MaxQueryLength, normalised.Length);
     }
 
     [Fact]
@@ -42,6 +43,6 @@ public class ContentSuggestionServiceTests
             new ContentSuggestionService.SuggestionCandidate(50, 1, true),
         };
 
-        ContentSuggestionService.SelectSuggestionIds(candidates, tenantRootId: 1, count: 2).Should().Equal(10, 40);
+        Assert.Equal(new[] { 10, 40 }, ContentSuggestionService.SelectSuggestionIds(candidates, tenantRootId: 1, count: 2));
     }
 }

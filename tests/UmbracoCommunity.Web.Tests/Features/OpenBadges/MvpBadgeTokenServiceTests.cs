@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 using Xunit;
 
@@ -15,10 +14,10 @@ public class MvpBadgeTokenServiceTests
 
         var token = tokens.Create("Octo-Cat", 2026, Hash);
 
-        tokens.TryRead(token, out var handle, out var year, out var emailHash).Should().BeTrue();
-        handle.Should().Be("Octo-Cat");
-        year.Should().Be(2026);
-        emailHash.Should().Equal(Hash);
+        Assert.True(tokens.TryRead(token, out var handle, out var year, out var emailHash));
+        Assert.Equal("Octo-Cat", handle);
+        Assert.Equal(2026, year);
+        Assert.Equal(Hash, emailHash);
     }
 
     [Fact]
@@ -28,8 +27,8 @@ public class MvpBadgeTokenServiceTests
 
         var token = tokens.Create("octocat", 2026, Hash);
 
-        tokens.Create("octocat", 2026, Hash).Should().Be(token);
-        token.Should().MatchRegex("^[A-Za-z0-9_-]+$");
+        Assert.Equal(token, tokens.Create("octocat", 2026, Hash));
+        Assert.Matches("^[A-Za-z0-9_-]+$", token);
     }
 
     [Fact]
@@ -37,8 +36,8 @@ public class MvpBadgeTokenServiceTests
     {
         var tokens = OpenBadgesTestData.Tokens();
 
-        tokens.Create("octocat", 2025, Hash).Should().NotBe(tokens.Create("octocat", 2026, Hash));
-        tokens.Create("octodog", 2026, Hash).Should().NotBe(tokens.Create("octocat", 2026, Hash));
+        Assert.NotEqual(tokens.Create("octocat", 2026, Hash), tokens.Create("octocat", 2025, Hash));
+        Assert.NotEqual(tokens.Create("octocat", 2026, Hash), tokens.Create("octodog", 2026, Hash));
     }
 
     [Fact]
@@ -46,8 +45,8 @@ public class MvpBadgeTokenServiceTests
     {
         var tokens = OpenBadgesTestData.Tokens();
 
-        tokens.Create("octocat", 2026, OpenBadgeRecipient.HashEmail("other@example.com", "abc123"))
-            .Should().NotBe(tokens.Create("octocat", 2026, Hash));
+        Assert.NotEqual(tokens.Create("octocat", 2026, Hash),
+            tokens.Create("octocat", 2026, OpenBadgeRecipient.HashEmail("other@example.com", "abc123")));
     }
 
     [Fact]
@@ -56,8 +55,8 @@ public class MvpBadgeTokenServiceTests
         var tokens = OpenBadgesTestData.Tokens();
         var handle = new string('a', 39);
 
-        tokens.TryRead(tokens.Create(handle, 2026, Hash), out var read, out _, out _).Should().BeTrue();
-        read.Should().Be(handle);
+        Assert.True(tokens.TryRead(tokens.Create(handle, 2026, Hash), out var read, out _, out _));
+        Assert.Equal(handle, read);
     }
 
     [Fact]
@@ -65,9 +64,10 @@ public class MvpBadgeTokenServiceTests
     {
         var tokens = OpenBadgesTestData.Tokens();
 
-        tokens.Salt("octocat", 2026).Should().Be(tokens.Salt("octocat", 2026)).And.MatchRegex("^[0-9a-f]{16}$");
-        tokens.Salt("octocat", 2025).Should().NotBe(tokens.Salt("octocat", 2026));
-        tokens.Salt("octodog", 2026).Should().NotBe(tokens.Salt("octocat", 2026));
+        Assert.Equal(tokens.Salt("octocat", 2026), tokens.Salt("octocat", 2026));
+        Assert.Matches("^[0-9a-f]{16}$", tokens.Salt("octocat", 2026));
+        Assert.NotEqual(tokens.Salt("octocat", 2026), tokens.Salt("octocat", 2025));
+        Assert.NotEqual(tokens.Salt("octocat", 2026), tokens.Salt("octodog", 2026));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class MvpBadgeTokenServiceTests
             var swapped = token[index] == 'A' ? 'B' : 'A';
             var tampered = token[..index] + swapped + token[(index + 1)..];
 
-            tokens.TryRead(tampered, out _, out _, out _).Should().BeFalse($"character {index} was changed");
+            Assert.False(tokens.TryRead(tampered, out _, out _, out _), $"character {index} was changed");
         }
     }
 
@@ -91,7 +91,7 @@ public class MvpBadgeTokenServiceTests
         var forged = System.Buffers.Text.Base64Url.EncodeToString(
             [.. System.Text.Encoding.UTF8.GetBytes("octocat:2026"), .. Hash, .. new byte[16]]);
 
-        OpenBadgesTestData.Tokens().TryRead(forged, out _, out _, out _).Should().BeFalse();
+        Assert.False(OpenBadgesTestData.Tokens().TryRead(forged, out _, out _, out _));
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class MvpBadgeTokenServiceTests
     {
         var token = OpenBadgesTestData.Tokens("another-signing-key-that-is-long-enough-987654").Create("octocat", 2026, Hash);
 
-        OpenBadgesTestData.Tokens().TryRead(token, out _, out _, out _).Should().BeFalse();
+        Assert.False(OpenBadgesTestData.Tokens().TryRead(token, out _, out _, out _));
     }
 
     [Theory]
@@ -108,7 +108,7 @@ public class MvpBadgeTokenServiceTests
     [InlineData("not base64!")]
     [InlineData("AAAA")]
     public void Garbage_is_rejected(string? token) =>
-        OpenBadgesTestData.Tokens().TryRead(token, out _, out _, out _).Should().BeFalse();
+        Assert.False(OpenBadgesTestData.Tokens().TryRead(token, out _, out _, out _));
 
     [Theory]
     [InlineData(null)]
@@ -118,7 +118,7 @@ public class MvpBadgeTokenServiceTests
     {
         var tokens = OpenBadgesTestData.Tokens(key);
 
-        tokens.IsConfigured.Should().BeFalse();
-        tokens.TryRead(OpenBadgesTestData.Tokens().Create("octocat", 2026, Hash), out _, out _, out _).Should().BeFalse();
+        Assert.False(tokens.IsConfigured);
+        Assert.False(tokens.TryRead(OpenBadgesTestData.Tokens().Create("octocat", 2026, Hash), out _, out _, out _));
     }
 }

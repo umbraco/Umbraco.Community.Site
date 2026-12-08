@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Tests.Features.Feeds.Calendar;
@@ -27,9 +26,9 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(handler).GetProfileAsync("octocat");
 
-        requested.Should().Be(new Uri("https://api.github.com/users/octocat"));
-        result.Succeeded.Should().BeTrue();
-        result.Bio.Should().Be("Building things");
+        Assert.Equal(new Uri("https://api.github.com/users/octocat"), requested);
+        Assert.True(result.Succeeded);
+        Assert.Equal("Building things", result.Bio);
     }
 
     [Theory]
@@ -40,8 +39,8 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Json(body)).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeTrue();
-        result.Bio.Should().BeNull();
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Bio);
     }
 
     [Fact]
@@ -49,9 +48,9 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Status(HttpStatusCode.NotFound)).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeTrue();
-        result.Bio.Should().BeNull();
-        result.Company.Should().BeNull();
+        Assert.True(result.Succeeded);
+        Assert.Null(result.Bio);
+        Assert.Null(result.Company);
     }
 
     [Theory]
@@ -61,7 +60,7 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Status(status)).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeFalse();
+        Assert.False(result.Succeeded);
     }
 
     [Fact]
@@ -69,7 +68,7 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Throws()).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeFalse();
+        Assert.False(result.Succeeded);
     }
 
     [Fact]
@@ -79,7 +78,7 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(handler).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeFalse();
+        Assert.False(result.Succeeded);
     }
 
     [Fact]
@@ -87,7 +86,7 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Json("not json")).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeFalse();
+        Assert.False(result.Succeeded);
     }
 
     [Fact]
@@ -97,7 +96,7 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(StubHandler.Json($$"""{ "bio": "{{longBio}}" }""")).GetProfileAsync("octocat");
 
-        result.Bio.Should().HaveLength(ProfileText.MaxBioLength);
+        Assert.Equal(ProfileText.MaxBioLength, result.Bio?.Length);
     }
 
     [Theory]
@@ -110,8 +109,8 @@ public class GitHubProfileClientTests
     {
         var result = await CreateClient(StubHandler.Json($$"""{ "bio": null, "company": {{companyJson}} }""")).GetProfileAsync("octocat");
 
-        result.Succeeded.Should().BeTrue();
-        result.Company.Should().Be(expected);
+        Assert.True(result.Succeeded);
+        Assert.Equal(expected, result.Company);
     }
 
     [Fact]
@@ -121,7 +120,7 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(StubHandler.Json($$"""{ "company": "@{{longCompany}}" }""")).GetProfileAsync("octocat");
 
-        result.Company.Should().Be(new string('a', ProfileText.MaxHeadlineLength));
+        Assert.Equal(new string('a', ProfileText.MaxHeadlineLength), result.Company);
     }
 
     [Fact]
@@ -131,9 +130,9 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(handler).GetProfileAsync("octocat");
 
-        result.Bio.Should().Be("Building things");
-        result.Company.Should().Be("umbraco");
-        handler.CallCount.Should().Be(1);
+        Assert.Equal("Building things", result.Bio);
+        Assert.Equal("umbraco", result.Company);
+        Assert.Equal(1, handler.CallCount);
     }
 
     [Fact]
@@ -143,7 +142,7 @@ public class GitHubProfileClientTests
 
         var result = await CreateClient(handler).GetProfileAsync(" ");
 
-        result.Succeeded.Should().BeFalse();
-        handler.CallCount.Should().Be(0);
+        Assert.False(result.Succeeded);
+        Assert.Equal(0, handler.CallCount);
     }
 }

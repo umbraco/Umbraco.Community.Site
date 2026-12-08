@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
@@ -49,13 +48,13 @@ public class ProfileMatchStoreTests : IDisposable
 
         var page = await _store.ListAsync(ProfileMatchState.Held, 0, 10);
 
-        page.Total.Should().Be(1);
+        Assert.Equal(1, page.Total);
         var match = page.Items.Single();
-        match.GitHubHandle.Should().Be("octocat");
-        match.SourceUrl.Should().Be(Source);
-        match.Confidence.Should().Be(0.4);
-        match.Signals.Should().ContainSingle().Which.Should().Be(new MatchSignal("Link", "Linked from their blog"));
-        match.DecidedBy.Should().Be(ProfileMatchDecider.Automatic);
+        Assert.Equal("octocat", match.GitHubHandle);
+        Assert.Equal(Source, match.SourceUrl);
+        Assert.Equal(0.4, match.Confidence);
+        Assert.Equal(new MatchSignal("Link", "Linked from their blog"), Assert.Single(match.Signals));
+        Assert.Equal(ProfileMatchDecider.Automatic, match.DecidedBy);
     }
 
     [Fact]
@@ -67,8 +66,8 @@ public class ProfileMatchStoreTests : IDisposable
         await _store.RecordAutomaticAsync(id, Source, ProfileMatchState.Confirmed, 0.9, []);
 
         var page = await _store.ListAsync(ProfileMatchState.Confirmed, 0, 10);
-        page.Items.Should().ContainSingle().Which.Confidence.Should().Be(0.9);
-        (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total.Should().Be(0);
+        Assert.Equal(0.9, Assert.Single(page.Items).Confidence);
+        Assert.Equal(0, (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total);
     }
 
     [Theory]
@@ -83,13 +82,13 @@ public class ProfileMatchStoreTests : IDisposable
         var decided = await _store.DecideManuallyAsync(held!.Id, decision, userKey, "A Reviewer");
         var rerun = await _store.RecordAutomaticAsync(id, Source, ProfileMatchState.Held, 0.2, []);
 
-        decided!.State.Should().Be(decision);
-        decided.DecidedBy.Should().Be(ProfileMatchDecider.Manual);
-        decided.DecidedByUserName.Should().Be("A Reviewer");
-        rerun!.State.Should().Be(decision);
-        rerun.Confidence.Should().Be(0.4);
-        rerun.Signals.Should().HaveCount(1);
-        rerun.DecidedBy.Should().Be(ProfileMatchDecider.Manual);
+        Assert.Equal(decision, decided!.State);
+        Assert.Equal(ProfileMatchDecider.Manual, decided.DecidedBy);
+        Assert.Equal("A Reviewer", decided.DecidedByUserName);
+        Assert.Equal(decision, rerun!.State);
+        Assert.Equal(0.4, rerun.Confidence);
+        Assert.Single(rerun.Signals);
+        Assert.Equal(ProfileMatchDecider.Manual, rerun.DecidedBy);
     }
 
     [Fact]
@@ -100,7 +99,7 @@ public class ProfileMatchStoreTests : IDisposable
 
         var act = () => _store.DecideManuallyAsync(held!.Id, ProfileMatchState.Held, null, null);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public class ProfileMatchStoreTests : IDisposable
     {
         await ProfileAsync();
 
-        (await _store.DecideManuallyAsync(999, ProfileMatchState.Rejected, null, null)).Should().BeNull();
+        Assert.Null(await _store.DecideManuallyAsync(999, ProfileMatchState.Rejected, null, null));
     }
 
     [Fact]
@@ -116,7 +115,7 @@ public class ProfileMatchStoreTests : IDisposable
     {
         await ProfileAsync();
 
-        (await _store.RecordAutomaticAsync(999, Source, ProfileMatchState.Held, 0.5, [])).Should().BeNull();
+        Assert.Null(await _store.RecordAutomaticAsync(999, Source, ProfileMatchState.Held, 0.5, []));
     }
 
     [Fact]
@@ -127,7 +126,7 @@ public class ProfileMatchStoreTests : IDisposable
 
         var act = () => _store.RecordAutomaticAsync(id, tooLong, ProfileMatchState.Held, 0.5, []);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
     }
 
     [Fact]
@@ -137,12 +136,12 @@ public class ProfileMatchStoreTests : IDisposable
 
         var rejected = await _store.RecordMemberRejectionAsync(id, Source, [new MatchSignal("Member", "Not theirs")]);
 
-        rejected!.State.Should().Be(ProfileMatchState.Rejected);
-        rejected.DecidedBy.Should().Be(ProfileMatchDecider.Member);
-        var listed = (await _store.ListAsync(ProfileMatchState.Rejected, 0, 10)).Items.Should().ContainSingle().Subject;
-        listed.SourceUrl.Should().Be(Source);
-        listed.DecidedBy.Should().Be(ProfileMatchDecider.Member);
-        listed.Signals.Should().Equal(new MatchSignal("Member", "Not theirs"));
+        Assert.Equal(ProfileMatchState.Rejected, rejected!.State);
+        Assert.Equal(ProfileMatchDecider.Member, rejected.DecidedBy);
+        var listed = Assert.Single((await _store.ListAsync(ProfileMatchState.Rejected, 0, 10)).Items);
+        Assert.Equal(Source, listed.SourceUrl);
+        Assert.Equal(ProfileMatchDecider.Member, listed.DecidedBy);
+        Assert.Equal(new[] { new MatchSignal("Member", "Not theirs") }, listed.Signals);
     }
 
     [Fact]
@@ -153,10 +152,10 @@ public class ProfileMatchStoreTests : IDisposable
 
         var rejected = await _store.RecordMemberRejectionAsync(id, Source, [new MatchSignal("Member", "Not theirs")]);
 
-        rejected!.State.Should().Be(ProfileMatchState.Rejected);
-        rejected.Confidence.Should().Be(0.9);
-        rejected.Signals.Should().Equal(Signals[0], new MatchSignal("Member", "Not theirs"));
-        (await _store.ListAsync(ProfileMatchState.Confirmed, 0, 10)).Total.Should().Be(0);
+        Assert.Equal(ProfileMatchState.Rejected, rejected!.State);
+        Assert.Equal(0.9, rejected.Confidence);
+        Assert.Equal(new[] { Signals[0], new MatchSignal("Member", "Not theirs") }, rejected.Signals);
+        Assert.Equal(0, (await _store.ListAsync(ProfileMatchState.Confirmed, 0, 10)).Total);
     }
 
     [Fact]
@@ -167,8 +166,8 @@ public class ProfileMatchStoreTests : IDisposable
 
         var rerun = await _store.RecordAutomaticAsync(id, Source, ProfileMatchState.Confirmed, 1, Signals);
 
-        rerun!.State.Should().Be(ProfileMatchState.Rejected);
-        rerun.DecidedBy.Should().Be(ProfileMatchDecider.Member);
+        Assert.Equal(ProfileMatchState.Rejected, rerun!.State);
+        Assert.Equal(ProfileMatchDecider.Member, rerun.DecidedBy);
     }
 
     [Fact]
@@ -179,8 +178,8 @@ public class ProfileMatchStoreTests : IDisposable
 
         var decided = await _store.DecideManuallyAsync(rejected!.Id, ProfileMatchState.Confirmed, Guid.NewGuid(), "A Reviewer");
 
-        decided!.State.Should().Be(ProfileMatchState.Confirmed);
-        decided.DecidedBy.Should().Be(ProfileMatchDecider.Manual);
+        Assert.Equal(ProfileMatchState.Confirmed, decided!.State);
+        Assert.Equal(ProfileMatchDecider.Manual, decided.DecidedBy);
     }
 
     [Fact]
@@ -188,7 +187,7 @@ public class ProfileMatchStoreTests : IDisposable
     {
         await ProfileAsync();
 
-        (await _store.RecordMemberRejectionAsync(999, Source, [])).Should().BeNull();
+        Assert.Null(await _store.RecordMemberRejectionAsync(999, Source, []));
     }
 
     [Fact]
@@ -202,9 +201,9 @@ public class ProfileMatchStoreTests : IDisposable
 
         var sources = await _store.GetRejectedSourcesAsync("OctoCat");
 
-        sources.Should().BeEquivalentTo(Source, "https://example.org/reviewed");
-        held.Should().NotBeNull();
-        (await _store.GetRejectedSourcesAsync("someone-else")).Should().BeEmpty();
+        Assert.Equal(new[] { Source, "https://example.org/reviewed" }.Order(), sources.Order());
+        Assert.NotNull(held);
+        Assert.Empty(await _store.GetRejectedSourcesAsync("someone-else"));
     }
 
     [Fact]
@@ -216,8 +215,8 @@ public class ProfileMatchStoreTests : IDisposable
 
         var matches = await _store.GetForProfileAsync(id);
 
-        matches.Keys.Should().BeEquivalentTo(Source, "https://example.org/other");
-        matches[Source].State.Should().Be(ProfileMatchState.Held);
-        (await _store.GetForProfileAsync(999)).Should().BeEmpty();
+        Assert.Equal(new[] { Source, "https://example.org/other" }.Order(), matches.Keys.Order());
+        Assert.Equal(ProfileMatchState.Held, matches[Source].State);
+        Assert.Empty(await _store.GetForProfileAsync(999));
     }
 }

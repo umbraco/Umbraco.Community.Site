@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -78,14 +77,14 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
         await SignInAsync(CreateHandler(_cookie.Protect(Consent)));
 
         var profile = await _store.GetByMemberKeyAsync(_memberKey);
-        profile.Should().NotBeNull();
-        profile!.PrivacyPolicyAcceptedUtc.Should().Be(Consent.AcceptedUtc);
-        profile.PrivacyPolicyVersion.Should().Be(Consent.PolicyVersion);
-        profile.GitHubHandle.Should().Be(Handle);
-        profile.DisplayName.Should().Be("The Octocat");
-        profile.OnboardingStatus.Should().Be(OnboardingStatus.InProgress, "automatic onboarding finishes it on the next page");
-        profile.IsProfileVisible.Should().BeFalse();
-        SetCookieHeader.Should().StartWith(PrivacyConsentCookie.CookieName + "=;", "the cookie is deleted once used");
+        Assert.NotNull(profile);
+        Assert.Equal(Consent.AcceptedUtc, profile!.PrivacyPolicyAcceptedUtc);
+        Assert.Equal(Consent.PolicyVersion, profile.PrivacyPolicyVersion);
+        Assert.Equal(Handle, profile.GitHubHandle);
+        Assert.Equal("The Octocat", profile.DisplayName);
+        Assert.Equal(OnboardingStatus.InProgress, profile.OnboardingStatus); // automatic onboarding finishes it on the next page
+        Assert.False(profile.IsProfileVisible);
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=;", SetCookieHeader); // the cookie is deleted once used
     }
 
     [Fact]
@@ -97,8 +96,8 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
         await SignInAsync(CreateHandler(_cookie.Protect(Consent)));
 
         var profile = await _store.GetByMemberKeyAsync(_memberKey);
-        profile!.PrivacyPolicyAcceptedUtc.Should().Be(Consent.AcceptedUtc);
-        profile.PrivacyPolicyVersion.Should().Be(Consent.PolicyVersion);
+        Assert.Equal(Consent.AcceptedUtc, profile!.PrivacyPolicyAcceptedUtc);
+        Assert.Equal(Consent.PolicyVersion, profile.PrivacyPolicyVersion);
     }
 
     [Fact]
@@ -110,7 +109,7 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
 
         await SignInAsync(CreateHandler(_cookie.Protect(Consent)));
 
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PrivacyPolicyAcceptedUtc.Should().Be(Consent.AcceptedUtc);
+        Assert.Equal(Consent.AcceptedUtc, (await _store.GetByMemberKeyAsync(_memberKey))!.PrivacyPolicyAcceptedUtc);
     }
 
     [Fact]
@@ -118,8 +117,8 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
     {
         await SignInAsync(CreateHandler(cookieValue: null));
 
-        (await _store.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
-        SetCookieHeader.Should().BeEmpty();
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey)));
+        Assert.Empty(SetCookieHeader);
     }
 
     [Theory]
@@ -129,8 +128,8 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
     {
         await SignInAsync(CreateHandler(value));
 
-        (await _store.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
-        SetCookieHeader.Should().StartWith(PrivacyConsentCookie.CookieName + "=;");
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey)));
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=;", SetCookieHeader);
     }
 
     [Fact]
@@ -142,7 +141,7 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
 
         await SignInAsync(CreateHandler(expired.Protect(Consent)));
 
-        (await _store.GetByMemberKeyAsync(_memberKey)).Should().BeNull();
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey)));
     }
 
     [Fact]
@@ -152,8 +151,8 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
 
         var act = () => SignInAsync(CreateHandler(_cookie.Protect(Consent)));
 
-        await act.Should().NotThrowAsync();
-        SetCookieHeader.Should().StartWith(PrivacyConsentCookie.CookieName + "=;");
+        await act();
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=;", SetCookieHeader);
     }
 
     [Fact]
@@ -163,6 +162,6 @@ public class PrivacyConsentLoginHandlerTests : IAsyncLifetime, IDisposable
 
         var act = () => SignInAsync(CreateHandler(_cookie.Protect(Consent), new MemberProfileStore(broken)));
 
-        await act.Should().NotThrowAsync();
+        await act();
     }
 }

@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
@@ -41,11 +40,11 @@ public class PlatformProfileSyncClientTests
 
         var profile = await CreateClient(handler).FindProfileAsync("octo cat");
 
-        sent!.RequestUri!.AbsoluteUri.Should().Be("https://platform.example/v1/profiles/lookup?github=octo%20cat");
-        sent.Headers.GetValues("Authorization").Should().Equal("key");
-        profile.Should().NotBeNull();
-        profile!.Id.Should().Be("p1");
-        profile.MvpYears.Should().Equal(2020, 2021);
+        Assert.Equal("https://platform.example/v1/profiles/lookup?github=octo%20cat", sent!.RequestUri!.AbsoluteUri);
+        Assert.Equal(new[] { "key" }, sent.Headers.GetValues("Authorization"));
+        Assert.NotNull(profile);
+        Assert.Equal("p1", profile!.Id);
+        Assert.Equal(new[] { 2020, 2021 }, profile.MvpYears);
     }
 
     [Fact]
@@ -61,8 +60,8 @@ public class PlatformProfileSyncClientTests
 
         var profile = await CreateClient(handler).FindProfileAsync("octocat");
 
-        profile!.Identities.Should().Equal(new PlatformIdentity("mastodon", "octocat", "https://social.example/@octocat"));
-        profile.Feeds.Should().Equal(new PlatformFeed("https://octo.example/rss", "Octo's blog"));
+        Assert.Equal(new[] { new PlatformIdentity("mastodon", "octocat", "https://social.example/@octocat") }, profile!.Identities);
+        Assert.Equal(new[] { new PlatformFeed("https://octo.example/rss", "Octo's blog") }, profile.Feeds);
     }
 
     [Fact]
@@ -70,9 +69,9 @@ public class PlatformProfileSyncClientTests
     {
         var profile = await CreateClient(StubHandler.Json("""{ "data": { "id": "p1" } }""")).FindProfileAsync("octocat");
 
-        profile!.Identities.Should().BeEmpty();
-        profile.Feeds.Should().BeEmpty();
-        profile.MvpYears.Should().BeEmpty();
+        Assert.Empty(profile!.Identities);
+        Assert.Empty(profile.Feeds);
+        Assert.Empty(profile.MvpYears);
     }
 
     [Fact]
@@ -96,16 +95,19 @@ public class PlatformProfileSyncClientTests
 
         var checks = await CreateClient(handler).VerifyLinksAsync("octocat", ["https://social.example/@octocat", "https://octo.example", "http://insecure.example"]);
 
-        sent!.Method.Should().Be(HttpMethod.Post);
-        sent.RequestUri!.AbsoluteUri.Should().Be("https://platform.example/v1/profiles/verify-links");
-        sent.Headers.GetValues("Authorization").Should().Equal("key");
+        Assert.Equal(HttpMethod.Post, sent!.Method);
+        Assert.Equal("https://platform.example/v1/profiles/verify-links", sent.RequestUri!.AbsoluteUri);
+        Assert.Equal(new[] { "key" }, sent.Headers.GetValues("Authorization"));
         using var json = System.Text.Json.JsonDocument.Parse(body!);
-        json.RootElement.GetProperty("github").GetString().Should().Be("octocat");
-        json.RootElement.GetProperty("links").EnumerateArray().Select(l => l.GetString())
-            .Should().Equal("https://social.example/@octocat", "https://octo.example");
-        checks.Should().Equal(
-            new PlatformLinkCheck("https://social.example/@octocat", PlatformLinkStatuses.Confirmed, "mastodon"),
-            new PlatformLinkCheck("https://octo.example", PlatformLinkStatuses.Unknown, null));
+        Assert.Equal("octocat", json.RootElement.GetProperty("github").GetString());
+        Assert.Equal(new[] { "https://social.example/@octocat", "https://octo.example" }, json.RootElement.GetProperty("links").EnumerateArray().Select(l => l.GetString()));
+        Assert.Equal(
+            new[]
+            {
+                new PlatformLinkCheck("https://social.example/@octocat", PlatformLinkStatuses.Confirmed, "mastodon"),
+                new PlatformLinkCheck("https://octo.example", PlatformLinkStatuses.Unknown, null),
+            },
+            checks);
     }
 
     [Fact]
@@ -122,7 +124,7 @@ public class PlatformProfileSyncClientTests
 
         await CreateClient(handler).VerifyLinksAsync("octocat", links);
 
-        sizes.Should().Equal(20, 20, 5);
+        Assert.Equal(new[] { 20, 20, 5 }, sizes);
     }
 
     [Fact]
@@ -130,7 +132,7 @@ public class PlatformProfileSyncClientTests
     {
         var act = () => CreateClient(StubHandler.Status(HttpStatusCode.BadRequest)).VerifyLinksAsync("octocat", ["https://octo.example"]);
 
-        await act.Should().ThrowAsync<CommunityBlogsApiException>();
+        await Assert.ThrowsAnyAsync<CommunityBlogsApiException>(act);
     }
 
     [Fact]
@@ -138,7 +140,7 @@ public class PlatformProfileSyncClientTests
     {
         var profile = await CreateClient(StubHandler.Status(HttpStatusCode.NotFound)).FindProfileAsync("octocat");
 
-        profile.Should().BeNull();
+        Assert.Null(profile);
     }
 
     [Fact]
@@ -161,8 +163,8 @@ public class PlatformProfileSyncClientTests
 
         var activities = await CreateClient(handler).GetActivitiesAsync("p1", "blog", 5);
 
-        requested!.ToString().Should().Be("https://platform.example/v1/profiles/p1/activities?group=blog&limit=5");
-        activities.Should().ContainSingle().Which.Title.Should().Be("Hello");
+        Assert.Equal("https://platform.example/v1/profiles/p1/activities?group=blog&limit=5", requested!.ToString());
+        Assert.Equal("Hello", Assert.Single(activities).Title);
     }
 
     [Fact]
@@ -170,7 +172,7 @@ public class PlatformProfileSyncClientTests
     {
         var act = () => CreateClient(StubHandler.Status(HttpStatusCode.InternalServerError)).GetActivitiesAsync("p1", "blog", 5);
 
-        await act.Should().ThrowAsync<CommunityBlogsApiException>();
+        await Assert.ThrowsAnyAsync<CommunityBlogsApiException>(act);
     }
 
     [Theory]
@@ -181,10 +183,10 @@ public class PlatformProfileSyncClientTests
         var handler = StubHandler.Status(HttpStatusCode.OK);
         var client = CreateClient(handler, apiKey, withBaseAddress);
 
-        (await client.FindProfileAsync("octocat")).Should().BeNull();
-        (await client.GetActivitiesAsync("p1", "blog", 5)).Should().BeEmpty();
-        (await client.VerifyLinksAsync("octocat", ["https://octo.example"])).Should().BeEmpty();
-        handler.CallCount.Should().Be(0);
+        Assert.Null(await client.FindProfileAsync("octocat"));
+        Assert.Empty(await client.GetActivitiesAsync("p1", "blog", 5));
+        Assert.Empty(await client.VerifyLinksAsync("octocat", ["https://octo.example"]));
+        Assert.Equal(0, handler.CallCount);
     }
 
     private sealed class TestOptions(CommunityBlogsOptions value) : IOptionsMonitor<CommunityBlogsOptions>

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
@@ -40,8 +39,8 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(url, CancellationToken.None);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Unreachable);
-        handler.Requests.Should().BeEmpty();
+        Assert.Equal(LinkPreviewStatus.Unreachable, preview.Status);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -51,9 +50,9 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Available);
-        preview.ImageUrl.Should().BeNull();
-        preview.FaviconUrl.Should().Be("https://93.184.216.34/favicon.ico");
+        Assert.Equal(LinkPreviewStatus.Available, preview.Status);
+        Assert.Null(preview.ImageUrl);
+        Assert.Equal("https://93.184.216.34/favicon.ico", preview.FaviconUrl);
     }
 
     [Theory]
@@ -68,8 +67,8 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Unreachable);
-        handler.Requests.Should().HaveCount(1);
+        Assert.Equal(LinkPreviewStatus.Unreachable, preview.Status);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]
@@ -81,8 +80,8 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        preview.ImageUrl.Should().Be("https://93.184.216.34/c.png");
-        handler.Requests.Should().HaveCount(2);
+        Assert.Equal("https://93.184.216.34/c.png", preview.ImageUrl);
+        Assert.Equal(2, handler.Requests.Count);
     }
 
     [Fact]
@@ -91,8 +90,8 @@ public class LinkPreviewServiceTests
         var (notHtml, _) = Create(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") });
         var (failing, _) = Create(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
 
-        (await notHtml.FetchAsync(PublicUrl, CancellationToken.None)).Status.Should().Be(LinkPreviewStatus.Unreachable);
-        (await failing.FetchAsync(PublicUrl, CancellationToken.None)).Status.Should().Be(LinkPreviewStatus.Unreachable);
+        Assert.Equal(LinkPreviewStatus.Unreachable, (await notHtml.FetchAsync(PublicUrl, CancellationToken.None)).Status);
+        Assert.Equal(LinkPreviewStatus.Unreachable, (await failing.FetchAsync(PublicUrl, CancellationToken.None)).Status);
     }
 
     [Theory]
@@ -109,10 +108,10 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(PublicUrl + "feed/octocat", CancellationToken.None);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Available);
-        preview.Title.Should().Be("DEV Community: Octo Cat");
-        preview.ImageUrl.Should().BeNull();
-        preview.FaviconUrl.Should().Be("https://93.184.216.34/favicon.ico");
+        Assert.Equal(LinkPreviewStatus.Available, preview.Status);
+        Assert.Equal("DEV Community: Octo Cat", preview.Title);
+        Assert.Null(preview.ImageUrl);
+        Assert.Equal("https://93.184.216.34/favicon.ico", preview.FaviconUrl);
     }
 
     [Fact]
@@ -123,8 +122,10 @@ public class LinkPreviewServiceTests
 
         await service.FetchAsync(PublicUrl + "in/octocat", CancellationToken.None);
 
-        logger.Messages.Should().ContainSingle()
-            .Which.Should().Contain("93.184.216.34").And.Contain("answered 999").And.NotContain("octocat");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("93.184.216.34", message);
+        Assert.Contains("answered 999", message);
+        Assert.DoesNotContain("octocat", message);
     }
 
     [Fact]
@@ -135,7 +136,7 @@ public class LinkPreviewServiceTests
 
         await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("application/json");
+        Assert.Contains("application/json", Assert.Single(logger.Messages));
     }
 
     [Theory]
@@ -149,9 +150,9 @@ public class LinkPreviewServiceTests
 
         var preview = await service.FetchAsync(url, CancellationToken.None);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Available);
-        preview.FaviconUrl.Should().Be(icon);
-        handler.Requests.Should().BeEmpty();
+        Assert.Equal(LinkPreviewStatus.Available, preview.Status);
+        Assert.Equal(icon, preview.FaviconUrl);
+        Assert.Empty(handler.Requests);
     }
 
     [Theory]
@@ -159,7 +160,7 @@ public class LinkPreviewServiceTests
     [InlineData("https://notlinkedin.com/in/octocat")]
     public void Other_pages_on_those_sites_and_lookalikes_are_still_read(string url)
     {
-        LinkPreviewService.WithoutReading(new Uri(url)).Should().BeNull();
+        Assert.Null(LinkPreviewService.WithoutReading(new Uri(url)));
     }
 
     private static (LinkPreviewService Service, ListLogger Logger) CreateSigned(Func<HttpRequestMessage, HttpResponseMessage> respond)
@@ -194,10 +195,11 @@ public class LinkPreviewServiceTests
     {
         var (service, logger) = CreateSigned(_ => ViaCloudflare(Html("<head><title>Hi</title></head>")));
 
-        (await service.FetchAsync(PublicUrl, CancellationToken.None)).Status.Should().Be(LinkPreviewStatus.Available);
+        Assert.Equal(LinkPreviewStatus.Available, (await service.FetchAsync(PublicUrl, CancellationToken.None)).Status);
 
-        logger.Messages.Should().ContainSingle().Which.Should()
-            .Contain("read through Cloudflare").And.Contain("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("read through Cloudflare", message);
+        Assert.Contains("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS", message);
     }
 
     [Fact]
@@ -207,7 +209,7 @@ public class LinkPreviewServiceTests
 
         await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        logger.Messages.Should().BeEmpty();
+        Assert.Empty(logger.Messages);
     }
 
     [Fact]
@@ -217,8 +219,9 @@ public class LinkPreviewServiceTests
 
         await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        logger.Messages.Should().ContainSingle().Which.Should()
-            .Contain("answered 403").And.Contain("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS, blocked by Cloudflare: challenge");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("answered 403", message);
+        Assert.Contains("signed, Cloudflare ray 8e1f2a3b4c5d6e7f-AMS, blocked by Cloudflare: challenge", message);
     }
 
     [Fact]
@@ -229,7 +232,7 @@ public class LinkPreviewServiceTests
 
         await service.FetchAsync(PublicUrl, CancellationToken.None);
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("(unsigned)");
+        Assert.Contains("(unsigned)", Assert.Single(logger.Messages));
     }
 
     private sealed class ListLogger : ILogger<LinkPreviewService>

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles.LinkPreviews;
 using Xunit;
 
@@ -22,10 +21,10 @@ public class LinkPreviewHtmlParserTests
 
         var preview = LinkPreviewHtmlParser.Parse(html, Page);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Available);
-        preview.Title.Should().Be("Shared & titled");
-        preview.ImageUrl.Should().Be("https://example.org/img/cover.png");
-        preview.FaviconUrl.Should().Be("https://example.org/icons/site.png");
+        Assert.Equal(LinkPreviewStatus.Available, preview.Status);
+        Assert.Equal("Shared & titled", preview.Title);
+        Assert.Equal("https://example.org/img/cover.png", preview.ImageUrl);
+        Assert.Equal("https://example.org/icons/site.png", preview.FaviconUrl);
     }
 
     [Fact]
@@ -33,9 +32,9 @@ public class LinkPreviewHtmlParserTests
     {
         var preview = LinkPreviewHtmlParser.Parse("<html><head><title>Plain</title></head></html>", Page);
 
-        preview.ImageUrl.Should().BeNull();
-        preview.Title.Should().Be("Plain");
-        preview.FaviconUrl.Should().Be("https://example.org/favicon.ico");
+        Assert.Null(preview.ImageUrl);
+        Assert.Equal("Plain", preview.Title);
+        Assert.Equal("https://example.org/favicon.ico", preview.FaviconUrl);
     }
 
     [Fact]
@@ -45,8 +44,8 @@ public class LinkPreviewHtmlParserTests
 
         var preview = LinkPreviewHtmlParser.Parse(html, Page);
 
-        preview.ImageUrl.Should().BeNull();
-        preview.FaviconUrl.Should().Be("https://example.org/favicon.ico");
+        Assert.Null(preview.ImageUrl);
+        Assert.Equal("https://example.org/favicon.ico", preview.FaviconUrl);
     }
 
     [Fact]
@@ -55,9 +54,9 @@ public class LinkPreviewHtmlParserTests
         const string withShare = """<head><meta name="description" content="Plain"><meta property="og:description" content="Shared &amp; described"></head>""";
         const string plainOnly = """<head><meta name="description" content="  Plain words  "></head>""";
 
-        LinkPreviewHtmlParser.Parse(withShare, Page).Description.Should().Be("Shared & described");
-        LinkPreviewHtmlParser.Parse(plainOnly, Page).Description.Should().Be("Plain words");
-        LinkPreviewHtmlParser.Parse("<head></head>", Page).Description.Should().BeNull();
+        Assert.Equal("Shared & described", LinkPreviewHtmlParser.Parse(withShare, Page).Description);
+        Assert.Equal("Plain words", LinkPreviewHtmlParser.Parse(plainOnly, Page).Description);
+        Assert.Null(LinkPreviewHtmlParser.Parse("<head></head>", Page).Description);
     }
 
     [Fact]
@@ -72,7 +71,7 @@ public class LinkPreviewHtmlParserTests
             </head><body></body></html>
             """;
 
-        LinkPreviewHtmlParser.Parse(html, Page).Description.Should().Be("Members choose what their profile's Highlights show");
+        Assert.Equal("Members choose what their profile's Highlights show", LinkPreviewHtmlParser.Parse(html, Page).Description);
     }
 
     [Fact]
@@ -85,7 +84,7 @@ public class LinkPreviewHtmlParserTests
             </head><body></body></html>
             """;
 
-        LinkPreviewHtmlParser.Parse(html, Page).Description.Should().Be("Twitter's description.");
+        Assert.Equal("Twitter's description.", LinkPreviewHtmlParser.Parse(html, Page).Description);
     }
 
     [Fact]
@@ -93,7 +92,7 @@ public class LinkPreviewHtmlParserTests
     {
         var html = $"""<head><meta property="og:description" content="{new string('a', 1000)}"></head>""";
 
-        LinkPreviewHtmlParser.Parse(html, Page).Description.Should().HaveLength(300);
+        Assert.Equal(300, LinkPreviewHtmlParser.Parse(html, Page).Description?.Length);
     }
 
     [Fact]
@@ -107,15 +106,16 @@ public class LinkPreviewHtmlParserTests
 
         var preview = LinkPreviewHtmlParser.ParseFeed(atom, Page);
 
-        preview.Status.Should().Be(LinkPreviewStatus.Available);
-        preview.Title.Should().Be("Octo's & blog");
-        preview.FaviconUrl.Should().Be("https://example.org/favicon.ico");
+        Assert.Equal(LinkPreviewStatus.Available, preview.Status);
+        Assert.Equal("Octo's & blog", preview.Title);
+        Assert.Equal("https://example.org/favicon.ico", preview.FaviconUrl);
     }
 
     [Fact]
     public void A_feed_without_a_title_is_still_available()
     {
-        LinkPreviewHtmlParser.ParseFeed("<rss><channel></channel></rss>", Page).Should()
-            .Be(new LinkPreview(LinkPreviewStatus.Available, null, null, "https://example.org/favicon.ico"));
+        Assert.Equal(
+            new LinkPreview(LinkPreviewStatus.Available, null, null, "https://example.org/favicon.ico"),
+            LinkPreviewHtmlParser.ParseFeed("<rss><channel></channel></rss>", Page));
     }
 }

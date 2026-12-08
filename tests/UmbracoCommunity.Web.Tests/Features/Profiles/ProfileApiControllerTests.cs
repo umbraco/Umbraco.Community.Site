@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -71,13 +70,13 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController(editAsHeader: "hubot").UpdateBio(new UpdateBioRequest("Mine"), default);
 
-        Details(result).Bio.Should().Be("Mine");
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Bio.Should().Be("Mine");
-        (await _store.GetByMemberKeyAsync(otherKey))!.Bio.Should().BeNull();
+        Assert.Equal("Mine", Details(result).Bio);
+        Assert.Equal("Mine", (await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
+        Assert.Null((await _store.GetByMemberKeyAsync(otherKey))!.Bio);
     }
 
     private static ProfileDetailsResponse Details(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileDetailsResponse>().Subject;
+        Assert.IsType<ProfileDetailsResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
     public async Task A_headline_over_the_limit_is_rejected()
@@ -86,8 +85,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest(new string('a', ProfileText.MaxHeadlineLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Headline.Should().BeNull();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Headline);
     }
 
     [Fact]
@@ -98,7 +97,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest(headline), default);
 
-        Details(result).Headline.Should().Be(headline);
+        Assert.Equal(headline, Details(result).Headline);
     }
 
     [Fact]
@@ -109,7 +108,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest($"  {headline}  "), default);
 
-        Details(result).Headline.Should().Be(headline);
+        Assert.Equal(headline, Details(result).Headline);
     }
 
     [Fact]
@@ -121,8 +120,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest("   "), default);
 
-        Details(result).Headline.Should().BeNull();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Headline.Should().BeNull();
+        Assert.Null(Details(result).Headline);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Headline);
     }
 
     [Fact]
@@ -132,7 +131,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController(signedIn: false).UpdateHeadline(new UpdateHeadlineRequest("Hello"), default);
 
-        result.Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(result);
     }
 
     [Fact]
@@ -142,7 +141,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest("Hello"), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -152,8 +151,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateBio(new UpdateBioRequest(new string('a', ProfileText.MaxBioLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Bio.Should().BeNull();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
     }
 
     [Fact]
@@ -165,8 +164,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateBio(new UpdateBioRequest(""), default);
 
-        Details(result).Bio.Should().BeNull();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Bio.Should().BeNull();
+        Assert.Null(Details(result).Bio);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
     }
 
     [Fact]
@@ -176,7 +175,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateDisplayName(new UpdateDisplayNameRequest(new string('a', ProfileText.MaxDisplayNameLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -186,8 +185,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var saved = Details(await CreateController().UpdateDisplayName(new UpdateDisplayNameRequest(" Octo "), default));
 
-        saved.DisplayName.Should().Be("Octo");
-        (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride.Should().Be("Octo");
+        Assert.Equal("Octo", saved.DisplayName);
+        Assert.Equal("Octo", (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride);
     }
 
     [Theory]
@@ -202,8 +201,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await controller.UpdateDisplayName(new UpdateDisplayNameRequest(displayName), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>()
-            .Which.Value.Should().BeEquivalentTo(new { error = "Please enter your name. It can't be empty." });
-        (await _store.GetByMemberKeyAsync(_memberKey))!.EffectiveDisplayName.Should().Be("Octo");
+        Assert.Equivalent(new { error = "Please enter your name. It can't be empty." }, Assert.IsType<BadRequestObjectResult>(result).Value);
+        Assert.Equal("Octo", (await _store.GetByMemberKeyAsync(_memberKey))!.EffectiveDisplayName);
     }
 }

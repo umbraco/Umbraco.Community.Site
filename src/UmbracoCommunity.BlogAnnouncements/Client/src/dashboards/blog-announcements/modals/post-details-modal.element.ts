@@ -1,7 +1,7 @@
 import { html, css, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { getPostsById, postPostsByIdReset, postPostsByIdSuppress, postPostsByIdUnsuppress } from "../../../api/sdk.gen.js";
+import { getPostsById, postPostsByIdReset, putPostsByIdSuppression, deletePostsByIdSuppression } from "../../../api/sdk.gen.js";
 import type { PostDetail } from "../../../api/types.gen.js";
 import { errorMessage } from "../blog-announcements.errors.js";
 import type { PostDetailsModalData, PostDetailsModalValue } from "./post-details-modal.token.js";
@@ -141,7 +141,7 @@ export class BlogAnnouncementsPostDetailsModalElement extends UmbModalBaseElemen
     this.error = null;
     try {
       const options = { path: { id: this.data.platformPostId } };
-      await (suppress ? postPostsByIdSuppress(options) : postPostsByIdUnsuppress(options));
+      await (suppress ? putPostsByIdSuppression(options) : deletePostsByIdSuppression(options));
       const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
       notifications?.peek("positive", {
         data: suppress

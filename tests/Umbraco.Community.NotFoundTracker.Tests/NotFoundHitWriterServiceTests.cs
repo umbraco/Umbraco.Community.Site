@@ -47,7 +47,7 @@ public class NotFoundHitWriterServiceTests : IDisposable
         var writer = new NotFoundHitWriterService(channel, factory, options, NullLogger<NotFoundHitWriterService>.Instance);
 
         var evt = new NotFoundHitEvent("example.com", "/foo", null, "TestUA", DateTime.UtcNow);
-        channel.Writer.TryWrite(evt).Should().BeTrue();
+        Assert.True(channel.Writer.TryWrite(evt));
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var runTask = writer.StartAsync(cts.Token);
@@ -59,11 +59,11 @@ public class NotFoundHitWriterServiceTests : IDisposable
 
         using var context = CreateContext();
         var rows = await context.NotFoundHits.ToListAsync();
-        rows.Should().HaveCount(1);
-        rows[0].Hostname.Should().Be("example.com");
-        rows[0].Path.Should().Be("/foo");
-        rows[0].HitCount.Should().Be(1);
-        rows[0].LastUserAgent.Should().Be("TestUA");
+        Assert.Single(rows);
+        Assert.Equal("example.com", rows[0].Hostname);
+        Assert.Equal("/foo", rows[0].Path);
+        Assert.Equal(1, rows[0].HitCount);
+        Assert.Equal("TestUA", rows[0].LastUserAgent);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class NotFoundHitWriterServiceTests : IDisposable
 
         using var context = CreateContext();
         var row = await context.NotFoundHits.SingleAsync();
-        row.HitCount.Should().Be(25);
+        Assert.Equal(25, row.HitCount);
     }
 
     [Fact]
@@ -109,9 +109,9 @@ public class NotFoundHitWriterServiceTests : IDisposable
 
         using var context = CreateContext();
         var qsRows = await context.NotFoundHitQueryStrings.ToListAsync();
-        qsRows.Should().HaveCount(2);
-        qsRows.Single(q => q.QueryString == "?a=1").HitCount.Should().Be(2);
-        qsRows.Single(q => q.QueryString == "?a=2").HitCount.Should().Be(1);
+        Assert.Equal(2, qsRows.Count);
+        Assert.Equal(2, qsRows.Single(q => q.QueryString == "?a=1").HitCount);
+        Assert.Equal(1, qsRows.Single(q => q.QueryString == "?a=2").HitCount);
     }
 
     [Fact]
@@ -135,8 +135,8 @@ public class NotFoundHitWriterServiceTests : IDisposable
 
         using var context = CreateContext();
         var rows = await context.NotFoundHits.ToListAsync();
-        rows.Should().HaveCount(1);
-        rows[0].Path.Should().Be("/late");
+        Assert.Single(rows);
+        Assert.Equal("/late", rows[0].Path);
     }
 
     private async Task WaitForRowCountAsync(int expected, CancellationToken ct)

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -28,7 +27,7 @@ public class MemberProfilesMigrationsTests
                 .Select(c => $"{m.Key}: {c.Name} ({c.ColumnType})"))
             .ToList();
 
-        offenders.Should().BeEmpty();
+        Assert.Empty(offenders);
     }
 
     /// <summary>
@@ -66,24 +65,24 @@ public class MemberProfilesMigrationsTests
 
         var store = new UmbracoCommunity.Web.Features.Profiles.Data.MemberProfileStore(database);
         var fallback = (await store.GetByHandleAsync("fallback"))!;
-        fallback.Headline.Should().Be("umbraco");
-        fallback.Bio.Should().Be("GitHub bio");
-        fallback.DisplayNameOverride.Should().Be("GitHub Name");
+        Assert.Equal("umbraco", fallback.Headline);
+        Assert.Equal("GitHub bio", fallback.Bio);
+        Assert.Equal("GitHub Name", fallback.DisplayNameOverride);
 
         var own = (await store.GetByHandleAsync("own"))!;
-        own.Headline.Should().Be("Own headline");
-        own.Bio.Should().Be("Own bio");
-        own.DisplayNameOverride.Should().Be("Own Name");
+        Assert.Equal("Own headline", own.Headline);
+        Assert.Equal("Own bio", own.Bio);
+        Assert.Equal("Own Name", own.DisplayNameOverride);
 
         // A headline the member had chosen to hide stays hidden, now as null.
         var hidden = (await store.GetByHandleAsync("hidden"))!;
-        hidden.Headline.Should().BeNull();
-        hidden.Bio.Should().BeNull();
+        Assert.Null(hidden.Headline);
+        Assert.Null(hidden.Bio);
 
         var nothing = (await store.GetByHandleAsync("nothing"))!;
-        nothing.Headline.Should().BeNull();
-        nothing.Bio.Should().BeNull();
-        nothing.DisplayNameOverride.Should().Be("GitHub Name");
+        Assert.Null(nothing.Headline);
+        Assert.Null(nothing.Bio);
+        Assert.Equal("GitHub Name", nothing.DisplayNameOverride);
     }
 
     /// <summary>The <c>AddProfileSlugs</c> migration gives every existing profile its GitHub handle as its address.</summary>
@@ -113,8 +112,8 @@ public class MemberProfilesMigrationsTests
 
         var store = new UmbracoCommunity.Web.Features.Profiles.Data.MemberProfileStore(database);
         var profile = (await store.GetByHandleAsync("octocat"))!;
-        profile.Slug.Should().Be("OctoCat");
-        profile.SlugNeedsChoosing.Should().BeFalse();
+        Assert.Equal("OctoCat", profile.Slug);
+        Assert.False(profile.SlugNeedsChoosing);
     }
 
     /// <summary>
@@ -150,9 +149,9 @@ public class MemberProfilesMigrationsTests
         await using (var context = database.CreateDbContext())
         {
             var descriptions = await context.ProfileTimelinePreviews.ToDictionaryAsync(p => p.PageUrlHash, p => p.Description);
-            descriptions["a"].Should().Be("their profile's \"Highlights\" &lt;b&gt; & more");
-            descriptions["b"].Should().Be("Writing about &amp; entities");
-            descriptions["c"].Should().BeNull();
+            Assert.Equal("their profile's \"Highlights\" &lt;b&gt; & more", descriptions["a"]);
+            Assert.Equal("Writing about &amp; entities", descriptions["b"]);
+            Assert.Null(descriptions["c"]);
         }
     }
 }

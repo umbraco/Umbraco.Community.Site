@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.BlogAnnouncements.Detection;
 using Xunit;
 
@@ -15,7 +14,7 @@ public class AnnouncementFingerprintTests
     {
         var a = AnnouncementFingerprint.Compute("Jane Dev", "My Post", Morning);
         var b = AnnouncementFingerprint.Compute("Jane Dev", "My Post", Evening);
-        a.Should().Be(b);
+        Assert.Equal(b, a);
     }
 
     [Fact]
@@ -23,7 +22,7 @@ public class AnnouncementFingerprintTests
     {
         var a = AnnouncementFingerprint.Compute("Jane   Dev", "My  Post", Morning);
         var b = AnnouncementFingerprint.Compute("jane dev", "my post", Morning);
-        a.Should().Be(b);
+        Assert.Equal(b, a);
     }
 
     [Fact]
@@ -31,7 +30,7 @@ public class AnnouncementFingerprintTests
     {
         var a = AnnouncementFingerprint.Compute("Jane Dev", "My Post", Morning);
         var b = AnnouncementFingerprint.Compute("Jane Dev", "My Post", NextDay);
-        a.Should().NotBe(b);
+        Assert.NotEqual(b, a);
     }
 
     [Fact]
@@ -39,6 +38,6 @@ public class AnnouncementFingerprintTests
     {
         var a = AnnouncementFingerprint.Compute("Jane Dev", "My Post", Morning);
         var b = AnnouncementFingerprint.Compute("Jane Dev", "Other Post", Morning);
-        a.Should().NotBe(b);
+        Assert.NotEqual(b, a);
     }
 }

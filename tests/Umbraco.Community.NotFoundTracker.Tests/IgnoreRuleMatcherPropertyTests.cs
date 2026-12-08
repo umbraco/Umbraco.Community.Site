@@ -41,8 +41,8 @@ public class IgnoreRuleMatcherPropertyTests
             var path = RandomPath(rng, maxSegments: 5);
             var optimized = bucket.IsIgnored(path);
             var bruteForce = BruteForce(ruleSet, path);
-            optimized.Should().Be(bruteForce,
-                $"path '{path}' with rules {string.Join(", ", ruleSet.Select(r => $"{(r.IsExact ? "E" : "P")}{r.Path}"))}");
+            Assert.True(optimized == bruteForce,
+                $"Expected {bruteForce} but was {optimized} for path '{path}' with rules {string.Join(", ", ruleSet.Select(r => $"{(r.IsExact ? "E" : "P")}{r.Path}"))}");
         }
     }
 

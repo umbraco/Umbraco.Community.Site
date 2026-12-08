@@ -1,5 +1,4 @@
 using System.Net;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -88,12 +87,12 @@ public class ProfileBadgesApiControllerTests : IDisposable
         TestImageProxy.Create(),
         CreateBadgeService());
 
-    private static T Body<T>(IActionResult result) => result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<T>().Which;
+    private static T Body<T>(IActionResult result) => Assert.IsType<T>(Assert.IsType<OkObjectResult>(result).Value);
 
     private static string? Error(IActionResult result, int status)
     {
-        var objectResult = result.Should().BeAssignableTo<ObjectResult>().Which;
-        objectResult.StatusCode.Should().Be(status);
+        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result);
+        Assert.Equal(status, objectResult.StatusCode);
         return objectResult.Value?.GetType().GetProperty("error")?.GetValue(objectResult.Value) as string;
     }
 
@@ -104,19 +103,21 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Get(default));
 
-        _requests.Should().Equal(new Uri("https://forum.umbraco.com/user-badges/octo-forum.json"));
-        body.Status.Should().Be("ok");
-        body.ForumUsername.Should().Be(ForumUser);
-        body.ForumProfileUrl.Should().Be("https://forum.umbraco.com/u/octo-forum");
-        body.MaxShown.Should().Be(ForumBadgeService.MaxShown);
-        body.Badges.Select(b => b.Name).Should().Equal("Umbraco MVP", "Great Topic", "Member", "Nice Reply");
-        body.Badges.Should().OnlyContain(b => !b.Shown);
-        body.ShownIds.Should().BeEmpty();
+        Assert.Equal(new[] { new Uri("https://forum.umbraco.com/user-badges/octo-forum.json") }, _requests);
+        Assert.Equal("ok", body.Status);
+        Assert.Equal(ForumUser, body.ForumUsername);
+        Assert.Equal("https://forum.umbraco.com/u/octo-forum", body.ForumProfileUrl);
+        Assert.Equal(ForumBadgeService.MaxShown, body.MaxShown);
+        Assert.Equal(new[] { "Umbraco MVP", "Great Topic", "Member", "Nice Reply" }, body.Badges.Select(b => b.Name));
+        Assert.NotEmpty(body.Badges);
+        Assert.All(body.Badges, b => Assert.True(!b.Shown));
+        Assert.Empty(body.ShownIds);
 
         var mvp = body.Badges[0];
-        mvp.IconUrl.Should().StartWith("/api/feed-submission/image-proxy?token=", "pictures only ever load from this site");
-        mvp.Url.Should().Be("https://forum.umbraco.com/badges/107/umbraco-mvp");
-        body.Badges.Single(b => b.Name == "Member").IconUrl.Should().BeNull();
+        // Pictures only ever load from this site.
+        Assert.StartsWith("/api/feed-submission/image-proxy?token=", mvp.IconUrl);
+        Assert.Equal("https://forum.umbraco.com/badges/107/umbraco-mvp", mvp.Url);
+        Assert.Null(body.Badges.Single(b => b.Name == "Member").IconUrl);
     }
 
     [Fact]
@@ -126,12 +127,12 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Update(new UpdateProfileBadgesRequest([107, 999, 2, 107, 9]), default));
 
-        body.ShownIds.Should().Equal(107, 2);
-        body.Badges.Where(b => b.Shown).Select(b => b.Id).Should().Equal(107, 2);
-        (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Should().BeEquivalentTo([107, 2]);
+        Assert.Equal(new[] { 107, 2 }, body.ShownIds);
+        Assert.Equal(new[] { 107, 2 }, body.Badges.Where(b => b.Shown).Select(b => b.Id));
+        Assert.Equal(new[] { 107, 2 }.Order(), (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Order());
 
         var again = Body<ProfileBadgesResponse>(await CreateController().Get(default));
-        again.ShownIds.Should().Equal(107, 2);
+        Assert.Equal(new[] { 107, 2 }, again.ShownIds);
     }
 
     [Fact]
@@ -142,8 +143,8 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Update(new UpdateProfileBadgesRequest(null), default));
 
-        body.ShownIds.Should().BeEmpty();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Should().BeEmpty();
+        Assert.Empty(body.ShownIds);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds);
     }
 
     [Fact]
@@ -163,11 +164,11 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var result = await CreateController().Update(new UpdateProfileBadgesRequest(ids), default);
 
-        Error(result, StatusCodes.Status400BadRequest).Should().Contain($"up to {ForumBadgeService.MaxShown} badges");
-        (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Should().BeEmpty();
+        Assert.Contains($"up to {ForumBadgeService.MaxShown} badges", Error(result, StatusCodes.Status400BadRequest));
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds);
 
         var allowed = await CreateController().Update(new UpdateProfileBadgesRequest(ids.Take(ForumBadgeService.MaxShown).ToList()), default);
-        Body<ProfileBadgesResponse>(allowed).ShownIds.Should().HaveCount(ForumBadgeService.MaxShown);
+        Assert.Equal(ForumBadgeService.MaxShown, Body<ProfileBadgesResponse>(allowed).ShownIds.Count());
     }
 
     [Fact]
@@ -180,9 +181,10 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         await CreateController().Update(new UpdateProfileBadgesRequest([107]), default);
 
-        (await _store.GetByMemberKeyAsync(otherKey))!.ShownForumBadgeIds.Should().Equal(5);
-        (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Should().Equal(107);
-        _requests.Should().OnlyContain(u => u.AbsolutePath == "/user-badges/octo-forum.json");
+        Assert.Equal(new[] { 5 }, (await _store.GetByMemberKeyAsync(otherKey))!.ShownForumBadgeIds);
+        Assert.Equal(new[] { 107 }, (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds);
+        Assert.NotEmpty(_requests);
+        Assert.All(_requests, u => Assert.True(u.AbsolutePath == "/user-badges/octo-forum.json"));
     }
 
     [Fact]
@@ -192,14 +194,14 @@ public class ProfileBadgesApiControllerTests : IDisposable
         await _store.AddFeedAsync(_memberKey, "Blog", "https://octo.example");
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Get(default));
-        body.Status.Should().Be("noForumLink");
-        body.ForumUsername.Should().BeNull();
-        body.ForumProfileUrl.Should().BeNull();
-        body.Badges.Should().BeEmpty();
+        Assert.Equal("noForumLink", body.Status);
+        Assert.Null(body.ForumUsername);
+        Assert.Null(body.ForumProfileUrl);
+        Assert.Empty(body.Badges);
 
         var result = await CreateController().Update(new UpdateProfileBadgesRequest([107]), default);
-        Error(result, StatusCodes.Status400BadRequest).Should().Contain("Feeds & links");
-        _requests.Should().BeEmpty();
+        Assert.Contains("Feeds & links", Error(result, StatusCodes.Status400BadRequest));
+        Assert.Empty(_requests);
     }
 
     [Fact]
@@ -222,10 +224,10 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Get(default));
 
-        _requests.Should().Equal(new Uri("https://forum.umbraco.com/user-badges/someone-new.json"));
-        body.ShownIds.Should().Equal(2);
+        Assert.Equal(new[] { new Uri("https://forum.umbraco.com/user-badges/someone-new.json") }, _requests);
+        Assert.Equal(new[] { 2 }, body.ShownIds);
         await _store.SetProfileVisibleAsync(_memberKey, true);
-        (await CreateProvider().GetProfileAsync(Handle))!.Badges.Select(b => b.Name).Should().Equal("Member");
+        Assert.Equal(new[] { "Member" }, (await CreateProvider().GetProfileAsync(Handle))!.Badges.Select(b => b.Name));
     }
 
     [Fact]
@@ -235,11 +237,11 @@ public class ProfileBadgesApiControllerTests : IDisposable
         await CreateProfileAsync(_memberKey, Handle);
 
         var body = Body<ProfileBadgesResponse>(await CreateController().Get(default));
-        body.Status.Should().Be("notFound");
-        body.Badges.Should().BeEmpty();
+        Assert.Equal("notFound", body.Status);
+        Assert.Empty(body.Badges);
 
         var result = await CreateController().Update(new UpdateProfileBadgesRequest([107]), default);
-        Error(result, StatusCodes.Status400BadRequest).Should().Contain("couldn't find that user on the forum");
+        Assert.Contains("couldn't find that user on the forum", Error(result, StatusCodes.Status400BadRequest));
     }
 
     [Fact]
@@ -249,11 +251,11 @@ public class ProfileBadgesApiControllerTests : IDisposable
         await CreateProfileAsync(_memberKey, Handle);
         await _store.SetShownForumBadgesAsync(_memberKey, [107]);
 
-        Body<ProfileBadgesResponse>(await CreateController().Get(default)).Status.Should().Be("unavailable");
+        Assert.Equal("unavailable", Body<ProfileBadgesResponse>(await CreateController().Get(default)).Status);
 
         var result = await CreateController().Update(new UpdateProfileBadgesRequest([]), default);
-        Error(result, StatusCodes.Status503ServiceUnavailable).Should().Contain("couldn't reach the forum");
-        (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds.Should().Equal(107);
+        Assert.Contains("couldn't reach the forum", Error(result, StatusCodes.Status503ServiceUnavailable));
+        Assert.Equal(new[] { 107 }, (await _store.GetByMemberKeyAsync(_memberKey))!.ShownForumBadgeIds);
     }
 
     [Fact]
@@ -261,9 +263,9 @@ public class ProfileBadgesApiControllerTests : IDisposable
     {
         await CreateProfileAsync(_memberKey, Handle);
 
-        (await CreateController(signedIn: false).Get(default)).Should().BeOfType<UnauthorizedResult>();
-        (await CreateController(signedIn: false).Update(new UpdateProfileBadgesRequest([107]), default)).Should().BeOfType<UnauthorizedResult>();
-        _requests.Should().BeEmpty();
+        Assert.IsType<UnauthorizedResult>(await CreateController(signedIn: false).Get(default));
+        Assert.IsType<UnauthorizedResult>(await CreateController(signedIn: false).Update(new UpdateProfileBadgesRequest([107]), default));
+        Assert.Empty(_requests);
     }
 
     [Fact]
@@ -271,9 +273,8 @@ public class ProfileBadgesApiControllerTests : IDisposable
     {
         await CreateProfileAsync(_memberKey, Handle, completeOnboarding: false);
 
-        Error(await CreateController().Get(default), StatusCodes.Status400BadRequest).Should().Be("Finish setting up your profile first.");
-        Error(await CreateController().Update(new UpdateProfileBadgesRequest([107]), default), StatusCodes.Status400BadRequest)
-            .Should().Be("Finish setting up your profile first.");
+        Assert.Equal("Finish setting up your profile first.", Error(await CreateController().Get(default), StatusCodes.Status400BadRequest));
+        Assert.Equal("Finish setting up your profile first.", Error(await CreateController().Update(new UpdateProfileBadgesRequest([107]), default), StatusCodes.Status400BadRequest));
     }
 
     [Fact]
@@ -287,10 +288,10 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var profile = await provider.GetProfileAsync(Handle);
 
-        profile!.Badges.Select(b => (b.Name, b.BadgeType)).Should().Equal(("Umbraco MVP", "Gold"), ("Member", "Bronze"));
-        profile.Badges[0].IconUrl.Should().StartWith("/api/feed-submission/image-proxy?token=");
-        profile.Badges[1].IconUrl.Should().BeNull();
-        profile.Badges.Select(b => b.Url).Should().Equal("https://forum.umbraco.com/badges/107/umbraco-mvp", "https://forum.umbraco.com/badges/2/member");
+        Assert.Equal(new (string, string?)[] { ("Umbraco MVP", "Gold"), ("Member", "Bronze") }, profile!.Badges.Select(b => (b.Name, b.BadgeType)));
+        Assert.StartsWith("/api/feed-submission/image-proxy?token=", profile.Badges[0].IconUrl);
+        Assert.Null(profile.Badges[1].IconUrl);
+        Assert.Equal(new[] { "https://forum.umbraco.com/badges/107/umbraco-mvp", "https://forum.umbraco.com/badges/2/member" }, profile.Badges.Select(b => b.Url));
     }
 
     [Fact]
@@ -305,8 +306,8 @@ public class ProfileBadgesApiControllerTests : IDisposable
 
         var profile = await provider.GetProfileAsync(Handle);
 
-        profile.Should().NotBeNull();
-        profile!.Badges.Should().BeEmpty();
+        Assert.NotNull(profile);
+        Assert.Empty(profile!.Badges);
     }
 
     [Fact]
@@ -317,8 +318,8 @@ public class ProfileBadgesApiControllerTests : IDisposable
         await _store.SetProfileVisibleAsync(_memberKey, true);
         await _store.RemoveFeedAsync(_memberKey, (await _store.GetActiveFeedsAsync(_memberKey)).Single().Id, null);
 
-        (await CreateProvider().GetProfileAsync(Handle))!.Badges.Should().BeEmpty();
-        _requests.Should().BeEmpty();
+        Assert.Empty((await CreateProvider().GetProfileAsync(Handle))!.Badges);
+        Assert.Empty(_requests);
     }
 
     [Fact]
@@ -327,7 +328,7 @@ public class ProfileBadgesApiControllerTests : IDisposable
         await CreateProfileAsync(_memberKey, Handle);
         await _store.SetProfileVisibleAsync(_memberKey, true);
 
-        (await CreateProvider().GetProfileAsync(Handle))!.Badges.Should().BeEmpty();
-        _requests.Should().BeEmpty();
+        Assert.Empty((await CreateProvider().GetProfileAsync(Handle))!.Badges);
+        Assert.Empty(_requests);
     }
 }

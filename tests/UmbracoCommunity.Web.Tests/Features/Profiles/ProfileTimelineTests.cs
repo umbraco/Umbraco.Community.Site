@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using Xunit;
@@ -47,8 +46,8 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Everything());
 
-        entries.Select(e => e.ActivityId).Should().Equal("v1", "b1", "f1", "s1", "p1", "m1", "added:1");
-        entries.Should().NotContain(e => e.Title == "A talk");
+        Assert.Equal(new[] { "v1", "b1", "f1", "s1", "p1", "m1", "added:1" }, entries.Select(e => e.ActivityId));
+        Assert.DoesNotContain(entries, e => e.Title == "A talk");
     }
 
     [Fact]
@@ -56,10 +55,10 @@ public class ProfileTimelineTests
     {
         var months = ProfileTimeline.ByMonth(ProfileTimeline.Entries(Everything()));
 
-        months.Select(m => m.Label).Should().Equal("Mar 2026", "Feb 2026", "Jan 2026", "Dec 2025", "Jun 2025");
-        months.Select(m => m.Key).Should().Equal("2026-03", "2026-02", "2026-01", "2025-12", "2025-06");
-        months[0].Entries.Select(e => e.ActivityId).Should().Equal("v1", "b1");
-        months[1].Entries.Select(e => e.ActivityId).Should().Equal("f1", "s1");
+        Assert.Equal(new[] { "Mar 2026", "Feb 2026", "Jan 2026", "Dec 2025", "Jun 2025" }, months.Select(m => m.Label));
+        Assert.Equal(new[] { "2026-03", "2026-02", "2026-01", "2025-12", "2025-06" }, months.Select(m => m.Key));
+        Assert.Equal(new[] { "v1", "b1" }, months[0].Entries.Select(e => e.ActivityId));
+        Assert.Equal(new[] { "f1", "s1" }, months[1].Entries.Select(e => e.ActivityId));
     }
 
     [Fact]
@@ -67,19 +66,19 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Everything()).ToDictionary(e => e.ActivityId!);
 
-        entries["b1"].IconKey.Should().Be("blog");
-        entries["b1"].Meta.Should().Be("blog.example");
-        entries["v1"].IconKey.Should().Be("video");
-        entries["v1"].ImageUrl.Should().Be("https://img.example/thumb.jpg");
-        entries["p1"].IconKey.Should().Be("package");
-        entries["p1"].Meta.Should().Be("v2.0.0");
-        entries["m1"].IconKey.Should().Be("meetup");
-        entries["m1"].Meta.Should().Be("Attended · Umbraco Leeds");
-        entries["f1"].IconKey.Should().Be("forum");
-        entries["f1"].Meta.Should().Be("4 replies");
-        entries["s1"].IconKey.Should().Be("social");
-        entries["added:1"].IconKey.Should().Be("other");
-        entries["added:1"].Meta.Should().Be("Podcast or interview");
+        Assert.Equal("blog", entries["b1"].IconKey);
+        Assert.Equal("blog.example", entries["b1"].Meta);
+        Assert.Equal("video", entries["v1"].IconKey);
+        Assert.Equal("https://img.example/thumb.jpg", entries["v1"].ImageUrl);
+        Assert.Equal("package", entries["p1"].IconKey);
+        Assert.Equal("v2.0.0", entries["p1"].Meta);
+        Assert.Equal("meetup", entries["m1"].IconKey);
+        Assert.Equal("Attended · Umbraco Leeds", entries["m1"].Meta);
+        Assert.Equal("forum", entries["f1"].IconKey);
+        Assert.Equal("4 replies", entries["f1"].Meta);
+        Assert.Equal("social", entries["s1"].IconKey);
+        Assert.Equal("other", entries["added:1"].IconKey);
+        Assert.Equal("Podcast or interview", entries["added:1"].Meta);
     }
 
     [Fact]
@@ -87,7 +86,7 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Profile(packages: [new ProfilePackage("Undated", "https://packages.example/2", [], ActivityId: "p2")]));
 
-        entries.Should().BeEmpty();
+        Assert.Empty(entries);
     }
 
     [Fact]
@@ -95,9 +94,9 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Everything()).ToDictionary(e => e.ActivityId!);
 
-        entries["b1"].Group.Should().Be(PlatformActivityGroups.Blog);
-        entries["p1"].Group.Should().Be(PlatformActivityGroups.Packages);
-        entries["added:1"].Group.Should().Be(PlatformActivityGroups.Other);
+        Assert.Equal(PlatformActivityGroups.Blog, entries["b1"].Group);
+        Assert.Equal(PlatformActivityGroups.Packages, entries["p1"].Group);
+        Assert.Equal(PlatformActivityGroups.Other, entries["added:1"].Group);
     }
 
     [Theory]
@@ -117,7 +116,7 @@ public class ProfileTimelineTests
             new ProfileTimelineType(PlatformActivityGroups.Videos, "Videos"),
         };
 
-        ProfileTimeline.SelectedType(requested, types).Should().Be(selected);
+        Assert.Equal(selected, ProfileTimeline.SelectedType(requested, types));
     }
 
     [Fact]
@@ -125,11 +124,13 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Everything());
 
-        entries.Where(e => ProfileTimeline.IsShown(e, PlatformActivityGroups.Blog)).Select(e => e.ActivityId).Should().Equal("b1");
-        entries.Where(e => ProfileTimeline.IsShown(e, PlatformActivityGroups.Packages)).Should().OnlyContain(e => e.Group == PlatformActivityGroups.Packages).And.NotBeEmpty();
-        entries.Where(e => ProfileTimeline.IsShown(e, null)).Should().HaveCount(entries.Count(e => e.Group != PlatformActivityGroups.Packages));
+        Assert.Equal(new[] { "b1" }, entries.Where(e => ProfileTimeline.IsShown(e, PlatformActivityGroups.Blog)).Select(e => e.ActivityId));
+        var packages = entries.Where(e => ProfileTimeline.IsShown(e, PlatformActivityGroups.Packages)).ToList();
+        Assert.NotEmpty(packages);
+        Assert.All(packages, e => Assert.Equal(PlatformActivityGroups.Packages, e.Group));
+        Assert.Equal(entries.Count(e => e.Group != PlatformActivityGroups.Packages), entries.Where(e => ProfileTimeline.IsShown(e, null)).Count());
         // With nothing but releases there is no filter to pick them with, so they show.
-        entries.Where(e => ProfileTimeline.IsShown(e, null, hasTypeFilter: false)).Should().HaveCount(entries.Count);
+        Assert.Equal(entries.Count, entries.Where(e => ProfileTimeline.IsShown(e, null, hasTypeFilter: false)).Count());
     }
 
     [Fact]
@@ -139,9 +140,11 @@ public class ProfileTimelineTests
             videos: [new ProfileVideo("A video", "https://video.example/1", null, On(2026, 3, 20), ActivityId: "v1")],
             blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2026, 3, 2), null, ActivityId: "b1")]));
 
-        ProfileTimeline.Types(entries).Should().Equal(
+        Assert.Equal(new[]
+        {
             new ProfileTimelineType(PlatformActivityGroups.Blog, "Blog posts"),
-            new ProfileTimelineType(PlatformActivityGroups.Videos, "Videos"));
+            new ProfileTimelineType(PlatformActivityGroups.Videos, "Videos"),
+        }, ProfileTimeline.Types(entries));
     }
 
     [Fact]
@@ -154,8 +157,9 @@ public class ProfileTimelineTests
 
         var entries = ProfileTimeline.Entries(ProfileDisplay.Apply(profile));
 
-        entries.Select(e => e.ActivityId).Should().NotContain(["b1", "f1"]);
-        entries.Should().HaveCount(5);
+        Assert.DoesNotContain("b1", entries.Select(e => e.ActivityId));
+        Assert.DoesNotContain("f1", entries.Select(e => e.ActivityId));
+        Assert.Equal(5, entries.Count());
     }
 
     [Fact]
@@ -163,9 +167,9 @@ public class ProfileTimelineTests
     {
         var entries = ProfileTimeline.Entries(Profile());
 
-        entries.Should().BeEmpty();
-        ProfileTimeline.ByMonth(entries).Should().BeEmpty();
-        ProfileTimeline.Types(entries).Should().BeEmpty();
+        Assert.Empty(entries);
+        Assert.Empty(ProfileTimeline.ByMonth(entries));
+        Assert.Empty(ProfileTimeline.Types(entries));
     }
 
     [Fact]
@@ -181,14 +185,14 @@ public class ProfileTimelineTests
         var pullRequest = entries.Single(e => e.Group == PlatformActivityGroups.PullRequests);
         var issue = entries.Single(e => e.Group == PlatformActivityGroups.Issues);
 
-        pullRequest.Meta.Should().Be("umbraco/Umbraco-CMS");
-        pullRequest.IconKey.Should().Be("pullrequest");
-        issue.IconKey.Should().Be("issue");
-        ProfileTimeline.IsShown(pullRequest, null).Should().BeTrue();
-        ProfileTimeline.IsShown(issue, null).Should().BeFalse();
-        ProfileTimeline.IsShown(issue, PlatformActivityGroups.Issues).Should().BeTrue();
-        ProfileTimeline.IsShown(issue, null, hasTypeFilter: false).Should().BeTrue();
-        ProfileTimeline.Types(entries).Select(t => t.Label).Should().Equal("Blog posts", "Pull requests", "Issues");
+        Assert.Equal("umbraco/Umbraco-CMS", pullRequest.Meta);
+        Assert.Equal("pullrequest", pullRequest.IconKey);
+        Assert.Equal("issue", issue.IconKey);
+        Assert.True(ProfileTimeline.IsShown(pullRequest, null));
+        Assert.False(ProfileTimeline.IsShown(issue, null));
+        Assert.True(ProfileTimeline.IsShown(issue, PlatformActivityGroups.Issues));
+        Assert.True(ProfileTimeline.IsShown(issue, null, hasTypeFilter: false));
+        Assert.Equal(new[] { "Blog posts", "Pull requests", "Issues" }, ProfileTimeline.Types(entries).Select(t => t.Label));
     }
 
     [Fact]
@@ -202,17 +206,20 @@ public class ProfileTimelineTests
         var entries = ProfileTimeline.Entries(profile);
         var codegarden = entries.Single(e => e.IsCodegarden);
 
-        codegarden.Group.Should().Be(PlatformActivityGroups.Meetups);
-        codegarden.Title.Should().Be("Attended Codegarden 2025");
-        codegarden.Meta.Should().Be("In person");
-        codegarden.Url.Should().BeNull();
-        codegarden.IconKey.Should().Be("codegarden");
-        ProfileTimelinePreviewService.WantsCard(codegarden).Should().BeFalse();
-        ProfileTimeline.IsShown(codegarden, null).Should().BeTrue();
-        ProfileTimeline.IsShown(codegarden, PlatformActivityGroups.Meetups).Should().BeTrue();
+        Assert.Equal(PlatformActivityGroups.Meetups, codegarden.Group);
+        Assert.Equal("Attended Codegarden 2025", codegarden.Title);
+        Assert.Equal("In person", codegarden.Meta);
+        Assert.Null(codegarden.Url);
+        Assert.Equal("codegarden", codegarden.IconKey);
+        Assert.False(ProfileTimelinePreviewService.WantsCard(codegarden));
+        Assert.True(ProfileTimeline.IsShown(codegarden, null));
+        Assert.True(ProfileTimeline.IsShown(codegarden, PlatformActivityGroups.Meetups));
         // In the Events section: no type of its own in the filter.
-        ProfileTimeline.Types(entries).Select(t => (t.Key, t.Label)).Should().Equal(
-            (PlatformActivityGroups.Blog, "Blog posts"), (PlatformActivityGroups.Meetups, "Events"));
+        Assert.Equal(new[]
+        {
+            (PlatformActivityGroups.Blog, "Blog posts"),
+            (PlatformActivityGroups.Meetups, "Events"),
+        }, ProfileTimeline.Types(entries).Select(t => (t.Key, t.Label)));
     }
 
     [Fact]
@@ -226,9 +233,8 @@ public class ProfileTimelineTests
 
         var entries = ProfileTimeline.Entries(profile);
 
-        entries.Select(e => (e.Group, e.IconKey)).Should().Equal(
-            (PlatformActivityGroups.Meetups, "codegarden"), (PlatformActivityGroups.Meetups, "meetup"));
-        ProfileTimeline.Types(entries).Should().ContainSingle().Which.Label.Should().Be("Events");
+        Assert.Equal(new[] { (PlatformActivityGroups.Meetups, "codegarden"), (PlatformActivityGroups.Meetups, "meetup") }, entries.Select(e => (e.Group, e.IconKey)));
+        Assert.Equal("Events", Assert.Single(ProfileTimeline.Types(entries)).Label);
     }
 
     [Fact]
@@ -244,13 +250,13 @@ public class ProfileTimelineTests
             ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.Meetups] = 1 },
         };
 
-        ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["cg24"], []) })
-            .Codegarden.Select(c => c.ActivityId).Should().Equal("cg25");
+        Assert.Equal(new[] { "cg25" }, ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["cg24"], []) })
+            .Codegarden.Select(c => c.ActivityId));
 
         // Switching the Events section off takes the Codegardens with it.
         var switchedOff = ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Meetups], [], []) });
-        switchedOff.Codegarden.Should().BeEmpty();
-        switchedOff.ActivityCounts.Should().BeEmpty();
+        Assert.Empty(switchedOff.Codegarden);
+        Assert.Empty(switchedOff.ActivityCounts!);
     }
 
     [Fact]
@@ -265,8 +271,8 @@ public class ProfileTimelineTests
 
         var shown = ProfileDisplay.Apply(profile);
 
-        shown.Issues.Should().BeEmpty();
-        shown.ActivityCounts.Should().BeEmpty();
+        Assert.Empty(shown.Issues);
+        Assert.Empty(shown.ActivityCounts!);
     }
 
     [Fact]
@@ -278,6 +284,6 @@ public class ProfileTimelineTests
             DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.PullRequests], [], []),
         };
 
-        ProfileDisplay.Apply(profile).ActivityCounts.Should().BeEmpty();
+        Assert.Empty(ProfileDisplay.Apply(profile).ActivityCounts!);
     }
 }

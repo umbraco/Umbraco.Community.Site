@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core.Cache;
@@ -15,21 +14,21 @@ public class PackageReleasesTests
     [InlineData("https://www.nuget.org/packages/Cultiv.Hangfire", "cultiv.hangfire", null)]
     public void A_nuget_address_names_the_package_and_version(string url, string id, string? version)
     {
-        PackageReleases.IdOf(url).Should().Be(id);
-        PackageReleases.VersionOf(url).Should().Be(version);
+        Assert.Equal(id, PackageReleases.IdOf(url));
+        Assert.Equal(version, PackageReleases.VersionOf(url));
     }
 
     [Theory]
     [InlineData("https://example.com/packages/Cultiv.Hangfire/5.5.2")]
     [InlineData("https://www.nuget.org/profiles/warrenbuckley")]
     [InlineData("not a url")]
-    public void Anything_else_names_no_package(string url) => PackageReleases.IdOf(url).Should().BeNull();
+    public void Anything_else_names_no_package(string url) => Assert.Null(PackageReleases.IdOf(url));
 
     [Fact]
     public void Versions_match_ignoring_case_and_build_metadata()
     {
-        PackageReleases.SameVersion("1.0.0-Alpha+abc", "1.0.0-alpha").Should().BeTrue();
-        PackageReleases.SameVersion("1.0.1", "1.0.0").Should().BeFalse();
+        Assert.True(PackageReleases.SameVersion("1.0.0-Alpha+abc", "1.0.0-alpha"));
+        Assert.False(PackageReleases.SameVersion("1.0.1", "1.0.0"));
     }
 
     [Fact]
@@ -37,10 +36,10 @@ public class PackageReleasesTests
     {
         var release = new ProfileTimelineEntry(PlatformActivityGroups.Packages, "a", "Released X v1.0.1", null, null, DateTimeOffset.UtcNow, null, null);
 
-        release.IsRoutineRelease.Should().BeTrue();
-        ProfileTimeline.IsShown(release, null).Should().BeFalse();
-        ProfileTimeline.IsShown(release with { IsNewPackage = true }, null).Should().BeTrue();
-        ProfileTimeline.IsShown(release, PlatformActivityGroups.Packages).Should().BeTrue();
+        Assert.True(release.IsRoutineRelease);
+        Assert.False(ProfileTimeline.IsShown(release, null));
+        Assert.True(ProfileTimeline.IsShown(release with { IsNewPackage = true }, null));
+        Assert.True(ProfileTimeline.IsShown(release, PlatformActivityGroups.Packages));
     }
 
     private static readonly string[] Released = ["0.9.0", "1.0.0", "1.1.0", "2.0.0-beta.1", "2.0.0-rc", "2.0.0", "2.0.1", "2.1.0", "3.0.0", "2.1.1", "4.0.0.1"];
@@ -64,17 +63,17 @@ public class PackageReleasesTests
     [InlineData("", false)]
     [InlineData(null, false)]
     public void A_major_release_has_a_higher_major_than_every_stable_release_below_it(string? version, bool expected) =>
-        PackageReleases.IsMajorRelease(version, Released).Should().Be(expected);
+        Assert.Equal(expected, PackageReleases.IsMajorRelease(version, Released));
 
     [Fact]
     public void The_first_stable_release_after_pre_releases_is_not_a_major_release() =>
-        PackageReleases.IsMajorRelease("1.0.0", ["1.0.0-alpha", "1.0.0-beta", "1.0.0"]).Should().BeFalse();
+        Assert.False(PackageReleases.IsMajorRelease("1.0.0", ["1.0.0-alpha", "1.0.0-beta", "1.0.0"]));
 
     [Fact]
     public void Unreadable_earlier_versions_are_ignored()
     {
-        PackageReleases.IsMajorRelease("2.0.0", ["garbage", "1.5.0", "2.0.0"]).Should().BeTrue();
-        PackageReleases.IsMajorRelease("2.0.0", ["garbage", "2.0.0"]).Should().BeFalse();
+        Assert.True(PackageReleases.IsMajorRelease("2.0.0", ["garbage", "1.5.0", "2.0.0"]));
+        Assert.False(PackageReleases.IsMajorRelease("2.0.0", ["garbage", "2.0.0"]));
     }
 
     [Fact]
@@ -87,27 +86,27 @@ public class PackageReleasesTests
 
         var entry = ProfileTimeline.Entries(profile).Single();
 
-        entry.IsMajorRelease.Should().BeTrue();
-        entry.IsRoutineRelease.Should().BeFalse();
-        entry.IsOutsideHighlights.Should().BeFalse();
-        entry.Meta.Should().Be("v5.0.0, major release");
-        ProfileTimeline.IsShown(entry, null).Should().BeTrue();
-        ProfileTimeline.IsShown(entry, PlatformActivityGroups.Packages).Should().BeTrue();
+        Assert.True(entry.IsMajorRelease);
+        Assert.False(entry.IsRoutineRelease);
+        Assert.False(entry.IsOutsideHighlights);
+        Assert.Equal("v5.0.0, major release", entry.Meta);
+        Assert.True(ProfileTimeline.IsShown(entry, null));
+        Assert.True(ProfileTimeline.IsShown(entry, PlatformActivityGroups.Packages));
 
         // The account page's Timeline panel draws it the same way.
         var item = ProfileDisplay.DisplayItems(ProfileDisplay.ActivityItems(profile), ProfileTimeline.Entries(profile)).Single();
-        item.Meta.Should().Be("v5.0.0, major release");
-        item.IsRoutineRelease.Should().BeFalse();
-        item.IsOutsideHighlights.Should().BeFalse();
+        Assert.Equal("v5.0.0, major release", item.Meta);
+        Assert.False(item.IsRoutineRelease);
+        Assert.False(item.IsOutsideHighlights);
     }
 
     [Fact]
     public void Release_labels_tell_new_major_and_routine_releases_apart()
     {
         const string url = "https://www.nuget.org/packages/Thing/5.0.0";
-        ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [], IsNew: true, IsMajor: true)).Should().Be("New package");
-        ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [], IsMajor: true)).Should().Be("v5.0.0, major release");
-        ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", "https://example.com/thing", [], IsMajor: true)).Should().Be("Major release");
-        ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [])).Should().BeNull();
+        Assert.Equal("New package", ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [], IsNew: true, IsMajor: true)));
+        Assert.Equal("v5.0.0, major release", ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [], IsMajor: true)));
+        Assert.Equal("Major release", ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", "https://example.com/thing", [], IsMajor: true)));
+        Assert.Null(ProfileTimeline.ReleaseMeta(new ProfilePackage("Thing", url, [])));
     }
 }

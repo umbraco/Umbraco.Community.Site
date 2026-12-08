@@ -1,6 +1,5 @@
 using System.Runtime.CompilerServices;
 using System.Security.Claims;
-using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
 using Microsoft.AspNetCore.DataProtection;
@@ -66,18 +65,18 @@ public class SignUpGateTests
 
     [Fact]
     public async Task Refuses_a_new_member_without_a_consent_cookie() =>
-        (await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())).Should().BeTrue();
+        Assert.True(await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal()));
 
     [Fact]
     public async Task Allows_a_new_member_with_a_valid_consent_cookie() =>
-        (await _gate.RefusesAsync(CreateHttpContext(withConsent: true).Request, GitHubPrincipal())).Should().BeFalse();
+        Assert.False(await _gate.RefusesAsync(CreateHttpContext(withConsent: true).Request, GitHubPrincipal()));
 
     [Fact]
     public async Task Refuses_a_new_member_whose_consent_cookie_is_not_ours()
     {
         var foreignCookie = new PrivacyConsentCookie(new EphemeralDataProtectionProvider(), TimeProvider.System);
 
-        (await _gate.RefusesAsync(CreateHttpContext(withConsent: true, foreignCookie).Request, GitHubPrincipal())).Should().BeTrue();
+        Assert.True((await _gate.RefusesAsync(CreateHttpContext(withConsent: true, foreignCookie).Request, GitHubPrincipal())));
     }
 
     [Fact]
@@ -85,7 +84,7 @@ public class SignUpGateTests
     {
         SetUpExistingMemberByLogin();
 
-        (await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())).Should().BeFalse();
+        Assert.False((await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())));
     }
 
     [Fact]
@@ -94,7 +93,7 @@ public class SignUpGateTests
         // Umbraco links the GitHub login to that member rather than creating one.
         SetUpExistingMemberByEmail();
 
-        (await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())).Should().BeFalse();
+        Assert.False((await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())));
     }
 
     [Fact]
@@ -102,7 +101,7 @@ public class SignUpGateTests
     {
         _memberManager.Setup(m => m.FindByLoginAsync(It.IsAny<string>(), It.IsAny<string>())).ThrowsAsync(new InvalidOperationException("db down"));
 
-        (await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())).Should().BeFalse();
+        Assert.False((await _gate.RefusesAsync(CreateHttpContext().Request, GitHubPrincipal())));
     }
 
     [Fact]
@@ -116,11 +115,11 @@ public class SignUpGateTests
 
         var refused = await _gate.HandleTicketReceivedAsync(context);
 
-        refused.Should().BeTrue();
-        context.Result!.Handled.Should().BeTrue("the handler must not write the external cookie or carry on to Umbraco's callback");
-        httpContext.Response.StatusCode.Should().Be(StatusCodes.Status302Found);
-        httpContext.Response.Headers.Location.ToString()
-            .Should().Be("/onboarding/?returnUrl=%2Fblog%2F&signup=no-profile#create-profile");
+        Assert.True(refused);
+        Assert.True(context.Result!.Handled, "the handler must not write the external cookie or carry on to Umbraco's callback");
+        Assert.Equal(StatusCodes.Status302Found, httpContext.Response.StatusCode);
+        Assert.Equal("/onboarding/?returnUrl=%2Fblog%2F&signup=no-profile#create-profile",
+            httpContext.Response.Headers.Location.ToString());
         _authentication.Verify(a => a.SignOutAsync(httpContext, IdentityConstants.ExternalScheme, It.IsAny<AuthenticationProperties?>()), Times.Once);
     }
 
@@ -133,9 +132,9 @@ public class SignUpGateTests
 
         var refused = await _gate.HandleTicketReceivedAsync(context);
 
-        refused.Should().BeFalse();
-        context.Result.Should().BeNull();
-        httpContext.Response.Headers.Location.ToString().Should().BeEmpty();
+        Assert.False(refused);
+        Assert.Null(context.Result);
+        Assert.Empty(httpContext.Response.Headers.Location.ToString());
     }
 
     [Theory]
@@ -148,12 +147,12 @@ public class SignUpGateTests
         if (formPage != null) properties.Items[SignUpGate.FormPageItem] = formPage;
         if (returnUrl != null) properties.Items[SignUpGate.ReturnUrlItem] = returnUrl;
 
-        SignUpGate.RefusedRedirectUrl(properties).Should().Be(expected);
+        Assert.Equal(expected, SignUpGate.RefusedRedirectUrl(properties));
     }
 
     [Fact]
     public void Refused_sign_ins_without_any_page_go_home() =>
-        SignUpGate.RefusedRedirectUrl(null).Should().Be("/?signup=no-profile#create-profile");
+        Assert.Equal("/?signup=no-profile#create-profile", SignUpGate.RefusedRedirectUrl(null));
 
     [Fact]
     public void Umbraco_auto_linking_refuses_to_create_a_member_without_agreement()
@@ -164,8 +163,8 @@ public class SignUpGateTests
 
         var act = () => options.AutoLinkOptions!.OnAutoLinking!(newMember, LoginInfo());
 
-        act.Should().Throw<SignUpWithoutConsentException>();
-        calls.Value.Should().Be(0);
+        Assert.ThrowsAny<SignUpWithoutConsentException>(act);
+        Assert.Equal(0, calls.Value);
     }
 
     [Fact]
@@ -177,7 +176,7 @@ public class SignUpGateTests
 
         options.AutoLinkOptions!.OnAutoLinking!(newMember, LoginInfo());
 
-        calls.Value.Should().Be(1);
+        Assert.Equal(1, calls.Value);
     }
 
     [Fact]
@@ -186,11 +185,11 @@ public class SignUpGateTests
         var options = OptionsWithAutoLinking(out var calls);
         SignUpGate.RequireConsentForNewMembers(options, () => false);
         var existingMember = new MemberIdentityUser(42);
-        existingMember.HasIdentity.Should().BeTrue();
+        Assert.True(existingMember.HasIdentity);
 
         options.AutoLinkOptions!.OnAutoLinking!(existingMember, LoginInfo());
 
-        calls.Value.Should().Be(1);
+        Assert.Equal(1, calls.Value);
     }
 
     [Fact]
@@ -203,7 +202,7 @@ public class SignUpGateTests
         var act = () => options.AutoLinkOptions!.OnAutoLinking!(
             MemberIdentityUser.CreateNew(Email, Email, "communityMember", true, "octocat"), LoginInfo());
 
-        act.Should().Throw<SignUpWithoutConsentException>();
+        Assert.ThrowsAny<SignUpWithoutConsentException>(act);
     }
 
     private static MemberExternalLoginProviderOptions OptionsWithAutoLinking(out StrongBox<int> calls)
