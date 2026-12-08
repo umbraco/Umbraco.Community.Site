@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.BlogAnnouncements.Delivery;
 using UmbracoCommunity.BlogAnnouncements.Models.Entities;
 using Xunit;
@@ -12,16 +11,16 @@ public class AnnouncementPayloadFactoryTests
     [Fact]
     public void TruncateExcerpt_NullOrShort_PassesThroughUnchanged()
     {
-        AnnouncementPayloadFactory.TruncateExcerpt(null).Should().BeNull();
-        AnnouncementPayloadFactory.TruncateExcerpt("").Should().Be("");
-        AnnouncementPayloadFactory.TruncateExcerpt("A short excerpt.").Should().Be("A short excerpt.");
+        Assert.Null(AnnouncementPayloadFactory.TruncateExcerpt(null));
+        Assert.Equal("", AnnouncementPayloadFactory.TruncateExcerpt(""));
+        Assert.Equal("A short excerpt.", AnnouncementPayloadFactory.TruncateExcerpt("A short excerpt."));
     }
 
     [Fact]
     public void TruncateExcerpt_ExactlyAtLimit_IsUnchanged()
     {
         var exact = new string('a', Max);
-        AnnouncementPayloadFactory.TruncateExcerpt(exact).Should().Be(exact);
+        Assert.Equal(exact, AnnouncementPayloadFactory.TruncateExcerpt(exact));
     }
 
     [Fact]
@@ -31,12 +30,14 @@ public class AnnouncementPayloadFactoryTests
         var text = string.Join(" ", Enumerable.Repeat("wordhere", 60)); // 539 chars
         var result = AnnouncementPayloadFactory.TruncateExcerpt(text)!;
 
-        result.Should().EndWith("…");
-        result.Length.Should().BeLessThanOrEqualTo(Max + 1); // content ≤ cap, plus the ellipsis
+        Assert.EndsWith("…", result);
+        Assert.True(result.Length <= Max + 1, $"Length was {result.Length}"); // content ≤ cap, plus the ellipsis
         var withoutEllipsis = result[..^1];
-        withoutEllipsis.Should().NotEndWith(" ");
+        Assert.False(withoutEllipsis.EndsWith(' '), "The excerpt ends with a space");
         // No chopped token: every space-separated chunk must be a full "wordhere".
-        withoutEllipsis.Split(' ').Should().OnlyContain(w => w == "wordhere");
+        var words = withoutEllipsis.Split(' ');
+        Assert.NotEmpty(words);
+        Assert.All(words, w => Assert.Equal("wordhere", w));
     }
 
     [Fact]
@@ -48,9 +49,9 @@ public class AnnouncementPayloadFactoryTests
         var text = $"{head} sentence, extended well past the cap so truncation must kick in";
         var result = AnnouncementPayloadFactory.TruncateExcerpt(text)!;
 
-        result.Should().EndWith("…");
-        result.Should().NotContain(",…");
-        result[..^1].Should().NotEndWith(",");
+        Assert.EndsWith("…", result);
+        Assert.DoesNotContain(",…", result);
+        Assert.False(result[..^1].EndsWith(','), "The excerpt ends with a comma before the ellipsis");
     }
 
     [Fact]
@@ -60,9 +61,9 @@ public class AnnouncementPayloadFactoryTests
         var url = "https://example.com/" + new string('x', 500);
         var result = AnnouncementPayloadFactory.TruncateExcerpt(url)!;
 
-        result.Should().EndWith("…");
-        result.Length.Should().Be(Max + 1);
-        result[..^1].Should().Be(url[..Max].TrimEnd('/'));
+        Assert.EndsWith("…", result);
+        Assert.Equal(Max + 1, result.Length);
+        Assert.Equal(url[..Max].TrimEnd('/'), result[..^1]);
     }
 
     [Fact]
@@ -71,16 +72,17 @@ public class AnnouncementPayloadFactoryTests
         var longPost = Post(excerpt: string.Join(" ", Enumerable.Repeat("paragraph", 100)));
         var shortPost = Post(excerpt: "A short excerpt.");
 
-        AnnouncementPayloadFactory.FromPost(longPost).Excerpt!.Length.Should().BeLessThanOrEqualTo(Max + 1);
-        AnnouncementPayloadFactory.FromPost(longPost).Excerpt.Should().EndWith("…");
-        AnnouncementPayloadFactory.FromPost(shortPost).Excerpt.Should().Be("A short excerpt.");
+        var excerptLength = AnnouncementPayloadFactory.FromPost(longPost).Excerpt!.Length;
+        Assert.True(excerptLength <= Max + 1, $"Length was {excerptLength}");
+        Assert.EndsWith("…", AnnouncementPayloadFactory.FromPost(longPost).Excerpt);
+        Assert.Equal("A short excerpt.", AnnouncementPayloadFactory.FromPost(shortPost).Excerpt);
     }
 
     [Fact]
     public void CreateTestMessage_ExcerptIsWithinCap()
     {
         var payload = AnnouncementPayloadFactory.CreateTestMessage(DateTimeOffset.UtcNow);
-        payload.Excerpt!.Length.Should().BeLessThanOrEqualTo(Max);
+        Assert.True(payload.Excerpt!.Length <= Max, $"Length was {payload.Excerpt.Length}");
     }
 
     private static AnnouncedBlogPost Post(string? excerpt) => new()

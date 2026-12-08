@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -103,11 +102,11 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         await AddEntryAsync();
         var controller = ControllerFor(group);
 
-        (await controller.List()).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
-        (await controller.Verify(_entryId)).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
-        (await controller.Reject(_entryId, new RejectActivityEntryRequest("No."))).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.List()).Result).StatusCode);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.Verify(_entryId)).Result).StatusCode);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.Reject(_entryId, new RejectActivityEntryRequest("No."))).Result).StatusCode);
 
-        (await _service.ListAsync(ActivityEntryState.Verified, 0, 10)).Total.Should().Be(1);
+        Assert.Equal(1, (await _service.ListAsync(ActivityEntryState.Verified, 0, 10)).Total);
     }
 
     [Fact]
@@ -117,16 +116,16 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         var controller = ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias, "Rita");
 
         var list = (await controller.List()).Value!;
-        list.Total.Should().Be(1);
-        list.Items.Single().Handle.Should().Be("octocat");
-        list.Items.Single().State.Should().Be(ActivityEntryState.Verified);
+        Assert.Equal(1, list.Total);
+        Assert.Equal("octocat", list.Items.Single().Handle);
+        Assert.Equal(ActivityEntryState.Verified, list.Items.Single().State);
 
         var removed = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Not your page."))).Value!;
-        removed.State.Should().Be(ActivityEntryState.Rejected);
-        removed.RejectionReason.Should().Be("Not your page.");
-        removed.DecidedByUserName.Should().Be("Rita");
-        (await controller.List()).Value!.Total.Should().Be(0);
-        (await controller.List(ActivityEntryState.Rejected)).Value!.Items.Should().ContainSingle(e => e.Id == _entryId);
+        Assert.Equal(ActivityEntryState.Rejected, removed.State);
+        Assert.Equal("Not your page.", removed.RejectionReason);
+        Assert.Equal("Rita", removed.DecidedByUserName);
+        Assert.Equal(0, (await controller.List()).Value!.Total);
+        Assert.Single((await controller.List(ActivityEntryState.Rejected)).Value!.Items, e => e.Id == _entryId);
     }
 
     [Fact]
@@ -137,8 +136,8 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         var first = await _service.AddAsync(profile.Id, new AddActivityEntryRequest("blog", "First", "https://example.dev/1", new DateOnly(2026, 10, 1), null));
         var second = await _service.AddAsync(profile.Id, new AddActivityEntryRequest("blog", "Second", "https://example.dev/2", new DateOnly(2026, 9, 1), null));
 
-        (await ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias).List()).Value!.Items.Select(e => e.Id)
-            .Should().Equal(second.Entry!.Id, first.Entry!.Id);
+        Assert.Equal(new[] { second.Entry!.Id, first.Entry!.Id },
+            (await ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias).List()).Value!.Items.Select(e => e.Id));
     }
 
     [Fact]
@@ -150,10 +149,10 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
 
         var restored = (await controller.Verify(_entryId)).Value!;
 
-        restored.State.Should().Be(ActivityEntryState.Verified);
-        restored.RejectionReason.Should().BeNull();
-        (await controller.Verify(_entryId)).Result.Should().BeOfType<NotFoundResult>();
-        (await controller.List()).Value!.Total.Should().Be(1);
+        Assert.Equal(ActivityEntryState.Verified, restored.State);
+        Assert.Null(restored.RejectionReason);
+        Assert.IsType<NotFoundResult>((await controller.Verify(_entryId)).Result);
+        Assert.Equal(1, (await controller.List()).Value!.Total);
     }
 
     [Fact]
@@ -162,12 +161,12 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         await AddLegacyWaitingEntryAsync();
         var controller = ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias);
 
-        (await controller.List()).Value!.Total.Should().Be(0);
-        (await controller.List(ActivityEntryState.Pending)).Value!.Items.Single().State.Should().Be(ActivityEntryState.Pending);
+        Assert.Equal(0, (await controller.List()).Value!.Total);
+        Assert.Equal(ActivityEntryState.Pending, (await controller.List(ActivityEntryState.Pending)).Value!.Items.Single().State);
 
-        (await controller.Verify(_entryId)).Value!.State.Should().Be(ActivityEntryState.Verified);
-        (await controller.List(ActivityEntryState.Pending)).Value!.Total.Should().Be(0);
-        (await controller.List()).Value!.Total.Should().Be(1);
+        Assert.Equal(ActivityEntryState.Verified, (await controller.Verify(_entryId)).Value!.State);
+        Assert.Equal(0, (await controller.List(ActivityEntryState.Pending)).Value!.Total);
+        Assert.Equal(1, (await controller.List()).Value!.Total);
     }
 
     [Fact]
@@ -176,8 +175,8 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         await AddEntryAsync("profile-activity/0123456789abcdef0123456789abcdef.png");
         var controller = ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias);
 
-        (await controller.List()).Value!.Items.Single().ImageUrl.Should().Be("/media/profile-activity/0123456789abcdef0123456789abcdef.png");
-        (await controller.Reject(_entryId, new RejectActivityEntryRequest("No."))).Value!.ImageUrl.Should().NotBeNull();
+        Assert.Equal("/media/profile-activity/0123456789abcdef0123456789abcdef.png", (await controller.List()).Value!.Items.Single().ImageUrl);
+        Assert.NotNull((await controller.Reject(_entryId, new RejectActivityEntryRequest("No."))).Value!.ImageUrl);
     }
 
     [Fact]
@@ -185,7 +184,7 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
     {
         await AddEntryAsync();
 
-        (await ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias).List()).Value!.Items.Single().ImageUrl.Should().BeNull();
+        Assert.Null((await ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias).List()).Value!.Items.Single().ImageUrl);
     }
 
     [Fact]
@@ -194,21 +193,21 @@ public class ProfileActivityReviewApiControllerTests : IDisposable
         await AddEntryAsync();
         var controller = ControllerFor(ProfileMatchReviewApiConstants.ReviewerGroupAlias);
 
-        (await controller.Reject(_entryId, new RejectActivityEntryRequest("  "))).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(400);
-        (await _service.ListAsync(ActivityEntryState.Verified, 0, 10)).Total.Should().Be(1);
+        Assert.Equal(400, Assert.IsType<ObjectResult>((await controller.Reject(_entryId, new RejectActivityEntryRequest("  "))).Result).StatusCode);
+        Assert.Equal(1, (await _service.ListAsync(ActivityEntryState.Verified, 0, 10)).Total);
 
         var removed = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Not your page."))).Value!;
 
-        removed.State.Should().Be(ActivityEntryState.Rejected);
-        removed.RejectionReason.Should().Be("Not your page.");
-        (await controller.Reject(_entryId, new RejectActivityEntryRequest("Again."))).Result.Should().BeOfType<NotFoundResult>();
+        Assert.Equal(ActivityEntryState.Rejected, removed.State);
+        Assert.Equal("Not your page.", removed.RejectionReason);
+        Assert.IsType<NotFoundResult>((await controller.Reject(_entryId, new RejectActivityEntryRequest("Again."))).Result);
 
         var restored = (await controller.Verify(_entryId)).Value!;
-        restored.State.Should().Be(ActivityEntryState.Verified);
-        restored.RejectionReason.Should().BeNull();
+        Assert.Equal(ActivityEntryState.Verified, restored.State);
+        Assert.Null(restored.RejectionReason);
 
         var removedAgain = (await controller.Reject(_entryId, new RejectActivityEntryRequest("Changed my mind."))).Value!;
-        removedAgain.State.Should().Be(ActivityEntryState.Rejected);
-        removedAgain.RejectionReason.Should().Be("Changed my mind.");
+        Assert.Equal(ActivityEntryState.Rejected, removedAgain.State);
+        Assert.Equal("Changed my mind.", removedAgain.RejectionReason);
     }
 }

@@ -39,8 +39,7 @@ public class SearchTermRecorderTests
 
         recorder.Record(Site, "  Block Grid ", 0, Request());
 
-        Drain(channel).Should().ContainSingle()
-            .Which.Should().Be(new SearchEvent(Site, "block grid", 0, Now.UtcDateTime));
+        Assert.Equal(new SearchEvent(Site, "block grid", 0, Now.UtcDateTime), Assert.Single(Drain(channel)));
     }
 
     [Fact]
@@ -52,7 +51,7 @@ public class SearchTermRecorderTests
 
         recorder.Record(Site, "forms", 3, request);
 
-        Drain(channel).Should().BeEmpty();
+        Assert.Empty(Drain(channel));
     }
 
     [Theory]
@@ -66,7 +65,7 @@ public class SearchTermRecorderTests
 
         recorder.Record(Site, "forms", 3, Request(userAgent));
 
-        Drain(channel).Should().BeEmpty();
+        Assert.Empty(Drain(channel));
     }
 
     [Fact]
@@ -78,7 +77,7 @@ public class SearchTermRecorderTests
         recorder.Record(Site, "forms ", 3, Request());
         recorder.Record(Site, "forms", 3, Request(ip: "198.51.100.7"));
 
-        Drain(channel).Should().HaveCount(2);
+        Assert.Equal(2, Drain(channel).Count);
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public class SearchTermRecorderTests
         recorder.Record(Site, "forms", 3, second);
         recorder.Record(Site, "forms", 3, sameAsFirst);
 
-        Drain(channel).Should().HaveCount(2);
+        Assert.Equal(2, Drain(channel).Count);
     }
 
     [Fact]
@@ -107,7 +106,7 @@ public class SearchTermRecorderTests
         recorder.Record(Site, "forms", 3, Request());
         recorder.Record(Site, "forms", 3, Request(userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1.15"));
 
-        Drain(channel).Should().HaveCount(2);
+        Assert.Equal(2, Drain(channel).Count);
     }
 
     [Fact]
@@ -119,7 +118,7 @@ public class SearchTermRecorderTests
         recorder.Record(Site, "two", 1, Request());
         recorder.Record(Site, "three", 1, Request());
 
-        Drain(channel).Select(e => e.Term).Should().Equal("one", "two");
+        Assert.Equal(new[] { "one", "two" }, Drain(channel).Select(e => e.Term));
     }
 
     [Fact]
@@ -129,6 +128,6 @@ public class SearchTermRecorderTests
 
         recorder.Record(Site, "forms", 3, Request());
 
-        Drain(channel).Should().BeEmpty();
+        Assert.Empty(Drain(channel));
     }
 }

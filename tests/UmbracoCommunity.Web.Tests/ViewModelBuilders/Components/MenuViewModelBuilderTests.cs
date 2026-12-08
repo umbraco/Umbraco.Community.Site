@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -91,8 +90,8 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.IsSignedIn.Should().BeTrue();
-        viewModel.MemberAvatarUrl.Should().Be(UploadedAvatarUrl);
+        Assert.True(viewModel.IsSignedIn);
+        Assert.Equal(UploadedAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -105,7 +104,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -132,9 +131,9 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.IsSignedIn.Should().BeTrue();
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
-        viewModel.MemberDisplayName.Should().Be(Handle);
+        Assert.True(viewModel.IsSignedIn);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
+        Assert.Equal(Handle, viewModel.MemberDisplayName);
     }
 
     [Fact]
@@ -148,7 +147,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberDisplayName.Should().Be("Octo");
+        Assert.Equal("Octo", viewModel.MemberDisplayName);
     }
 
     [Fact]
@@ -162,7 +161,7 @@ public class MenuViewModelBuilderTests : IDisposable
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
         // The test principal has no given-name claim, so the handle is the sign-in name.
-        viewModel.MemberDisplayName.Should().Be(Handle);
+        Assert.Equal(Handle, viewModel.MemberDisplayName);
     }
 
     [Theory]
@@ -178,8 +177,8 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled);
 
-        viewModel.IsSignedIn.Should().BeFalse();
-        viewModel.MemberAvatarUrl.Should().BeNull();
+        Assert.False(viewModel.IsSignedIn);
+        Assert.Null(viewModel.MemberAvatarUrl);
         memberManager.Verify(m => m.GetCurrentMemberAsync(), Times.Never);
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Never);
         factory.Verify(f => f.CreateDbContext(), Times.Never);

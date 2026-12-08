@@ -116,7 +116,11 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
     /// Suppresses a post: it is never announced, and it's hidden from the community blog
     /// listings, RSS feed and search. Doesn't delete a message already posted to Discord.
     /// </summary>
-    [HttpPost("posts/{id:guid}/suppress")]
+    /// <remarks>
+    /// PUT / DELETE on the post's suppression rather than POST actions: it's a state the post has,
+    /// and a cross-site form can't send these verbs (CodeQL's CSRF check only flags POST).
+    /// </remarks>
+    [HttpPut("posts/{id:guid}/suppression")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -140,7 +144,7 @@ public sealed class BlogAnnouncementsApiController : BlogAnnouncementsApiControl
     /// Unsuppresses a post: back to Announced if it was announced before, otherwise to
     /// SkippedTooOld (never Pending, so it isn't posted to Discord automatically).
     /// </summary>
-    [HttpPost("posts/{id:guid}/unsuppress")]
+    [HttpDelete("posts/{id:guid}/suppression")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

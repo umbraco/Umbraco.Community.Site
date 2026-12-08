@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using Xunit;
 
@@ -16,7 +15,7 @@ public class ListingHostFilterTests
     [InlineData("  ", null)]
     [InlineData(null, null)]
     public void NormalizeHost_extracts_normalized_host(string? input, string? expected)
-        => ListingHostFilter.NormalizeHost(input).Should().Be(expected);
+        => Assert.Equal(expected, ListingHostFilter.NormalizeHost(input));
 
     [Theory]
     [InlineData("https://community.umbraco.com/blog/post", true)]
@@ -28,20 +27,20 @@ public class ListingHostFilterTests
     [InlineData("/relative/path", false)]
     [InlineData(null, false)]
     public void IsExcluded_matches_host_case_insensitively_ignoring_www(string? url, bool expected)
-        => ListingHostFilter.IsExcluded(url, ["community.umbraco.com"]).Should().Be(expected);
+        => Assert.Equal(expected, ListingHostFilter.IsExcluded(url, ["community.umbraco.com"]));
 
     [Theory]
     [InlineData("WWW.Community.Umbraco.com")]
     [InlineData("https://www.community.umbraco.com/")]
     [InlineData(" community.umbraco.com ")]
     public void IsExcluded_normalizes_configured_hosts(string configured)
-        => ListingHostFilter.IsExcluded("https://community.umbraco.com/blog/post", [configured]).Should().BeTrue();
+        => Assert.True(ListingHostFilter.IsExcluded("https://community.umbraco.com/blog/post", [configured]));
 
     [Fact]
     public void IsExcluded_with_no_configured_hosts_is_false()
     {
-        ListingHostFilter.IsExcluded("https://community.umbraco.com/x", []).Should().BeFalse();
-        ListingHostFilter.IsExcluded("https://community.umbraco.com/x", null).Should().BeFalse();
-        ListingHostFilter.IsExcluded("https://community.umbraco.com/x", [" ", ""]).Should().BeFalse();
+        Assert.False(ListingHostFilter.IsExcluded("https://community.umbraco.com/x", []));
+        Assert.False(ListingHostFilter.IsExcluded("https://community.umbraco.com/x", null));
+        Assert.False(ListingHostFilter.IsExcluded("https://community.umbraco.com/x", [" ", ""]));
     }
 }

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -115,14 +114,13 @@ public class ProfileActivityEntryTests : IDisposable
         };
 
     private static MemberActivityEntryResponse Added(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<MemberActivityEntryResponse>().Subject;
+        Assert.IsType<MemberActivityEntryResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     private static string? Error(IActionResult result) =>
         ((ObjectResult)result).Value!.GetType().GetProperty("error")!.GetValue(((ObjectResult)result).Value) as string;
 
     private async Task<IReadOnlyList<MemberActivityEntryResponse>> MineAsync(ProfileActivityEntryApiController controller) =>
-        (await controller.Get()).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeAssignableTo<IReadOnlyList<MemberActivityEntryResponse>>().Subject;
+        Assert.IsAssignableFrom<IReadOnlyList<MemberActivityEntryResponse>>(Assert.IsType<OkObjectResult>(await controller.Get()).Value);
 
     /// <summary>An entry added while entries were still checked first, and never decided: stored as waiting.</summary>
     private async Task<int> AddLegacyWaitingEntryAsync(string url = Link)
@@ -162,9 +160,9 @@ public class ProfileActivityEntryTests : IDisposable
     {
         var request = new AddActivityEntryRequest(" BLOG ", "  My post ", " https://example.dev/a ", new DateOnly(2026, 10, 1), "  ");
 
-        ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out var normalized, out _).Should().BeTrue();
+        Assert.True(ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out var normalized, out _));
 
-        normalized.Should().Be(new AddActivityEntryRequest("blog", "My post", "https://example.dev/a", new DateOnly(2026, 10, 1), null));
+        Assert.Equal(new AddActivityEntryRequest("blog", "My post", "https://example.dev/a", new DateOnly(2026, 10, 1), null), normalized);
     }
 
     [Theory]
@@ -180,9 +178,9 @@ public class ProfileActivityEntryTests : IDisposable
     {
         var request = new AddActivityEntryRequest(kind, title, url, date == null ? null : DateOnly.Parse(date), null);
 
-        ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out _, out var error).Should().BeFalse();
+        Assert.False(ProfileActivityEntry.TryNormalize(request, new DateOnly(2026, 11, 9), out _, out var error));
 
-        error.Should().NotBeNullOrWhiteSpace();
+        Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
     [Fact]
@@ -190,8 +188,8 @@ public class ProfileActivityEntryTests : IDisposable
     {
         var today = new DateOnly(2026, 11, 9);
 
-        ProfileActivityEntry.TryNormalize(Entry() with { Title = new string('a', ProfileActivityEntry.MaxTitleLength + 1) }, today, out _, out _).Should().BeFalse();
-        ProfileActivityEntry.TryNormalize(Entry() with { Description = new string('a', ProfileActivityEntry.MaxDescriptionLength + 1) }, today, out _, out _).Should().BeFalse();
+        Assert.False(ProfileActivityEntry.TryNormalize(Entry() with { Title = new string('a', ProfileActivityEntry.MaxTitleLength + 1) }, today, out _, out _));
+        Assert.False(ProfileActivityEntry.TryNormalize(Entry() with { Description = new string('a', ProfileActivityEntry.MaxDescriptionLength + 1) }, today, out _, out _));
     }
 
     // ---- add ----
@@ -201,16 +199,16 @@ public class ProfileActivityEntryTests : IDisposable
     {
         await CreateProfileAsync();
         // Loaded once, so a stale cached copy would show if adding didn't clear it.
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Empty((await ProfileAsync()).BlogPosts);
 
         var added = Added(await CreateController().Add(Form(Entry())));
 
-        added.State.Should().Be("Verified");
-        added.KindLabel.Should().Be("Blog post");
-        var post = (await ProfileAsync()).BlogPosts.Should().ContainSingle().Subject;
-        post.Title.Should().Be("My post");
-        post.Url.Should().Be(Link);
-        post.ActivityId.Should().Be(ProfileActivityEntry.ActivityId(added.Id));
+        Assert.Equal("Verified", added.State);
+        Assert.Equal("Blog post", added.KindLabel);
+        var post = Assert.Single((await ProfileAsync()).BlogPosts);
+        Assert.Equal("My post", post.Title);
+        Assert.Equal(Link, post.Url);
+        Assert.Equal(ProfileActivityEntry.ActivityId(added.Id), post.ActivityId);
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.Is<ActivityEntryRecord>(e => e.Url == Link && e.Id == added.Id), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -220,9 +218,9 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController(inEarlyAccess: false);
 
-        (await controller.Add(Form(Entry()))).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await controller.Get()).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await controller.Update(1, EditForm(Entry()))).Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Add(Form(Entry()))).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Get()).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Update(1, EditForm(Entry()))).StatusCode);
     }
 
     [Fact]
@@ -231,9 +229,9 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController();
 
-        (await controller.Add(Form(Entry("http://example.dev/a")))).Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(await controller.Add(Form(Entry("http://example.dev/a"))));
 
-        (await MineAsync(controller)).Should().BeEmpty();
+        Assert.Empty(await MineAsync(controller));
     }
 
     [Fact]
@@ -244,15 +242,15 @@ public class ProfileActivityEntryTests : IDisposable
         Added(await controller.Add(Form(Entry())));
 
         var again = await controller.Add(Form(Entry(Link.ToUpperInvariant().Replace("HTTPS", "https"))));
-        again.Should().BeOfType<ConflictObjectResult>();
-        Error(again).Should().Be("You've already added that link.");
+        Assert.IsType<ConflictObjectResult>(again);
+        Assert.Equal("You've already added that link.", Error(again));
 
         for (var i = 1; i <= 25; i++)
         {
             Added(await controller.Add(Form(Entry($"https://example.dev/post-{i}"))));
         }
 
-        (await MineAsync(controller)).Should().HaveCount(26);
+        Assert.Equal(26, (await MineAsync(controller)).Count);
     }
 
     [Fact]
@@ -265,7 +263,7 @@ public class ProfileActivityEntryTests : IDisposable
 
         Added(await CreateController().Add(Form(Entry())));
 
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle();
+        Assert.Single((await ProfileAsync()).BlogPosts);
     }
 
     // ---- withdraw ----
@@ -275,7 +273,7 @@ public class ProfileActivityEntryTests : IDisposable
     {
         await CreateProfileAsync();
 
-        (await CreateController().Withdraw(9999)).Should().BeOfType<NotFoundObjectResult>();
+        Assert.IsType<NotFoundObjectResult>(await CreateController().Withdraw(9999));
     }
 
     [Fact]
@@ -284,14 +282,14 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController();
         var added = Added(await controller.Add(Form(Entry())));
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle();
+        Assert.Single((await ProfileAsync()).BlogPosts);
 
-        (await controller.Withdraw(added.Id)).Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(await controller.Withdraw(added.Id));
 
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
-        (await MineAsync(controller)).Should().BeEmpty();
+        Assert.Empty((await ProfileAsync()).BlogPosts);
+        Assert.Empty(await MineAsync(controller));
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(Handle, Link, It.IsAny<CancellationToken>()), Times.Once);
-        (await _activityEntryService.VerifyAsync(added.Id, null, "Moderator")).Should().BeNull();
+        Assert.Null(await _activityEntryService.VerifyAsync(added.Id, null, "Moderator"));
         // A link the member withdrew themselves can be added again.
         Added(await controller.Add(Form(Entry())));
     }
@@ -308,10 +306,12 @@ public class ProfileActivityEntryTests : IDisposable
 
         var profile = await ProfileAsync();
 
-        profile.Videos.Should().ContainSingle().Which.Url.Should().Be("https://example.dev/v");
-        profile.Packages.Should().ContainSingle().Which.Url.Should().Be("https://example.dev/p");
-        ProfileDisplay.ActivityItems(profile).Select(i => i.ActivityId)
-            .Should().BeEquivalentTo(ProfileActivityEntry.ActivityId(video.Id), ProfileActivityEntry.ActivityId(package.Id));
+        Assert.Equal("https://example.dev/v", Assert.Single(profile.Videos).Url);
+        Assert.Equal("https://example.dev/p", Assert.Single(profile.Packages).Url);
+        Assert.Equivalent(
+            new[] { ProfileActivityEntry.ActivityId(video.Id), ProfileActivityEntry.ActivityId(package.Id) },
+            ProfileDisplay.ActivityItems(profile).Select(i => i.ActivityId),
+            strict: true);
     }
 
     [Fact]
@@ -320,11 +320,11 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var added = Added(await CreateController().Add(Form(Entry("https://example.dev/e", "event"))));
 
-        var meetup = (await ProfileAsync()).Meetups.Should().ContainSingle().Subject;
+        var meetup = Assert.Single((await ProfileAsync()).Meetups);
 
-        meetup.EventName.Should().Be("My post");
-        meetup.Url.Should().Be("https://example.dev/e");
-        meetup.ActivityId.Should().Be(ProfileActivityEntry.ActivityId(added.Id));
+        Assert.Equal("My post", meetup.EventName);
+        Assert.Equal("https://example.dev/e", meetup.Url);
+        Assert.Equal(ProfileActivityEntry.ActivityId(added.Id), meetup.ActivityId);
     }
 
     [Theory]
@@ -339,14 +339,13 @@ public class ProfileActivityEntryTests : IDisposable
 
         var profile = await ProfileAsync();
 
-        var activity = profile.OtherActivities.Should().ContainSingle().Subject;
-        activity.Kind.Should().Be(label);
-        ProfileDisplay.ActivityItems(profile).Should().ContainSingle(i => i.Group == PlatformActivityGroups.Other)
-            .Which.Source.Should().Be(label);
-        ProfileDisplay.Apply(profile with
+        var activity = Assert.Single(profile.OtherActivities);
+        Assert.Equal(label, activity.Kind);
+        Assert.Equal(label, Assert.Single(ProfileDisplay.ActivityItems(profile), i => i.Group == PlatformActivityGroups.Other).Source);
+        Assert.Empty(ProfileDisplay.Apply(profile with
         {
             DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Other], [], []),
-        }).OtherActivities.Should().BeEmpty();
+        }).OtherActivities);
     }
 
     [Theory]
@@ -361,8 +360,9 @@ public class ProfileActivityEntryTests : IDisposable
         var added = Added(await CreateController().Add(Form(Entry("https://example.dev/f", kind))));
         var record = (await _activityEntryService.ListForMemberAsync((await _store.GetByMemberKeyAsync(_memberKey))!.Id)).Single();
 
-        ProfileActivityEntry.FeaturedItem(record).Should().Be(
-            ProfileDisplay.ActivityItems(await ProfileAsync()).Single(i => i.ActivityId == ProfileActivityEntry.ActivityId(added.Id)));
+        Assert.Equal(
+            ProfileDisplay.ActivityItems(await ProfileAsync()).Single(i => i.ActivityId == ProfileActivityEntry.ActivityId(added.Id)),
+            ProfileActivityEntry.FeaturedItem(record));
     }
 
     [Fact]
@@ -380,7 +380,7 @@ public class ProfileActivityEntryTests : IDisposable
             .Setup(c => c.GetActivitiesAsync("platform-1", It.Is<string>(g => g != PlatformActivityGroups.Blog), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([]);
 
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle().Which.ActivityId.Should().Be("b1");
+        Assert.Equal("b1", Assert.Single((await ProfileAsync()).BlogPosts).ActivityId);
     }
 
     // ---- moderators remove and restore ----
@@ -391,16 +391,16 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController();
         var added = Added(await controller.Add(Form(Entry())));
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle();
+        Assert.Single((await ProfileAsync()).BlogPosts);
 
         var removed = await _activityEntryService.RejectAsync(added.Id, "That page isn't yours.", Guid.NewGuid(), "Moderator");
 
-        removed!.State.Should().Be(ActivityEntryState.Rejected);
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Equal(ActivityEntryState.Rejected, removed!.State);
+        Assert.Empty((await ProfileAsync()).BlogPosts);
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(Handle, Link, It.IsAny<CancellationToken>()), Times.Once);
         var mine = (await MineAsync(controller)).Single();
-        mine.State.Should().Be("Rejected");
-        mine.RejectionReason.Should().Be("That page isn't yours.");
+        Assert.Equal("Rejected", mine.State);
+        Assert.Equal("That page isn't yours.", mine.RejectionReason);
     }
 
     [Fact]
@@ -409,17 +409,17 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController();
         var added = Added(await controller.Add(Form(Entry())));
-        (await _activityEntryService.VerifyAsync(added.Id, null, "Moderator")).Should().BeNull();
+        Assert.Null(await _activityEntryService.VerifyAsync(added.Id, null, "Moderator"));
 
         await _activityEntryService.RejectAsync(added.Id, "No.", null, "Moderator");
-        (await _activityEntryService.RejectAsync(added.Id, "Again.", null, "Moderator")).Should().BeNull();
+        Assert.Null(await _activityEntryService.RejectAsync(added.Id, "Again.", null, "Moderator"));
 
         await _activityEntryService.VerifyAsync(added.Id, null, "Moderator");
-        (await _activityEntryService.VerifyAsync(added.Id, null, "Moderator")).Should().BeNull();
+        Assert.Null(await _activityEntryService.VerifyAsync(added.Id, null, "Moderator"));
 
         await controller.Withdraw(added.Id);
-        (await _activityEntryService.VerifyAsync(added.Id, null, "Moderator")).Should().BeNull();
-        (await _activityEntryService.RejectAsync(added.Id, "Too late.", null, "Moderator")).Should().BeNull();
+        Assert.Null(await _activityEntryService.VerifyAsync(added.Id, null, "Moderator"));
+        Assert.Null(await _activityEntryService.RejectAsync(added.Id, "Too late.", null, "Moderator"));
     }
 
     [Fact]
@@ -431,10 +431,10 @@ public class ProfileActivityEntryTests : IDisposable
 
         var restored = await _activityEntryService.VerifyAsync(added.Id, Guid.NewGuid(), "Other moderator");
 
-        restored!.State.Should().Be(ActivityEntryState.Verified);
-        restored.RejectionReason.Should().BeNull();
-        restored.DecidedByUserName.Should().Be("Other moderator");
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle();
+        Assert.Equal(ActivityEntryState.Verified, restored!.State);
+        Assert.Null(restored.RejectionReason);
+        Assert.Equal("Other moderator", restored.DecidedByUserName);
+        Assert.Single((await ProfileAsync()).BlogPosts);
         // Once when added, once when restored.
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.IsAny<ActivityEntryRecord>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
@@ -448,16 +448,16 @@ public class ProfileActivityEntryTests : IDisposable
         await _activityEntryService.RejectAsync(added.Id, "Spam.", null, "Moderator");
 
         var readded = await controller.Add(Form(Entry()));
-        readded.Should().BeOfType<ConflictObjectResult>();
-        Error(readded).Should().Contain("moderator removed that link");
+        Assert.IsType<ConflictObjectResult>(readded);
+        Assert.Contains("moderator removed that link", Error(readded));
 
-        (await controller.Withdraw(added.Id)).Should().BeOfType<NoContentResult>();
-        (await MineAsync(controller)).Should().BeEmpty();
+        Assert.IsType<NoContentResult>(await controller.Withdraw(added.Id));
+        Assert.Empty(await MineAsync(controller));
         // No "removed" call: it had already stopped showing.
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(Handle, Link, It.IsAny<CancellationToken>()), Times.Once);
 
-        (await controller.Add(Form(Entry()))).Should().BeOfType<ConflictObjectResult>();
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.IsType<ConflictObjectResult>(await controller.Add(Form(Entry())));
+        Assert.Empty((await ProfileAsync()).BlogPosts);
     }
 
     [Fact]
@@ -468,11 +468,11 @@ public class ProfileActivityEntryTests : IDisposable
         var activityId = ProfileActivityEntry.ActivityId(added.Id);
         var item = ProfileDisplay.ActivityItems(await ProfileAsync()).Single(i => i.ActivityId == activityId);
         await _store.SetDisplayChoicesAsync(_memberKey, new ProfileDisplayChoices([], [], [new ProfilePin(activityId, "Proud", item)]));
-        ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems.Should().ContainSingle();
+        Assert.Single(ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems);
 
         await _activityEntryService.RejectAsync(added.Id, "Spam.", null, "Moderator");
 
-        ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems.Should().BeEmpty();
+        Assert.Empty(ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems);
     }
 
     // ---- legacy entries still waiting ----
@@ -483,14 +483,14 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var id = await AddLegacyWaitingEntryAsync();
 
-        (await MineAsync(CreateController())).Should().ContainSingle().Which.State.Should().Be("Pending");
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
-        (await _activityEntryService.ListAsync(ActivityEntryState.Pending, 0, 10)).Items.Should().ContainSingle(e => e.Id == id);
+        Assert.Equal("Pending", Assert.Single(await MineAsync(CreateController())).State);
+        Assert.Empty((await ProfileAsync()).BlogPosts);
+        Assert.Single((await _activityEntryService.ListAsync(ActivityEntryState.Pending, 0, 10)).Items, e => e.Id == id);
 
         var shown = await _activityEntryService.VerifyAsync(id, null, "Moderator");
 
-        shown!.State.Should().Be(ActivityEntryState.Verified);
-        (await ProfileAsync()).BlogPosts.Should().ContainSingle();
+        Assert.Equal(ActivityEntryState.Verified, shown!.State);
+        Assert.Single((await ProfileAsync()).BlogPosts);
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.Is<ActivityEntryRecord>(e => e.Id == id), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -504,12 +504,12 @@ public class ProfileActivityEntryTests : IDisposable
         var removed = await AddLegacyWaitingEntryAsync("https://example.dev/c");
 
         var after = Added(await controller.Update(edited, EditForm(Entry("https://example.dev/a") with { Title = "Better title" })));
-        (await controller.Withdraw(withdrawn)).Should().BeOfType<NoContentResult>();
-        (await _activityEntryService.RejectAsync(removed, "No.", null, "Moderator")).Should().NotBeNull();
+        Assert.IsType<NoContentResult>(await controller.Withdraw(withdrawn));
+        Assert.NotNull(await _activityEntryService.RejectAsync(removed, "No.", null, "Moderator"));
 
-        after.State.Should().Be("Pending");
-        after.Title.Should().Be("Better title");
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Equal("Pending", after.State);
+        Assert.Equal("Better title", after.Title);
+        Assert.Empty((await ProfileAsync()).BlogPosts);
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(It.IsAny<string>(), It.IsAny<ActivityEntryRecord>(), It.IsAny<CancellationToken>()), Times.Never);
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -522,16 +522,16 @@ public class ProfileActivityEntryTests : IDisposable
         await CreateProfileAsync();
         var controller = CreateController();
         var added = Added(await controller.Add(Form(Entry())));
-        (await ProfileAsync()).BlogPosts.Single().Title.Should().Be("My post");
+        Assert.Equal("My post", (await ProfileAsync()).BlogPosts.Single().Title);
 
         var edited = Added(await controller.Update(added.Id, EditForm(Entry() with { Title = "My better post", Description = "Now with words." })));
 
-        edited.Id.Should().Be(added.Id);
-        edited.State.Should().Be("Verified");
-        edited.Title.Should().Be("My better post");
-        var post = (await ProfileAsync()).BlogPosts.Should().ContainSingle().Subject;
-        post.Title.Should().Be("My better post");
-        post.ActivityId.Should().Be(ProfileActivityEntry.ActivityId(added.Id));
+        Assert.Equal(added.Id, edited.Id);
+        Assert.Equal("Verified", edited.State);
+        Assert.Equal("My better post", edited.Title);
+        var post = Assert.Single((await ProfileAsync()).BlogPosts);
+        Assert.Equal("My better post", post.Title);
+        Assert.Equal(ProfileActivityEntry.ActivityId(added.Id), post.ActivityId);
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.Is<ActivityEntryRecord>(e => e.Title == "My better post"), It.IsAny<CancellationToken>()), Times.Once);
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -547,7 +547,7 @@ public class ProfileActivityEntryTests : IDisposable
 
         _syncClient.Verify(c => c.NotifyActivityRemovedAsync(Handle, Link, It.IsAny<CancellationToken>()), Times.Once);
         _syncClient.Verify(c => c.NotifyActivityVerifiedAsync(Handle, It.Is<ActivityEntryRecord>(e => e.Url == "https://example.dev/moved"), It.IsAny<CancellationToken>()), Times.Once);
-        (await ProfileAsync()).BlogPosts.Single().Url.Should().Be("https://example.dev/moved");
+        Assert.Equal("https://example.dev/moved", (await ProfileAsync()).BlogPosts.Single().Url);
     }
 
     [Fact]
@@ -560,8 +560,8 @@ public class ProfileActivityEntryTests : IDisposable
         Added(await controller.Update(added.Id, EditForm(Entry(kind: "videos"))));
 
         var profile = await ProfileAsync();
-        profile.BlogPosts.Should().BeEmpty();
-        profile.Videos.Should().ContainSingle().Which.ActivityId.Should().Be(ProfileActivityEntry.ActivityId(added.Id));
+        Assert.Empty(profile.BlogPosts);
+        Assert.Equal(ProfileActivityEntry.ActivityId(added.Id), Assert.Single(profile.Videos).ActivityId);
     }
 
     [Fact]
@@ -573,8 +573,8 @@ public class ProfileActivityEntryTests : IDisposable
         var second = Added(await controller.Add(Form(Entry("https://example.dev/second"))));
 
         var taken = await controller.Update(second.Id, EditForm(Entry(Link)));
-        taken.Should().BeOfType<ConflictObjectResult>();
-        Error(taken).Should().Be("You've already added that link.");
+        Assert.IsType<ConflictObjectResult>(taken);
+        Assert.Equal("You've already added that link.", Error(taken));
 
         Added(await controller.Update(first.Id, EditForm(Entry(Link.Replace("my-post", "MY-POST")))));
         Added(await controller.Update(second.Id, EditForm(Entry("https://example.dev/second"))));
@@ -590,7 +590,7 @@ public class ProfileActivityEntryTests : IDisposable
         await _activityEntryService.RejectAsync(spam.Id, "Spam.", null, "Moderator");
         await controller.Withdraw(spam.Id);
 
-        (await controller.Update(other.Id, EditForm(Entry("https://example.dev/spam")))).Should().BeOfType<ConflictObjectResult>();
+        Assert.IsType<ConflictObjectResult>(await controller.Update(other.Id, EditForm(Entry("https://example.dev/spam"))));
     }
 
     [Fact]
@@ -603,12 +603,12 @@ public class ProfileActivityEntryTests : IDisposable
 
         var result = await controller.Update(added.Id, EditForm(Entry() with { Title = "Totally different" }));
 
-        result.Should().BeOfType<ConflictObjectResult>();
-        Error(result).Should().Contain("A moderator removed this entry");
+        Assert.IsType<ConflictObjectResult>(result);
+        Assert.Contains("A moderator removed this entry", Error(result));
         var mine = (await MineAsync(controller)).Single();
-        mine.State.Should().Be("Rejected");
-        mine.Title.Should().Be("My post");
-        (await ProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Equal("Rejected", mine.State);
+        Assert.Equal("My post", mine.Title);
+        Assert.Empty((await ProfileAsync()).BlogPosts);
     }
 
     [Fact]
@@ -619,8 +619,8 @@ public class ProfileActivityEntryTests : IDisposable
         var added = Added(await controller.Add(Form(Entry())));
         await controller.Withdraw(added.Id);
 
-        (await controller.Update(added.Id, EditForm(Entry()))).Should().BeOfType<NotFoundObjectResult>();
-        (await controller.Update(9999, EditForm(Entry()))).Should().BeOfType<NotFoundObjectResult>();
+        Assert.IsType<NotFoundObjectResult>(await controller.Update(added.Id, EditForm(Entry())));
+        Assert.IsType<NotFoundObjectResult>(await controller.Update(9999, EditForm(Entry())));
     }
 
     [Fact]
@@ -630,10 +630,10 @@ public class ProfileActivityEntryTests : IDisposable
         var controller = CreateController();
         var added = Added(await controller.Add(Form(Entry())));
 
-        (await controller.Update(added.Id, EditForm(Entry("http://example.dev/a")))).Should().BeOfType<BadRequestObjectResult>();
-        (await controller.Update(added.Id, EditForm(Entry() with { Date = new DateOnly(2999, 1, 1) }))).Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(await controller.Update(added.Id, EditForm(Entry("http://example.dev/a"))));
+        Assert.IsType<BadRequestObjectResult>(await controller.Update(added.Id, EditForm(Entry() with { Date = new DateOnly(2999, 1, 1) })));
 
-        (await MineAsync(controller)).Single().Url.Should().Be(Link);
+        Assert.Equal(Link, (await MineAsync(controller)).Single().Url);
     }
 
     [Fact]
@@ -649,12 +649,12 @@ public class ProfileActivityEntryTests : IDisposable
         Added(await controller.Update(added.Id, EditForm(Entry("https://example.dev/talk", "talk") with { Title = "Renamed" })));
 
         var pin = (await _provider.GetProfileAsync(Handle, includeHidden: true))!.DisplayChoices.Pins.Single();
-        pin.ActivityId.Should().Be(activityId);
-        pin.Reason.Should().Be("Proud");
-        pin.Snapshot!.Title.Should().Be("Renamed");
-        pin.Snapshot.Url.Should().Be("https://example.dev/talk");
-        pin.Snapshot.Group.Should().Be(PlatformActivityGroups.Other);
-        pin.Snapshot.Source.Should().Be("Talk");
-        ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems.Single().Title.Should().Be("Renamed");
+        Assert.Equal(activityId, pin.ActivityId);
+        Assert.Equal("Proud", pin.Reason);
+        Assert.Equal("Renamed", pin.Snapshot!.Title);
+        Assert.Equal("https://example.dev/talk", pin.Snapshot.Url);
+        Assert.Equal(PlatformActivityGroups.Other, pin.Snapshot.Group);
+        Assert.Equal("Talk", pin.Snapshot.Source);
+        Assert.Equal("Renamed", ProfileDisplay.Apply(await ProfileAsync()).FeaturedItems.Single().Title);
     }
 }

@@ -110,7 +110,7 @@ Components on the public site are **Lit 3.x** web components — [Lit](https://l
 
 - Component file naming is `*.element.ts` (e.g. `dc-slider.element.ts`). The `dc-` prefix is a project naming convention with no special meaning.
 - Tests are colocated as `*.test.ts` next to the file they cover.
-- [RxJS](https://rxjs.dev) (Observable streams) is used where reactive composition of async data helps; [Zod](https://zod.dev) is used at API boundaries for runtime validation of fetched JSON.
+- [Zod](https://zod.dev) is used at API boundaries for runtime validation of fetched JSON.
 
 The smallest possible component:
 

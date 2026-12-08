@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Umbraco.Forms.Core;
@@ -64,8 +63,8 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var sut = Create();
 
-        sut.Id.Should().Be(new Guid("e93cf240-8336-4561-aab0-6b6ceda07775"), "a changed id orphans every form the workflow is attached to");
-        sut.Name.Should().Be("Subscribe to ActiveCampaign");
+        Assert.Equal(new Guid("e93cf240-8336-4561-aab0-6b6ceda07775"), sut.Id); // a changed id orphans every form the workflow is attached to
+        Assert.Equal("Subscribe to ActiveCampaign", sut.Name);
     }
 
     [Fact]
@@ -75,27 +74,27 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().HaveCount(2);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(2, _handler.Requests.Count);
 
         var sync = _handler.Requests[0];
-        sync.Method.Should().Be(HttpMethod.Post);
-        sync.Uri.Should().Be(new Uri("https://example.api-us1.com/api/3/contact/sync"));
-        sync.ApiToken.Should().Be(TestHelpers.ApiKey);
-        sync.ContentType.Should().Be("application/json");
+        Assert.Equal(HttpMethod.Post, sync.Method);
+        Assert.Equal(new Uri("https://example.api-us1.com/api/3/contact/sync"), sync.Uri);
+        Assert.Equal(TestHelpers.ApiKey, sync.ApiToken);
+        Assert.Equal("application/json", sync.ContentType);
         var contact = JsonDocument.Parse(sync.Body!).RootElement.GetProperty("contact");
-        contact.GetProperty("email").GetString().Should().Be("jane@example.com");
-        contact.GetProperty("firstName").GetString().Should().Be("Jane");
-        contact.GetProperty("lastName").GetString().Should().Be("Doe");
+        Assert.Equal("jane@example.com", contact.GetProperty("email").GetString());
+        Assert.Equal("Jane", contact.GetProperty("firstName").GetString());
+        Assert.Equal("Doe", contact.GetProperty("lastName").GetString());
 
         var list = _handler.Requests[1];
-        list.Method.Should().Be(HttpMethod.Post);
-        list.Uri.Should().Be(new Uri("https://example.api-us1.com/api/3/contactLists"));
-        list.ApiToken.Should().Be(TestHelpers.ApiKey);
+        Assert.Equal(HttpMethod.Post, list.Method);
+        Assert.Equal(new Uri("https://example.api-us1.com/api/3/contactLists"), list.Uri);
+        Assert.Equal(TestHelpers.ApiKey, list.ApiToken);
         var contactList = JsonDocument.Parse(list.Body!).RootElement.GetProperty("contactList");
-        contactList.GetProperty("list").GetInt64().Should().Be(7);
-        contactList.GetProperty("contact").GetInt64().Should().Be(113, "the id comes from the contact/sync response");
-        contactList.GetProperty("status").GetInt32().Should().Be(1);
+        Assert.Equal(7, contactList.GetProperty("list").GetInt64());
+        Assert.Equal(113, contactList.GetProperty("contact").GetInt64()); // the id comes from the contact/sync response
+        Assert.Equal(1, contactList.GetProperty("status").GetInt32());
     }
 
     [Theory]
@@ -108,9 +107,13 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         await Create(baseUrl: baseUrl).ExecuteAsync(Context(ValidRecord()));
 
-        _handler.Requests.Select(r => r.Uri.ToString()).Should().Equal(
-            "https://example.api-us1.com/api/3/contact/sync",
-            "https://example.api-us1.com/api/3/contactLists");
+        Assert.Equal(
+            new[]
+            {
+                "https://example.api-us1.com/api/3/contact/sync",
+                "https://example.api-us1.com/api/3/contactLists",
+            },
+            _handler.Requests.Select(r => r.Uri.ToString()));
     }
 
     [Fact]
@@ -122,8 +125,8 @@ public class SubscribeToActiveCampaignWorkflowTests
         await sut.ExecuteAsync(Context(ValidRecord(v => v["firstName"] = "  ")));
 
         var contact = JsonDocument.Parse(_handler.Requests[0].Body!).RootElement.GetProperty("contact");
-        contact.TryGetProperty("firstName", out _).Should().BeFalse();
-        contact.TryGetProperty("lastName", out _).Should().BeFalse();
+        Assert.False(contact.TryGetProperty("firstName", out _));
+        Assert.False(contact.TryGetProperty("lastName", out _));
     }
 
     [Fact]
@@ -133,9 +136,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        JsonDocument.Parse(_handler.Requests[1].Body!).RootElement
-            .GetProperty("contactList").GetProperty("contact").GetInt64().Should().Be(113);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(113, JsonDocument.Parse(_handler.Requests[1].Body!).RootElement
+            .GetProperty("contactList").GetProperty("contact").GetInt64());
     }
 
     [Fact]
@@ -143,9 +146,9 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var status = await Create().ExecuteAsync(Context(ValidRecord(v => v.Remove("email"))));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("email"));
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("email"));
     }
 
     [Theory]
@@ -157,10 +160,10 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var status = await Create().ExecuteAsync(Context(ValidRecord(v => v["email"] = email)));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning);
-        _logger.Entries.Should().NotContain(e => e.Message.Contains(email), "the address is personal data and is never logged");
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning);
+        Assert.DoesNotContain(_logger.Entries, e => e.Message.Contains(email)); // the address is personal data and is never logged
     }
 
     [Theory]
@@ -172,9 +175,9 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var status = await Create().ExecuteAsync(Context(ValidRecord(v => v["newsletterConsent"] = consent)));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed, "declining is the submitter's choice, not a failed entry");
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Information && e.Message.Contains("not ticked"));
+        Assert.Equal(WorkflowExecutionStatus.Completed, status); // declining is the submitter's choice, not a failed entry
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("not ticked"));
     }
 
     [Fact]
@@ -182,8 +185,8 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var status = await Create().ExecuteAsync(Context(ValidRecord(v => v.Remove("newsletterConsent"))));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().BeEmpty();
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Empty(_handler.Requests);
     }
 
     [Theory]
@@ -197,8 +200,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord(v => v["newsletterConsent"] = consent)));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().HaveCount(2);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(2, _handler.Requests.Count);
     }
 
     [Fact]
@@ -209,9 +212,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("newsletterConsnet"));
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("newsletterConsnet"));
     }
 
     [Fact]
@@ -222,8 +225,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord(v => v["newsletterConsent"] = false)));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().HaveCount(2);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(2, _handler.Requests.Count);
     }
 
     [Fact]
@@ -235,7 +238,7 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
     }
 
     [Fact]
@@ -245,9 +248,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().ContainSingle("contactLists must not be called without a contact id");
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Single(_handler.Requests); // contactLists must not be called without a contact id
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error
             && e.Message.Contains("422") && e.Message.Contains("Email address is invalid") && e.Message.Contains("contact/sync"));
     }
 
@@ -259,9 +262,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().HaveCount(2);
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Equal(2, _handler.Requests.Count);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error
             && e.Message.Contains("404") && e.Message.Contains("No Result found") && e.Message.Contains("contactLists"));
     }
 
@@ -277,9 +280,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(context);
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().ContainSingle();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error);
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Single(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error);
     }
 
     [Fact]
@@ -291,9 +294,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(context);
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        context.Exception.Should().BeSameAs(timeout, "Forms raises it on WorkflowExecutionFailedNotification");
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error);
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Same(timeout, context.Exception); // Forms raises it on WorkflowExecutionFailedNotification
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error);
     }
 
     [Fact]
@@ -303,8 +306,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await Create().ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error && e.Message.Contains("Connection refused"));
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("Connection refused"));
     }
 
     [Theory]
@@ -318,15 +321,15 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error && e.Message.Contains("not configured"));
-        sut.GetConfigurationErrors().Should().ContainSingle();
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("not configured"));
+        Assert.Single(sut.GetConfigurationErrors());
     }
 
     [Fact]
     public void A_configured_workflow_reports_no_configuration_errors() =>
-        Create().GetConfigurationErrors().Should().BeEmpty();
+        Assert.Empty(Create().GetConfigurationErrors());
 
     [Fact]
     public async Task The_api_key_never_appears_in_the_log_even_when_the_response_echoes_it()
@@ -346,9 +349,9 @@ public class SubscribeToActiveCampaignWorkflowTests
         _handler.Throw(new HttpRequestException("boom"));
         await Create().ExecuteAsync(Context(ValidRecord()));
 
-        _logger.Entries.Should().NotBeEmpty();
-        _logger.Entries.Should().NotContain(e => e.Message.Contains(TestHelpers.ApiKey));
-        _logger.Entries.Should().Contain(e => e.Message.Contains("[redacted]"));
+        Assert.NotEmpty(_logger.Entries);
+        Assert.DoesNotContain(_logger.Entries, e => e.Message.Contains(TestHelpers.ApiKey));
+        Assert.Contains(_logger.Entries, e => e.Message.Contains("[redacted]"));
     }
 
     [Theory]
@@ -362,22 +365,22 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var sut = Create(configure: w => w.ListId = listId);
 
-        sut.ValidateSettings().Should().ContainSingle().Which.Message.Should().Contain("List ID");
+        Assert.Contains("List ID", Assert.Single(sut.ValidateSettings()).Message);
     }
 
     [Theory]
     [InlineData("7")]
     [InlineData(" 12 ")]
     public void ValidateSettings_accepts_a_numeric_list_id(string listId) =>
-        Create(configure: w => w.ListId = listId).ValidateSettings().Should().BeEmpty();
+        Assert.Empty(Create(configure: w => w.ListId = listId).ValidateSettings());
 
     [Fact]
     public async Task An_invalid_list_id_that_slipped_past_validation_fails_without_calling_out()
     {
         var status = await Create(configure: w => w.ListId = "").ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
     }
 
     [Fact]
@@ -389,23 +392,28 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Select(r => r.Uri.ToString()).Should().Equal(
-            "https://example.api-us1.com/api/3/contact/sync",
-            "https://example.api-us1.com/api/3/contactLists",
-            "https://example.api-us1.com/api/3/contactTags",
-            "https://example.api-us1.com/api/3/contactTags");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(
+            new[]
+            {
+                "https://example.api-us1.com/api/3/contact/sync",
+                "https://example.api-us1.com/api/3/contactLists",
+                "https://example.api-us1.com/api/3/contactTags",
+                "https://example.api-us1.com/api/3/contactTags",
+            },
+            _handler.Requests.Select(r => r.Uri.ToString()));
 
         var tags = _handler.Requests.Skip(2).ToList();
-        tags.Should().AllSatisfy(r =>
+        Assert.NotEmpty(tags);
+        Assert.All(tags, r =>
         {
-            r.Method.Should().Be(HttpMethod.Post);
-            r.ApiToken.Should().Be(TestHelpers.ApiKey);
-            r.ContentType.Should().Be("application/json");
+            Assert.Equal(HttpMethod.Post, r.Method);
+            Assert.Equal(TestHelpers.ApiKey, r.ApiToken);
+            Assert.Equal("application/json", r.ContentType);
         });
         var bodies = tags.Select(r => JsonDocument.Parse(r.Body!).RootElement.GetProperty("contactTag")).ToList();
-        bodies.Select(b => b.GetProperty("contact").GetInt64()).Should().Equal([113L, 113L], "the id comes from the contact/sync response");
-        bodies.Select(b => b.GetProperty("tag").GetInt64()).Should().Equal(12L, 34L);
+        Assert.Equal(new[] { 113L, 113L }, bodies.Select(b => b.GetProperty("contact").GetInt64())); // the id comes from the contact/sync response
+        Assert.Equal(new[] { 12L, 34L }, bodies.Select(b => b.GetProperty("tag").GetInt64()));
     }
 
     [Fact]
@@ -417,10 +425,11 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Skip(2)
-            .Select(r => JsonDocument.Parse(r.Body!).RootElement.GetProperty("contactTag").GetProperty("tag").GetInt64())
-            .Should().Equal(34L, 12L);
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(
+            new[] { 34L, 12L },
+            _handler.Requests.Skip(2)
+                .Select(r => JsonDocument.Parse(r.Body!).RootElement.GetProperty("contactTag").GetProperty("tag").GetInt64()));
     }
 
     [Theory]
@@ -433,9 +442,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().HaveCount(2);
-        _handler.Requests.Should().NotContain(r => r.Uri.AbsolutePath.EndsWith("contactTags"));
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Equal(2, _handler.Requests.Count);
+        Assert.DoesNotContain(_handler.Requests, r => r.Uri.AbsolutePath.EndsWith("contactTags"));
     }
 
     [Fact]
@@ -450,17 +459,17 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(context);
 
-        status.Should().Be(WorkflowExecutionStatus.Completed, "the contact is already subscribed");
-        context.Exception.Should().BeNull();
-        _handler.Requests.Should().HaveCount(5, "every tag is attempted");
-        _handler.Requests[4].Body.Should().Contain("56");
+        Assert.Equal(WorkflowExecutionStatus.Completed, status); // the contact is already subscribed
+        Assert.Null(context.Exception);
+        Assert.Equal(5, _handler.Requests.Count); // every tag is attempted
+        Assert.Contains("56", _handler.Requests[4].Body);
 
-        _logger.Entries.Should().NotContain(e => e.Level == LogLevel.Error);
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning
+        Assert.DoesNotContain(_logger.Entries, e => e.Level == LogLevel.Error);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning
             && e.Message.Contains("422") && e.Message.Contains("Tag not found") && e.Message.Contains("contactTags")
             && e.Message.Contains("12") && e.Message.Contains(TestHelpers.RecordId.ToString()) && e.Message.Contains("[redacted]"));
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("34") && e.Message.Contains("Timeout"));
-        _logger.Entries.Should().NotContain(e => e.Message.Contains(TestHelpers.ApiKey));
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("34") && e.Message.Contains("Timeout"));
+        Assert.DoesNotContain(_logger.Entries, e => e.Message.Contains(TestHelpers.ApiKey));
     }
 
     [Fact]
@@ -472,8 +481,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("Connection refused"));
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("Connection refused"));
     }
 
     [Fact]
@@ -485,9 +494,9 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().HaveCount(2);
-        _handler.Requests.Should().NotContain(r => r.Uri.AbsolutePath.EndsWith("contactTags"));
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Equal(2, _handler.Requests.Count);
+        Assert.DoesNotContain(_handler.Requests, r => r.Uri.AbsolutePath.EndsWith("contactTags"));
     }
 
     [Fact]
@@ -497,8 +506,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord(v => v["newsletterConsent"] = false)));
 
-        status.Should().Be(WorkflowExecutionStatus.Completed);
-        _handler.Requests.Should().BeEmpty();
+        Assert.Equal(WorkflowExecutionStatus.Completed, status);
+        Assert.Empty(_handler.Requests);
     }
 
     [Fact]
@@ -508,8 +517,8 @@ public class SubscribeToActiveCampaignWorkflowTests
 
         var status = await sut.ExecuteAsync(Context(ValidRecord(v => v.Remove("email"))));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
     }
 
     [Theory]
@@ -522,7 +531,9 @@ public class SubscribeToActiveCampaignWorkflowTests
     {
         var sut = Create(configure: w => w.TagIds = tagIds);
 
-        sut.ValidateSettings().Should().ContainSingle().Which.Message.Should().Contain("Tag IDs").And.Contain(named);
+        var message = Assert.Single(sut.ValidateSettings()).Message;
+        Assert.Contains("Tag IDs", message);
+        Assert.Contains(named, message);
     }
 
     [Theory]
@@ -530,15 +541,15 @@ public class SubscribeToActiveCampaignWorkflowTests
     [InlineData("12")]
     [InlineData(" 12 , 34, 12 ,")]
     public void ValidateSettings_accepts_blank_or_numeric_tag_ids(string tagIds) =>
-        Create(configure: w => w.TagIds = tagIds).ValidateSettings().Should().BeEmpty();
+        Assert.Empty(Create(configure: w => w.TagIds = tagIds).ValidateSettings());
 
     [Fact]
     public async Task Invalid_tag_ids_that_slipped_past_validation_fail_without_calling_out()
     {
         var status = await Create(configure: w => w.TagIds = "12, nope").ExecuteAsync(Context(ValidRecord()));
 
-        status.Should().Be(WorkflowExecutionStatus.Failed);
-        _handler.Requests.Should().BeEmpty();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Error && e.Message.Contains("Tag IDs"));
+        Assert.Equal(WorkflowExecutionStatus.Failed, status);
+        Assert.Empty(_handler.Requests);
+        Assert.Single(_logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("Tag IDs"));
     }
 }

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles.Models;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
 using Xunit;
@@ -13,7 +12,7 @@ public class ProfileHeroViewModelTests
     [Fact]
     public void Has_no_badges_unless_given_some()
     {
-        new ProfileHeroViewModel { Identity = Identity }.Badges.Should().BeEmpty();
+        Assert.Empty(new ProfileHeroViewModel { Identity = Identity }.Badges);
     }
 
     [Theory]
@@ -26,16 +25,14 @@ public class ProfileHeroViewModelTests
     {
         var badge = new ProfileBadge("Umbraco MVP", null, null, null, type);
 
-        ProfileHeroViewModel.BadgeKind(badge).Should().Be(kind);
-        ProfileHeroViewModel.BadgeTypeModifier(badge).Should().Be(modifier);
+        Assert.Equal(kind, ProfileHeroViewModel.BadgeKind(badge));
+        Assert.Equal(modifier, ProfileHeroViewModel.BadgeTypeModifier(badge));
     }
 
     [Fact]
     public void The_tooltip_has_the_kind_and_the_description()
     {
-        ProfileHeroViewModel.BadgeTitle(new ProfileBadge("Umbraco MVP", null, "An Umbraco MVP", null, "Gold"))
-            .Should().Be("Gold forum badge: An Umbraco MVP");
-        ProfileHeroViewModel.BadgeTitle(new ProfileBadge("Member", null, null, null, null))
-            .Should().Be("Forum badge");
+        Assert.Equal("Gold forum badge: An Umbraco MVP", ProfileHeroViewModel.BadgeTitle(new ProfileBadge("Umbraco MVP", null, "An Umbraco MVP", null, "Gold")));
+        Assert.Equal("Forum badge", ProfileHeroViewModel.BadgeTitle(new ProfileBadge("Member", null, null, null, null)));
     }
 }

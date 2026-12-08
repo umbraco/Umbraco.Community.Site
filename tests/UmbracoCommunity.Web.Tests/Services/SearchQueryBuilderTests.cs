@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Services;
 using Xunit;
 
@@ -12,13 +11,13 @@ public class SearchQueryBuilderTests
     [Fact]
     public void Terms_DropsFillerWordsAndPunctuation()
     {
-        SearchQueryBuilder.Terms("Who is SPEAKING at Codegarden?!").Should().Equal("speaking", "codegarden");
+        Assert.Equal(new[] { "speaking", "codegarden" }, SearchQueryBuilder.Terms("Who is SPEAKING at Codegarden?!"));
     }
 
     [Fact]
     public void Terms_FoldsAccents()
     {
-        SearchQueryBuilder.Terms("Café Ångström København Straße Ærø").Should().Equal("cafe", "angstrom", "kobenhavn", "strasse", "aero");
+        Assert.Equal(new[] { "cafe", "angstrom", "kobenhavn", "strasse", "aero" }, SearchQueryBuilder.Terms("Café Ångström København Straße Ærø"));
     }
 
     [Theory]
@@ -32,7 +31,7 @@ public class SearchQueryBuilderTests
     [InlineData("umbraco", "umbraco")]
     public void Root_StripsCommonEndings(string term, string expected)
     {
-        SearchQueryBuilder.Root(term).Should().Be(expected);
+        Assert.Equal(expected, SearchQueryBuilder.Root(term));
     }
 
     [Fact]
@@ -40,15 +39,16 @@ public class SearchQueryBuilderTests
     {
         var query = SearchQueryBuilder.Build("who is speaking", Fields, "nodeName", FuzzyFields);
 
-        query.Should().Be(
+        Assert.Equal(
             "nodeName:speaking^9 nodeName:speak*^4.5 nodeName:speaking~2^1.5 " +
-            "bodyText:speaking^3 bodyText:speak*^1.5");
+            "bodyText:speaking^3 bodyText:speak*^1.5",
+            query);
     }
 
     [Fact]
     public void Build_SkipsFuzzyForShortWords()
     {
-        SearchQueryBuilder.Build("mvp", Fields, "nodeName", FuzzyFields).Should().NotContain("~");
+        Assert.DoesNotContain("~", SearchQueryBuilder.Build("mvp", Fields, "nodeName", FuzzyFields));
     }
 
     [Theory]
@@ -57,6 +57,6 @@ public class SearchQueryBuilderTests
     [InlineData("?!")]
     public void Build_ReturnsNullWithoutSearchableWords(string query)
     {
-        SearchQueryBuilder.Build(query, Fields, "nodeName", FuzzyFields).Should().BeNull();
+        Assert.Null(SearchQueryBuilder.Build(query, Fields, "nodeName", FuzzyFields));
     }
 }

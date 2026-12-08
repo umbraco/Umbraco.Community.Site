@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core.Security;
@@ -49,8 +48,7 @@ public class ProfileAccessServiceTests
     public void CanSeeEnrichedSections_follows_the_decision_table(
         bool openToAll, bool isOwnProfile, bool isInEarlyAccess, bool expected)
     {
-        ProfileAccessService.CanSeeEnrichedSections(openToAll, isOwnProfile, isInEarlyAccess)
-            .Should().Be(expected);
+        Assert.Equal(expected, ProfileAccessService.CanSeeEnrichedSections(openToAll, isOwnProfile, isInEarlyAccess));
     }
 
     [Theory]
@@ -61,13 +59,13 @@ public class ProfileAccessServiceTests
     public void MemberArea_is_open_with_sign_in_switched_on_or_early_access(
         bool signInEnabled, bool isInEarlyAccess, bool expected)
     {
-        UmbracoCommunity.Web.Features.Members.MemberAreaAccess.IsOpen(signInEnabled, isInEarlyAccess).Should().Be(expected);
+        Assert.Equal(expected, UmbracoCommunity.Web.Features.Members.MemberAreaAccess.IsOpen(signInEnabled, isInEarlyAccess));
     }
 
     [Fact]
     public void Early_access_group_name_matches_the_backoffice_group()
     {
-        ProfileAccessService.EarlyAccessGroupName.Should().Be("Early access");
+        Assert.Equal("Early access", ProfileAccessService.EarlyAccessGroupName);
     }
 
     [Theory]
@@ -79,8 +77,8 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Profile.Should().BeSameAs(HiddenProfile);
-        viewable.IsHiddenPreview.Should().BeTrue();
+        Assert.Same(HiddenProfile, viewable.Profile);
+        Assert.True(viewable.IsHiddenPreview);
         provider.Verify(p => p.GetProfileAsync(Handle, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -93,7 +91,7 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Should().Be(ViewableProfile.None);
+        Assert.Equal(ViewableProfile.None, viewable);
         provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -108,8 +106,8 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Profile.Should().BeSameAs(HiddenProfile);
-        viewable.IsHiddenPreview.Should().BeFalse();
+        Assert.Same(HiddenProfile, viewable.Profile);
+        Assert.False(viewable.IsHiddenPreview);
     }
 
     [Fact]
@@ -123,7 +121,7 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Should().Be(ViewableProfile.None);
+        Assert.Equal(ViewableProfile.None, viewable);
     }
 
     [Theory]
@@ -143,7 +141,7 @@ public class ProfileAccessServiceTests
 
         var isInEarlyAccess = await service.IsCurrentMemberInEarlyAccessAsync();
 
-        isInEarlyAccess.Should().Be(expected);
+        Assert.Equal(expected, isInEarlyAccess);
         memberManager.Verify(
             m => m.IsMemberAuthorizedAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<int>>()),
             Times.Never);
@@ -156,7 +154,7 @@ public class ProfileAccessServiceTests
 
         var isInEarlyAccess = await service.IsCurrentMemberInEarlyAccessAsync();
 
-        isInEarlyAccess.Should().BeFalse();
+        Assert.False(isInEarlyAccess);
     }
 
     [Fact]
@@ -167,7 +165,7 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Should().Be(ViewableProfile.None);
+        Assert.Equal(ViewableProfile.None, viewable);
         provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -178,7 +176,7 @@ public class ProfileAccessServiceTests
 
         var access = await service.ResolveAsync(openToAll: false, Handle);
 
-        access.Should().Be(EnrichedSectionsAccess.None);
+        Assert.Equal(EnrichedSectionsAccess.None, access);
     }
 
     private static (ProfileAccessService Service, Mock<IProfileDataProvider> Provider) CreateService(string? signedInHandle)

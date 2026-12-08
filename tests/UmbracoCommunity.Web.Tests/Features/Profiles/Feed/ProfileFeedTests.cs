@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Feed;
 using UmbracoCommunity.Web.Features.Profiles.Models;
@@ -41,7 +40,7 @@ public class ProfileFeedTests
 
         var ids = ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId);
 
-        ids.Should().BeEquivalentTo("blog-1", "pkg-new", "pr-1", "cg-2026");
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026" }, ids, strict: true);
     }
 
     [Fact]
@@ -57,7 +56,7 @@ public class ProfileFeedTests
             ],
         };
 
-        ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId).Should().Equal("social-bsky");
+        Assert.Equal(new[] { "social-bsky" }, ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -65,8 +64,8 @@ public class ProfileFeedTests
     {
         var merged = new ProfileTimelineEntry(PlatformActivityGroups.Social, "social-1", "Hello", "https://bsky.app/post/1", null, Day, "bluesky, linkedin", null);
 
-        ProfileFeed.IsIncluded(merged).Should().BeFalse();
-        ProfileFeed.IsIncluded(merged with { Meta = "bluesky, mastodon" }).Should().BeTrue();
+        Assert.False(ProfileFeed.IsIncluded(merged));
+        Assert.True(ProfileFeed.IsIncluded(merged with { Meta = "bluesky, mastodon" }));
     }
 
     [Fact]
@@ -74,7 +73,7 @@ public class ProfileFeedTests
     {
         var entry = new ProfileTimelineEntry(PlatformActivityGroups.Blog, null, "A post", "https://blog.example/post", null, Day, null, null);
 
-        ProfileFeed.IsIncluded(entry).Should().BeFalse();
+        Assert.False(ProfileFeed.IsIncluded(entry));
     }
 
     // Visibility
@@ -85,11 +84,9 @@ public class ProfileFeedTests
         var item = Item("pr-1");
         var none = ProfileFeedMemberChoices.None;
 
-        ProfileFeed.IsShown(item, none, new HashSet<Guid>(), new HashSet<string>()).Should().BeTrue();
-        ProfileFeed.IsShown(item, none with { HiddenSections = new HashSet<string>(["PullRequests"], StringComparer.OrdinalIgnoreCase) }, new HashSet<Guid>(), new HashSet<string>())
-            .Should().BeFalse();
-        ProfileFeed.IsShown(item, none with { HiddenActivityIds = new HashSet<string>(["pr-1"]) }, new HashSet<Guid>(), new HashSet<string>())
-            .Should().BeFalse();
+        Assert.True(ProfileFeed.IsShown(item, none, new HashSet<Guid>(), new HashSet<string>()));
+        Assert.False(ProfileFeed.IsShown(item, none with { HiddenSections = new HashSet<string>(["PullRequests"], StringComparer.OrdinalIgnoreCase) }, new HashSet<Guid>(), new HashSet<string>()));
+        Assert.False(ProfileFeed.IsShown(item, none with { HiddenActivityIds = new HashSet<string>(["pr-1"]) }, new HashSet<Guid>(), new HashSet<string>()));
     }
 
     [Fact]
@@ -98,7 +95,7 @@ public class ProfileFeedTests
         var item = Item("blog-1", PlatformActivityGroups.Blog, url: "https://someone-else.example/posts/1", icon: "blog");
         var choices = ProfileFeedMemberChoices.None with { RejectedSources = ["https://someone-else.example/"] };
 
-        ProfileFeed.IsShown(item, choices, new HashSet<Guid>(), new HashSet<string>()).Should().BeFalse();
+        Assert.False(ProfileFeed.IsShown(item, choices, new HashSet<Guid>(), new HashSet<string>()));
     }
 
     [Fact]
@@ -107,8 +104,8 @@ public class ProfileFeedTests
         var postId = Guid.NewGuid();
         var item = Item(postId.ToString(), PlatformActivityGroups.Blog, icon: "blog");
 
-        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { postId }, new HashSet<string>()).Should().BeFalse();
-        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { Guid.NewGuid() }, new HashSet<string>()).Should().BeTrue();
+        Assert.False(ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { postId }, new HashSet<string>()));
+        Assert.True(ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid> { Guid.NewGuid() }, new HashSet<string>()));
     }
 
     [Fact]
@@ -116,8 +113,8 @@ public class ProfileFeedTests
     {
         var item = Item(ProfileActivityEntry.ActivityId(42), PlatformActivityGroups.Other, icon: "other");
 
-        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string> { "added:42" }).Should().BeTrue();
-        ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string>()).Should().BeFalse();
+        Assert.True(ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string> { "added:42" }));
+        Assert.False(ProfileFeed.IsShown(item, ProfileFeedMemberChoices.None, new HashSet<Guid>(), new HashSet<string>()));
     }
 
     // Grouping
@@ -130,9 +127,9 @@ public class ProfileFeedTests
 
         var entries = ProfileFeed.Group(shown);
 
-        entries.Should().ContainSingle();
-        entries[0].Summary.Should().Be("merged 4 pull requests");
-        entries[0].Items.Select(i => i.ActivityId).Should().Equal("pr-1", "pr-2", "pr-3", "pr-4");
+        Assert.Single(entries);
+        Assert.Equal("merged 4 pull requests", entries[0].Summary);
+        Assert.Equal(new[] { "pr-1", "pr-2", "pr-3", "pr-4" }, entries[0].Items.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -148,12 +145,16 @@ public class ProfileFeedTests
             (bo, Item("pr-3", member: Bo, date: Day.UtcDateTime.AddHours(-1))),
         ]);
 
-        entries.Select(e => (e.Person.Name, e.Summary)).Should().Equal(
-            ("Ada", "published a blog post"),
-            ("Ada", "merged a pull request"),
-            ("Bo", "merged a pull request"),
-            ("Ada", "merged a pull request"));
-        entries[^1].Day.Should().Be(new DateOnly(2026, 12, 6));
+        Assert.Equal(
+            new[]
+            {
+                ("Ada", "published a blog post"),
+                ("Ada", "merged a pull request"),
+                ("Bo", "merged a pull request"),
+                ("Ada", "merged a pull request"),
+            },
+            entries.Select(e => (e.Person.Name, e.Summary)));
+        Assert.Equal(new DateOnly(2026, 12, 6), entries[^1].Day);
     }
 
     [Fact]
@@ -163,8 +164,12 @@ public class ProfileFeedTests
         var solved = Item("forum-1", PlatformActivityGroups.Forum, icon: "solved");
         var post = Item("forum-2", PlatformActivityGroups.Forum, Day.UtcDateTime.AddHours(-1), icon: "forum");
 
-        ProfileFeed.Group([(ada, solved)]).Single().Should().Match<ProfileFeedEntry>(e => e.IconKey == "solved" && e.Summary == "had an answer accepted on the forum");
-        ProfileFeed.Group([(ada, solved), (ada, post)]).Single().Should().Match<ProfileFeedEntry>(e => e.IconKey == "forum" && e.Summary == "posted 2 times on the forum");
+        var solvedEntry = ProfileFeed.Group([(ada, solved)]).Single();
+        Assert.Equal("solved", solvedEntry.IconKey);
+        Assert.Equal("had an answer accepted on the forum", solvedEntry.Summary);
+        var forumEntry = ProfileFeed.Group([(ada, solved), (ada, post)]).Single();
+        Assert.Equal("forum", forumEntry.IconKey);
+        Assert.Equal("posted 2 times on the forum", forumEntry.Summary);
     }
 
     // Keeping the table in step
@@ -181,7 +186,7 @@ public class ProfileFeedTests
             Item("blog-1", PlatformActivityGroups.Blog, Day.UtcDateTime, icon: "blog"), // nothing listed in its section now: kept
         };
 
-        ProfileFeed.Removed(stored, current).Select(i => i.ActivityId).Should().Equal("pr-gone");
+        Assert.Equal(new[] { "pr-gone" }, ProfileFeed.Removed(stored, current).Select(i => i.ActivityId));
     }
 
     // Query string
@@ -192,15 +197,15 @@ public class ProfileFeedTests
     [InlineData("tomorrow", false)]
     [InlineData(null, false)]
     public void Reads_the_load_more_day(string? requested, bool valid) =>
-        ProfileFeed.ParseBefore(requested).HasValue.Should().Be(valid);
+        Assert.Equal(valid, ProfileFeed.ParseBefore(requested).HasValue);
 
     [Fact]
     public void Labels_days_for_people()
     {
         var today = new DateOnly(2026, 12, 7);
 
-        ProfileFeed.DayLabel(today, today).Should().Be("Today");
-        ProfileFeed.DayLabel(today.AddDays(-1), today).Should().Be("Yesterday");
-        ProfileFeed.DayLabel(new DateOnly(2026, 11, 30), today).Should().Be("30-11-2026");
+        Assert.Equal("Today", ProfileFeed.DayLabel(today, today));
+        Assert.Equal("Yesterday", ProfileFeed.DayLabel(today.AddDays(-1), today));
+        Assert.Equal("30-11-2026", ProfileFeed.DayLabel(new DateOnly(2026, 11, 30), today));
     }
 }

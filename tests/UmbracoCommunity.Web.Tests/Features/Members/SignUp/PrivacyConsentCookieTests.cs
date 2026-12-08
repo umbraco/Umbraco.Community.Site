@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using UmbracoCommunity.Web.Features.Members.SignUp;
@@ -20,7 +19,7 @@ public class PrivacyConsentCookieTests
     {
         var cookie = CreateCookie();
 
-        cookie.Unprotect(cookie.Protect(Consent)).Should().Be(Consent);
+        Assert.Equal(Consent, cookie.Unprotect(cookie.Protect(Consent)));
     }
 
     [Fact]
@@ -29,7 +28,7 @@ public class PrivacyConsentCookieTests
         var cookie = CreateCookie();
         var consent = Consent with { PolicyVersion = null };
 
-        cookie.Unprotect(cookie.Protect(consent)).Should().Be(consent);
+        Assert.Equal(consent, cookie.Unprotect(cookie.Protect(consent)));
     }
 
     [Theory]
@@ -38,7 +37,7 @@ public class PrivacyConsentCookieTests
     [InlineData("not-protected")]
     [InlineData("""{"AcceptedUtc":"2026-11-30T12:00:00Z","PolicyVersion":null}""")]
     public void A_missing_or_made_up_value_is_no_agreement(string? value) =>
-        CreateCookie().Unprotect(value).Should().BeNull();
+        Assert.Null(CreateCookie().Unprotect(value));
 
     [Fact]
     public void A_tampered_value_is_no_agreement()
@@ -47,7 +46,7 @@ public class PrivacyConsentCookieTests
         var value = cookie.Protect(Consent);
         var tampered = value[..^4] + (value[^4] == 'A' ? 'B' : 'A') + value[^3..];
 
-        cookie.Unprotect(tampered).Should().BeNull();
+        Assert.Null(cookie.Unprotect(tampered));
     }
 
     [Fact]
@@ -55,7 +54,7 @@ public class PrivacyConsentCookieTests
     {
         var value = CreateCookie().Protect(Consent);
 
-        new PrivacyConsentCookie(new EphemeralDataProtectionProvider(), TimeProvider.System).Unprotect(value).Should().BeNull();
+        Assert.Null(new PrivacyConsentCookie(new EphemeralDataProtectionProvider(), TimeProvider.System).Unprotect(value));
     }
 
     [Fact]
@@ -65,7 +64,7 @@ public class PrivacyConsentCookieTests
         var past = new FixedTimeProvider(DateTimeOffset.UtcNow - PrivacyConsentCookie.Lifetime - TimeSpan.FromMinutes(1));
         var value = CreateCookie(past).Protect(Consent);
 
-        CreateCookie().Unprotect(value).Should().BeNull();
+        Assert.Null(CreateCookie().Unprotect(value));
     }
 
     [Fact]
@@ -77,16 +76,19 @@ public class PrivacyConsentCookieTests
         cookie.Write(response, Consent);
 
         var setCookie = response.Headers.SetCookie.ToString();
-        setCookie.Should().StartWith(PrivacyConsentCookie.CookieName + "=");
-        setCookie.Should().Contain("httponly").And.Contain("secure").And.Contain("samesite=lax")
-            .And.Contain("max-age=900").And.Contain("path=/");
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=", setCookie);
+        Assert.Contains("httponly", setCookie);
+        Assert.Contains("secure", setCookie);
+        Assert.Contains("samesite=lax", setCookie);
+        Assert.Contains("max-age=900", setCookie);
+        Assert.Contains("path=/", setCookie);
 
         var value = setCookie[(PrivacyConsentCookie.CookieName.Length + 1)..setCookie.IndexOf(';')];
         var request = new DefaultHttpContext().Request;
         request.Headers.Cookie = $"{PrivacyConsentCookie.CookieName}={value}";
 
-        PrivacyConsentCookie.IsPresent(request).Should().BeTrue();
-        cookie.Read(request).Should().Be(Consent);
+        Assert.True(PrivacyConsentCookie.IsPresent(request));
+        Assert.Equal(Consent, cookie.Read(request));
     }
 
     [Fact]
@@ -97,7 +99,8 @@ public class PrivacyConsentCookieTests
         CreateCookie().Delete(response);
 
         var setCookie = response.Headers.SetCookie.ToString();
-        setCookie.Should().StartWith(PrivacyConsentCookie.CookieName + "=;").And.Contain("expires=Thu, 01 Jan 1970");
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=;", setCookie);
+        Assert.Contains("expires=Thu, 01 Jan 1970", setCookie);
     }
 }
 

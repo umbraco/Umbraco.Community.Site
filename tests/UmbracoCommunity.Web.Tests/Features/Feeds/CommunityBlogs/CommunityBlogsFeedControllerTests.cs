@@ -1,5 +1,4 @@
 using System.Xml.Linq;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -27,7 +26,7 @@ public class CommunityBlogsFeedControllerTests
             ControllerContext = new ControllerContext { HttpContext = httpContext },
         };
 
-        var file = controller.Index().Should().BeOfType<FileContentResult>().Subject;
+        var file = Assert.IsType<FileContentResult>(controller.Index());
         using var stream = new MemoryStream(file.FileContents);
         return XDocument.Load(stream); // throws if the XML isn't well-formed
     }
@@ -42,8 +41,8 @@ public class CommunityBlogsFeedControllerTests
             new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
             new CommunityBlogAuthor("Dutch Umbraco Alliance & <Friends>", null, null)));
 
-        doc.Descendants("item").Single().Elements(Dc + "creator").Select(e => e.Value)
-            .Should().Equal("Bernadet Goey", "Dutch Umbraco Alliance & <Friends>");
+        Assert.Equal(new[] { "Bernadet Goey", "Dutch Umbraco Alliance & <Friends>" },
+            doc.Descendants("item").Single().Elements(Dc + "creator").Select(e => e.Value));
     }
 
     [Fact]
@@ -51,7 +50,7 @@ public class CommunityBlogsFeedControllerTests
     {
         var doc = RenderFeed(Post("a"));
 
-        doc.Descendants("item").Single().Elements(Dc + "creator").Should().BeEmpty();
+        Assert.Empty(doc.Descendants("item").Single().Elements(Dc + "creator"));
     }
     [Fact]
     public void A_source_with_a_url_gets_a_source_element()
@@ -63,8 +62,8 @@ public class CommunityBlogsFeedControllerTests
 
         var source = RenderFeed(post).Descendants("item").Single().Elements("source").Single();
 
-        source.Value.Should().Be("24 Days & <More> In Umbraco");
-        source.Attribute("url")!.Value.Should().Be("https://24days.in/umbraco-cms/?a=1&b=2");
+        Assert.Equal("24 Days & <More> In Umbraco", source.Value);
+        Assert.Equal("https://24days.in/umbraco-cms/?a=1&b=2", source.Attribute("url")!.Value);
     }
 
     [Fact]
@@ -74,6 +73,6 @@ public class CommunityBlogsFeedControllerTests
             Post("a") with { Source = new CommunityBlogSource(null, "Joint Blog", null) },
             Post("b"));
 
-        doc.Descendants("item").Elements("source").Should().BeEmpty();
+        Assert.Empty(doc.Descendants("item").Elements("source"));
     }
 }

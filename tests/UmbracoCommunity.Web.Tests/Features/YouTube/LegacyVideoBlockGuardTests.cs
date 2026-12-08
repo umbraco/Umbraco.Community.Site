@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.YouTube;
 using Xunit;
 
@@ -16,7 +15,7 @@ public class LegacyVideoBlockGuardTests
     {
         var grid = $$"""{"layout":{},"contentData":[{{Block(LegacyType.ToString(), "k1")}},{{Block(OtherType, "k2")}}],"settingsData":[]}""";
 
-        LegacyVideoBlockGuard.BlockKeys([grid], LegacyType).Should().BeEquivalentTo(["k1"]);
+        Assert.Equal("k1", Assert.Single(LegacyVideoBlockGuard.BlockKeys([grid], LegacyType)));
     }
 
     [Fact]
@@ -25,19 +24,18 @@ public class LegacyVideoBlockGuardTests
         var inner = $$"""{"contentData":[{{Block(LegacyType.ToString(), "nested")}}]}""";
         var outer = $$"""{"contentData":[{"contentTypeKey":"{{OtherType}}","key":"outer","values":[{"alias":"items","value":{{System.Text.Json.JsonSerializer.Serialize(inner)}}}]}]}""";
 
-        LegacyVideoBlockGuard.BlockKeys([outer], LegacyType).Should().BeEquivalentTo(["nested"]);
+        Assert.Equal("nested", Assert.Single(LegacyVideoBlockGuard.BlockKeys([outer], LegacyType)));
     }
 
     [Fact]
     public void Ignores_values_without_legacy_blocks()
     {
-        LegacyVideoBlockGuard.BlockKeys(["plain text", $$"""{"contentData":[{{Block(OtherType, "k2")}}]}"""], LegacyType)
-            .Should().BeEmpty();
+        Assert.Empty(LegacyVideoBlockGuard.BlockKeys(["plain text", $$"""{"contentData":[{{Block(OtherType, "k2")}}]}"""], LegacyType));
     }
 
     [Fact]
     public void Survives_broken_json()
     {
-        LegacyVideoBlockGuard.BlockKeys([$"{{\"contentTypeKey\":\"{LegacyType}\""], LegacyType).Should().BeEmpty();
+        Assert.Empty(LegacyVideoBlockGuard.BlockKeys([$"{{\"contentTypeKey\":\"{LegacyType}\""], LegacyType));
     }
 }

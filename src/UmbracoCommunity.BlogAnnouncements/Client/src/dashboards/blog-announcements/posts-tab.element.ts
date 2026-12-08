@@ -6,7 +6,7 @@ import {
   umbConfirmModal,
 } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { getPosts, postPostsByIdAnnounce, postPostsByIdSuppress, postPostsByIdUnsuppress } from "../../api/sdk.gen.js";
+import { getPosts, postPostsByIdAnnounce, putPostsByIdSuppression, deletePostsByIdSuppression } from "../../api/sdk.gen.js";
 import type { PostListItem } from "../../api/types.gen.js";
 import { errorMessage } from "./blog-announcements.errors.js";
 import { POST_DETAILS_MODAL } from "./modals/post-details-modal.token.js";
@@ -196,7 +196,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
     }
     this.setBusy(item.platformPostId, true);
     try {
-      await postPostsByIdSuppress({ path: { id: item.platformPostId } });
+      await putPostsByIdSuppression({ path: { id: item.platformPostId } });
       this.notify("positive", "Post suppressed", "It's hidden from the community blog listings, RSS feed and search.");
       await this.load();
     } catch (e) {
@@ -214,7 +214,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
     }
     this.setBusy(item.platformPostId, true);
     try {
-      await postPostsByIdUnsuppress({ path: { id: item.platformPostId } });
+      await deletePostsByIdSuppression({ path: { id: item.platformPostId } });
       this.notify("positive", "Post unsuppressed", "It's shown in the community blog listings, RSS feed and search again.");
       await this.load();
     } catch (e) {

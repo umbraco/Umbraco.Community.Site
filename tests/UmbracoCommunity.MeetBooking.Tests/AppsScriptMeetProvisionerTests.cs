@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.MeetBooking.Google;
 using UmbracoCommunity.MeetBooking.Models;
@@ -41,11 +40,11 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeTrue();
-        result.State.MeetUri.Should().Be("https://meet.google.com/abc-defg-hij");
-        result.State.SpaceName.Should().Be("spaces/XYZ");
-        result.State.CohostManual.Should().BeTrue();
-        result.State.IsComplete.Should().BeTrue();
+        Assert.True(result.Ok);
+        Assert.Equal("https://meet.google.com/abc-defg-hij", result.State.MeetUri);
+        Assert.Equal("spaces/XYZ", result.State.SpaceName);
+        Assert.True(result.State.CohostManual);
+        Assert.True(result.State.IsComplete);
     }
 
     [Fact]
@@ -55,12 +54,12 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Step.Should().Be("cohost");
-        result.Error.Should().Contain("403");
-        result.State.EventId.Should().Be("evt1");
-        result.State.Configured.Should().BeTrue();
-        result.State.IsComplete.Should().BeFalse();
+        Assert.False(result.Ok);
+        Assert.Equal("cohost", result.Step);
+        Assert.Contains("403", result.Error);
+        Assert.Equal("evt1", result.State.EventId);
+        Assert.True(result.State.Configured);
+        Assert.False(result.State.IsComplete);
     }
 
     [Fact]
@@ -72,18 +71,18 @@ public class AppsScriptMeetProvisionerTests
         await sut.ProvisionAsync(TestHelpers.Request(), previous, CancellationToken.None);
 
         var sent = JsonDocument.Parse(handler.LastBody!).RootElement;
-        sent.GetProperty("token").GetString().Should().Be("s3cret");
-        sent.GetProperty("recordId").GetString().Should().Be(TestHelpers.RecordId.ToString("N"));
-        sent.GetProperty("title").GetString().Should().Be("Umbraco London meetup");
-        sent.GetProperty("cohostEmail").GetString().Should().Be("jane@gmail.com");
-        sent.GetProperty("startLocal").GetString().Should().Be("2026-09-17T19:00:00");
-        sent.GetProperty("durationMinutes").GetInt32().Should().Be(90);
-        sent.GetProperty("timeZone").GetString().Should().Be("Europe/London");
-        sent.GetProperty("recordMeeting").GetBoolean().Should().BeTrue();
-        sent.GetProperty("description").GetString().Should().Be("Monthly meetup.");
-        sent.GetProperty("state").GetProperty("eventId").GetString().Should().Be("evt1");
-        sent.GetProperty("state").TryGetProperty("spaceName", out _).Should().BeFalse("nulls are omitted");
-        handler.LastRequest!.RequestUri!.ToString().Should().Be("https://script.google.com/macros/s/ID/exec");
+        Assert.Equal("s3cret", sent.GetProperty("token").GetString());
+        Assert.Equal(TestHelpers.RecordId.ToString("N"), sent.GetProperty("recordId").GetString());
+        Assert.Equal("Umbraco London meetup", sent.GetProperty("title").GetString());
+        Assert.Equal("jane@gmail.com", sent.GetProperty("cohostEmail").GetString());
+        Assert.Equal("2026-09-17T19:00:00", sent.GetProperty("startLocal").GetString());
+        Assert.Equal(90, sent.GetProperty("durationMinutes").GetInt32());
+        Assert.Equal("Europe/London", sent.GetProperty("timeZone").GetString());
+        Assert.True(sent.GetProperty("recordMeeting").GetBoolean());
+        Assert.Equal("Monthly meetup.", sent.GetProperty("description").GetString());
+        Assert.Equal("evt1", sent.GetProperty("state").GetProperty("eventId").GetString());
+        Assert.False(sent.GetProperty("state").TryGetProperty("spaceName", out _), "nulls are omitted");
+        Assert.Equal("https://script.google.com/macros/s/ID/exec", handler.LastRequest!.RequestUri!.ToString());
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public class AppsScriptMeetProvisionerTests
     {
         var (sut, handler) = Create(HttpStatusCode.OK, OkBody);
         await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
-        JsonDocument.Parse(handler.LastBody!).RootElement.TryGetProperty("state", out _).Should().BeFalse();
+        Assert.False(JsonDocument.Parse(handler.LastBody!).RootElement.TryGetProperty("state", out _));
     }
 
     [Fact]
@@ -101,8 +100,8 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Step.Should().Be("contract");
+        Assert.False(result.Ok);
+        Assert.Equal("contract", result.Step);
     }
 
     [Theory]
@@ -117,9 +116,9 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Error.Should().Contain("https");
-        handler.LastRequest.Should().BeNull();
+        Assert.False(result.Ok);
+        Assert.Contains("https", result.Error);
+        Assert.Null(handler.LastRequest);
     }
 
     [Fact]
@@ -130,10 +129,11 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), previous, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Step.Should().Be(AppsScriptMeetProvisioner.TransportStep);
-        result.Error.Should().Contain("non-JSON").And.Contain("Sign in");
-        result.State.EventId.Should().Be("evt1");
+        Assert.False(result.Ok);
+        Assert.Equal(AppsScriptMeetProvisioner.TransportStep, result.Step);
+        Assert.Contains("non-JSON", result.Error);
+        Assert.Contains("Sign in", result.Error);
+        Assert.Equal("evt1", result.State.EventId);
     }
 
     [Fact]
@@ -146,9 +146,9 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Step.Should().Be(AppsScriptMeetProvisioner.TransportStep);
-        result.Error.Should().Be("boom");
+        Assert.False(result.Ok);
+        Assert.Equal(AppsScriptMeetProvisioner.TransportStep, result.Step);
+        Assert.Equal("boom", result.Error);
     }
 
     [Fact]
@@ -158,9 +158,9 @@ public class AppsScriptMeetProvisionerTests
 
         var result = await sut.ProvisionAsync(TestHelpers.Request(), null, CancellationToken.None);
 
-        result.Ok.Should().BeFalse();
-        result.Error.Should().Contain("not configured");
-        handler.LastRequest.Should().BeNull();
+        Assert.False(result.Ok);
+        Assert.Contains("not configured", result.Error);
+        Assert.Null(handler.LastRequest);
     }
 
     internal sealed class StubHandler : HttpMessageHandler

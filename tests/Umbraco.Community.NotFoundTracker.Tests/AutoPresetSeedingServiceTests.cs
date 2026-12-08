@@ -48,9 +48,10 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         using var verify = Ctx();
         var rows = await verify.NotFoundIgnoreRules.ToListAsync();
-        rows.Should().HaveCount(DefaultIgnoreRules.All.Count);
-        rows.Should().OnlyContain(r => r.Source == IgnoreRuleSource.AutoPreset);
-        rows.Should().Contain(r => r.Path == "/wp-admin" && r.MatchType == IgnoreMatchType.PathPrefix);
+        Assert.Equal(DefaultIgnoreRules.All.Count, rows.Count);
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal(IgnoreRuleSource.AutoPreset, r.Source));
+        Assert.Contains(rows, r => r.Path == "/wp-admin" && r.MatchType == IgnoreMatchType.PathPrefix);
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class AutoPresetSeedingServiceTests : IDisposable
         var (service2, _) = Build(new NotFoundTrackerOptions { SeedAutoPreset = true });
         await service2.SeedAndReconcileAsync(CancellationToken.None);
 
-        (await Ctx().NotFoundIgnoreRules.CountAsync()).Should().Be(initialCount);
+        Assert.Equal(initialCount, (await Ctx().NotFoundIgnoreRules.CountAsync()));
     }
 
     [Fact]
@@ -89,7 +90,7 @@ public class AutoPresetSeedingServiceTests : IDisposable
         await service2.SeedAndReconcileAsync(CancellationToken.None);
 
         using var verify = Ctx();
-        (await verify.NotFoundIgnoreRules.AnyAsync(r => r.Path == "/wp-admin")).Should().BeFalse();
+        Assert.False((await verify.NotFoundIgnoreRules.AnyAsync(r => r.Path == "/wp-admin")));
     }
 
     [Fact]
@@ -99,7 +100,7 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         await service.SeedAndReconcileAsync(CancellationToken.None);
 
-        (await Ctx().NotFoundIgnoreRules.CountAsync()).Should().Be(0);
+        Assert.Equal(0, (await Ctx().NotFoundIgnoreRules.CountAsync()));
     }
 
     [Fact]
@@ -110,9 +111,9 @@ public class AutoPresetSeedingServiceTests : IDisposable
         await service.SeedAndReconcileAsync(CancellationToken.None);
 
         // Built-in preset includes /wp-admin as a PathPrefix rule.
-        matcher.IsIgnored("any-host", "/wp-admin").Should().BeTrue();
-        matcher.IsIgnored("any-host", "/wp-admin/login").Should().BeTrue();
-        matcher.IsIgnored("any-host", "/legit").Should().BeFalse();
+        Assert.True(matcher.IsIgnored("any-host", "/wp-admin"));
+        Assert.True(matcher.IsIgnored("any-host", "/wp-admin/login"));
+        Assert.False(matcher.IsIgnored("any-host", "/legit"));
     }
 
     [Fact]
@@ -133,11 +134,12 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         using var verify = Ctx();
         var rows = await verify.NotFoundIgnoreRules.ToListAsync();
-        rows.Should().HaveCount(2);
-        rows.Should().OnlyContain(r => r.Source == IgnoreRuleSource.ConfigSeeded);
+        Assert.Equal(2, rows.Count);
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal(IgnoreRuleSource.ConfigSeeded, r.Source));
 
-        rows.Should().Contain(r => r.Path == "/legacy" && r.MatchType == IgnoreMatchType.PathPrefix && r.Hostname == null);
-        rows.Should().Contain(r => r.Path == "/secret.html" && r.MatchType == IgnoreMatchType.Exact && r.Hostname == "site-a.example");
+        Assert.Contains(rows, r => r.Path == "/legacy" && r.MatchType == IgnoreMatchType.PathPrefix && r.Hostname == null);
+        Assert.Contains(rows, r => r.Path == "/secret.html" && r.MatchType == IgnoreMatchType.Exact && r.Hostname == "site-a.example");
     }
 
     [Fact]
@@ -151,7 +153,7 @@ public class AutoPresetSeedingServiceTests : IDisposable
         });
         await service1.SeedAndReconcileAsync(CancellationToken.None);
 
-        (await Ctx().NotFoundIgnoreRules.AnyAsync(r => r.Path == "/legacy")).Should().BeTrue();
+        Assert.True((await Ctx().NotFoundIgnoreRules.AnyAsync(r => r.Path == "/legacy")));
 
         // Second boot: /legacy removed from config.
         var (service2, _) = Build(new NotFoundTrackerOptions
@@ -161,7 +163,7 @@ public class AutoPresetSeedingServiceTests : IDisposable
         });
         await service2.SeedAndReconcileAsync(CancellationToken.None);
 
-        (await Ctx().NotFoundIgnoreRules.AnyAsync(r => r.Path == "/legacy")).Should().BeFalse();
+        Assert.False((await Ctx().NotFoundIgnoreRules.AnyAsync(r => r.Path == "/legacy")));
     }
 
     [Fact]
@@ -194,9 +196,9 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         using var verify = Ctx();
         var rows = await verify.NotFoundIgnoreRules.Where(r => r.Path == "/shared").ToListAsync();
-        rows.Should().HaveCount(2);
-        rows.Should().ContainSingle(r => r.Source == IgnoreRuleSource.UserDefined);
-        rows.Should().ContainSingle(r => r.Source == IgnoreRuleSource.ConfigSeeded);
+        Assert.Equal(2, rows.Count);
+        Assert.Single(rows, r => r.Source == IgnoreRuleSource.UserDefined);
+        Assert.Single(rows, r => r.Source == IgnoreRuleSource.ConfigSeeded);
     }
 
     [Fact]
@@ -215,9 +217,9 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         using var verify = Ctx();
         var rows = await verify.NotFoundIgnoreRules.Where(r => r.Path == "/wp-admin").ToListAsync();
-        rows.Should().HaveCount(2);
-        rows.Should().ContainSingle(r => r.Source == IgnoreRuleSource.AutoPreset);
-        rows.Should().ContainSingle(r => r.Source == IgnoreRuleSource.ConfigSeeded);
+        Assert.Equal(2, rows.Count);
+        Assert.Single(rows, r => r.Source == IgnoreRuleSource.AutoPreset);
+        Assert.Single(rows, r => r.Source == IgnoreRuleSource.ConfigSeeded);
     }
 
     [Fact]
@@ -234,8 +236,8 @@ public class AutoPresetSeedingServiceTests : IDisposable
 
         var act = async () => await service.SeedAndReconcileAsync(CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*Regex*Exact*PathPrefix*");
+        var ex = await Assert.ThrowsAnyAsync<InvalidOperationException>(act);
+        Assert.Matches("Regex.*Exact.*PathPrefix", ex.Message);
     }
 
     private sealed class TestFactory : IDbContextFactory<NotFoundTrackerDbContext>

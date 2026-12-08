@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Umbraco.Cms.Core;
@@ -52,8 +51,8 @@ public class MemberProfileDetailsTests : IDisposable
 
         var updated = await _store.UpdateHeadlineAsync(memberKey, "  Umbraco developer  ");
 
-        updated!.Headline.Should().Be("Umbraco developer");
-        (await _provider.GetProfileAsync(Handle))!.Identity.Headline.Should().Be("Umbraco developer");
+        Assert.Equal("Umbraco developer", updated!.Headline);
+        Assert.Equal("Umbraco developer", (await _provider.GetProfileAsync(Handle))!.Identity.Headline);
     }
 
     [Theory]
@@ -67,9 +66,9 @@ public class MemberProfileDetailsTests : IDisposable
 
         var updated = await _store.UpdateHeadlineAsync(memberKey, headline);
 
-        updated!.Headline.Should().BeNull();
-        (await _store.GetByMemberKeyAsync(memberKey))!.Headline.Should().BeNull();
-        (await _provider.GetProfileAsync(Handle))!.Identity.Headline.Should().BeNull();
+        Assert.Null(updated!.Headline);
+        Assert.Null((await _store.GetByMemberKeyAsync(memberKey))!.Headline);
+        Assert.Null((await _provider.GetProfileAsync(Handle))!.Identity.Headline);
     }
 
     [Theory]
@@ -83,8 +82,8 @@ public class MemberProfileDetailsTests : IDisposable
 
         var updated = await _store.UpdateBioAsync(memberKey, bio);
 
-        updated!.Bio.Should().BeNull();
-        (await _store.GetByMemberKeyAsync(memberKey))!.Bio.Should().BeNull();
+        Assert.Null(updated!.Bio);
+        Assert.Null((await _store.GetByMemberKeyAsync(memberKey))!.Bio);
     }
 
     [Fact]
@@ -92,9 +91,9 @@ public class MemberProfileDetailsTests : IDisposable
     {
         await CreateVisibleProfileAsync();
 
-        (await _store.UpdateHeadlineAsync(Guid.NewGuid(), "Hello")).Should().BeNull();
-        (await _store.UpdateDisplayNameAsync(Guid.NewGuid(), "Hello")).Should().BeNull();
-        (await _store.UpdateBioAsync(Guid.NewGuid(), "Hello")).Should().BeNull();
+        Assert.Null(await _store.UpdateHeadlineAsync(Guid.NewGuid(), "Hello"));
+        Assert.Null(await _store.UpdateDisplayNameAsync(Guid.NewGuid(), "Hello"));
+        Assert.Null(await _store.UpdateBioAsync(Guid.NewGuid(), "Hello"));
     }
 
     [Fact]
@@ -105,8 +104,8 @@ public class MemberProfileDetailsTests : IDisposable
         await _store.SetGitHubDefaultsAsync(memberKey, "Bio from GitHub", "umbraco", DateTime.UtcNow);
 
         var identity = (await _provider.GetProfileAsync(Handle))!.Identity;
-        identity.Bio.Should().BeNull();
-        identity.Headline.Should().BeNull();
+        Assert.Null(identity.Bio);
+        Assert.Null(identity.Headline);
     }
 
     [Fact]
@@ -116,15 +115,15 @@ public class MemberProfileDetailsTests : IDisposable
         await _store.SetGitHubDefaultsAsync(memberKey, "Bio from GitHub", "umbraco", DateTime.UtcNow);
         await _store.UpdateBioAsync(memberKey, "My own words");
         await _store.UpdateHeadlineAsync(memberKey, "Umbraco developer");
-        (await _provider.GetProfileAsync(Handle))!.Identity.Bio.Should().Be("My own words");
+        Assert.Equal("My own words", (await _provider.GetProfileAsync(Handle))!.Identity.Bio);
 
         await _store.UpdateBioAsync(memberKey, "");
         await _store.UpdateHeadlineAsync(memberKey, " ");
 
         var identity = (await _provider.GetProfileAsync(Handle))!.Identity;
-        identity.Bio.Should().BeNull();
-        identity.Headline.Should().BeNull();
-        ProfileSeo.Description(identity).Should().BeEmpty();
+        Assert.Null(identity.Bio);
+        Assert.Null(identity.Headline);
+        Assert.Empty(ProfileSeo.Description(identity));
     }
 
     [Fact]
@@ -132,7 +131,7 @@ public class MemberProfileDetailsTests : IDisposable
     {
         await CreateVisibleProfileAsync();
 
-        (await _provider.GetProfileAsync(Handle))!.Identity.Bio.Should().BeNull();
+        Assert.Null((await _provider.GetProfileAsync(Handle))!.Identity.Bio);
     }
 
     [Fact]
@@ -144,8 +143,8 @@ public class MemberProfileDetailsTests : IDisposable
         await _store.UpdateHeadlineAsync(memberKey, "Umbraco developer");
         await _store.UpdateBioAsync(memberKey, "My own words");
 
-        (await _provider.GetProfileAsync(Handle)).Should().BeNull();
-        (await _provider.GetProfileAsync(Handle, includeHidden: true))!.Identity.Headline.Should().Be("Umbraco developer");
+        Assert.Null(await _provider.GetProfileAsync(Handle));
+        Assert.Equal("Umbraco developer", (await _provider.GetProfileAsync(Handle, includeHidden: true))!.Identity.Headline);
     }
 
     [Fact]
@@ -160,8 +159,8 @@ public class MemberProfileDetailsTests : IDisposable
 
         var identity = await new AccountProfileIdentityService(_provider, eligibility.Object).GetAsync(Handle);
 
-        identity!.Headline.Should().BeNull();
-        identity.Bio.Should().BeNull();
+        Assert.Null(identity!.Headline);
+        Assert.Null(identity.Bio);
     }
 
     [Fact]
@@ -172,9 +171,9 @@ public class MemberProfileDetailsTests : IDisposable
 
         var updated = await _store.FillMissingProfileTextAsync(memberKey, "Octo", "umbraco", "Bio");
 
-        updated!.Headline.Should().Be("Umbraco developer");
-        updated.Bio.Should().Be("Bio");
-        updated.DisplayNameOverride.Should().Be("Octo");
+        Assert.Equal("Umbraco developer", updated!.Headline);
+        Assert.Equal("Bio", updated.Bio);
+        Assert.Equal("Octo", updated.DisplayNameOverride);
     }
 
     [Fact]
@@ -184,9 +183,9 @@ public class MemberProfileDetailsTests : IDisposable
 
         var updated = await _store.UpdateDisplayNameAsync(memberKey, "  Octo  ");
 
-        updated!.DisplayNameOverride.Should().Be("Octo");
-        updated.DisplayName.Should().Be("The Octocat");
-        (await _provider.GetProfileAsync(Handle))!.Identity.DisplayName.Should().Be("Octo");
+        Assert.Equal("Octo", updated!.DisplayNameOverride);
+        Assert.Equal("The Octocat", updated.DisplayName);
+        Assert.Equal("Octo", (await _provider.GetProfileAsync(Handle))!.Identity.DisplayName);
     }
 
     [Theory]
@@ -199,7 +198,7 @@ public class MemberProfileDetailsTests : IDisposable
 
         var act = () => _store.UpdateDisplayNameAsync(memberKey, displayName);
 
-        await act.Should().ThrowAsync<ArgumentException>();
-        (await _provider.GetProfileAsync(Handle))!.Identity.DisplayName.Should().Be("Octo");
+        await Assert.ThrowsAnyAsync<ArgumentException>(act);
+        Assert.Equal("Octo", (await _provider.GetProfileAsync(Handle))!.Identity.DisplayName);
     }
 }

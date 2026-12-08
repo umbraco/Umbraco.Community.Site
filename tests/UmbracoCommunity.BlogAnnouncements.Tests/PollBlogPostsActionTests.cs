@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.BlogAnnouncements.Automate;
 using Xunit;
 
@@ -13,7 +12,7 @@ public class PollBlogPostsActionTests
     [InlineData(null, null, null)]
     public void AuthorLine_prefers_every_authors_name(string? authorNames, string? authorName, string? expected)
     {
-        PollBlogPostsAction.AuthorLine(authorNames, authorName).Should().Be(expected);
+        Assert.Equal(expected, PollBlogPostsAction.AuthorLine(authorNames, authorName));
     }
 
     [Fact]
@@ -21,7 +20,7 @@ public class PollBlogPostsActionTests
     {
         var line = PollBlogPostsAction.AuthorLine(new string('a', 600), null)!;
 
-        line.Length.Should().Be(512);
-        line.Should().EndWith("…");
+        Assert.Equal(512, line.Length);
+        Assert.EndsWith("…", line);
     }
 }

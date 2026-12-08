@@ -18,8 +18,8 @@ public class AutoPresetRuleConfigParserTests
 
         var parsed = AutoPresetRuleConfigParser.Parse(cfg);
 
-        parsed.MatchType.Should().Be(expected);
-        parsed.Path.Should().Be("/foo");
+        Assert.Equal(expected, parsed.MatchType);
+        Assert.Equal("/foo", parsed.Path);
     }
 
     [Fact]
@@ -29,8 +29,8 @@ public class AutoPresetRuleConfigParserTests
 
         var act = () => AutoPresetRuleConfigParser.Parse(cfg);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*Regex*Exact*PathPrefix*");
+        var ex = Assert.ThrowsAny<InvalidOperationException>(act);
+        Assert.Matches("Regex.*Exact.*PathPrefix", ex.Message);
     }
 
     [Fact]
@@ -40,8 +40,8 @@ public class AutoPresetRuleConfigParserTests
 
         var act = () => AutoPresetRuleConfigParser.Parse(cfg);
 
-        act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*Path*");
+        var ex = Assert.ThrowsAny<InvalidOperationException>(act);
+        Assert.Contains("Path", ex.Message);
     }
 
     [Fact]
@@ -51,8 +51,8 @@ public class AutoPresetRuleConfigParserTests
 
         var parsed = AutoPresetRuleConfigParser.Parse(cfg);
 
-        parsed.Path.Should().Be("/foo");
-        parsed.Hostname.Should().Be("example.com");
+        Assert.Equal("/foo", parsed.Path);
+        Assert.Equal("example.com", parsed.Hostname);
     }
 
     [Fact]
@@ -62,6 +62,6 @@ public class AutoPresetRuleConfigParserTests
 
         var parsed = AutoPresetRuleConfigParser.Parse(cfg);
 
-        parsed.Hostname.Should().BeNull();
+        Assert.Null(parsed.Hostname);
     }
 }

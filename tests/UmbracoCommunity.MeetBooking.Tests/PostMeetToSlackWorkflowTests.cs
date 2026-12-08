@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.MeetBooking.Models;
 using UmbracoCommunity.MeetBooking.Workflows;
 using Xunit;
@@ -29,9 +28,8 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, "Umbraco Copenhagen meetup", "Owain Jones", "someone@gmail.com");
 
-        message.Should().Be(
-            "✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Owain Jones (Umbraco Copenhagen meetup).\n" +
-            "someone@gmail.com has been invited and made a co-host, so they can start the Meet on their own.");
+        Assert.Equal("✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Owain Jones (Umbraco Copenhagen meetup).\n" +
+            "someone@gmail.com has been invited and made a co-host, so they can start the Meet on their own.", message);
     }
 
     [Fact]
@@ -42,8 +40,7 @@ public class PostMeetToSlackWorkflowTests
         var state = Booked();
         state.CohostAdded = true;
 
-        PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", "someone@gmail.com")
-            .Should().NotContain("meet.google.com");
+        Assert.DoesNotContain("meet.google.com", PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", "someone@gmail.com"));
     }
 
     [Fact]
@@ -55,9 +52,9 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, "Seb 19", "Owain Jones", "someone@gmail.com");
 
-        message.Should().Contain("has been invited, but is *not* a co-host yet.");
-        message.Should().Contain("<https://www.google.com/calendar/event?eid=abc|Open the event> as community@umbraco.com");
-        message.Should().EndWith("can admit them.");
+        Assert.Contains("has been invited, but is *not* a co-host yet.", message);
+        Assert.Contains("<https://www.google.com/calendar/event?eid=abc|Open the event> as community@umbraco.com", message);
+        Assert.EndsWith("can admit them.", message);
     }
 
     [Fact]
@@ -66,8 +63,7 @@ public class PostMeetToSlackWorkflowTests
         var state = Booked();
         state.CohostSkipped = true;
 
-        PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", "someone@gmail.com")
-            .Should().EndWith("someone@gmail.com has been invited.");
+        Assert.EndsWith("someone@gmail.com has been invited.", PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", "someone@gmail.com"));
     }
 
     [Fact]
@@ -76,19 +72,16 @@ public class PostMeetToSlackWorkflowTests
         var state = Booked();
         state.CohostAdded = true;
 
-        PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", null)
-            .Should().Contain("The requester has been invited and made a co-host");
+        Assert.Contains("The requester has been invited and made a co-host", PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", null));
     }
 
     [Fact]
     public void A_failed_booking_says_so_rather_than_posting_nothing()
     {
         // The built-in workflow at least showed provisioningError. Replacing it must not make failure silent.
-        PostMeetToSlackWorkflow.BuildMessage(new MeetProvisioningState(), "Seb 19", "Owain Jones", "a@b.co")
-            .Should().Be("⚠️ Community meeting *not* created for Owain Jones (Seb 19) — check the entry in the backoffice.");
+        Assert.Equal("⚠️ Community meeting *not* created for Owain Jones (Seb 19) — check the entry in the backoffice.", PostMeetToSlackWorkflow.BuildMessage(new MeetProvisioningState(), "Seb 19", "Owain Jones", "a@b.co"));
 
-        PostMeetToSlackWorkflow.BuildMessage(null, "Seb 19", "Owain Jones", "a@b.co")
-            .Should().Contain("not* created");
+        Assert.Contains("not* created", PostMeetToSlackWorkflow.BuildMessage(null, "Seb 19", "Owain Jones", "a@b.co"));
     }
 
     [Fact]
@@ -105,10 +98,10 @@ public class PostMeetToSlackWorkflowTests
             "name|<https://phish.example.com|evil",
             "also|<https://phish.example.com|evil");
 
-        message.Should().NotContain("phish.example.com>");
-        message.Should().NotContain("<https://phish.example.com|");
-        message.Should().Contain("&#124;");
-        message.Should().Contain("&lt;");
+        Assert.DoesNotContain("phish.example.com>", message);
+        Assert.DoesNotContain("<https://phish.example.com|", message);
+        Assert.Contains("&#124;", message);
+        Assert.Contains("&lt;", message);
     }
 
     [Fact]
@@ -120,7 +113,7 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, "x", "Owain Jones", "someone@gmail.com");
 
-        message.Should().EndWith("Ask community@umbraco.com to add someone@gmail.com as co-host.");
+        Assert.EndsWith("Ask community@umbraco.com to add someone@gmail.com as co-host.", message);
     }
 
     [Fact]
@@ -132,8 +125,8 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, "Seb 19", "Owain Jones", "someone@gmail.com");
 
-        message.Should().StartWith("✅ Community meeting created for Owain Jones (Seb 19).\n");
-        message.Should().NotContain("<|");
+        Assert.StartsWith("✅ Community meeting created for Owain Jones (Seb 19).\n", message);
+        Assert.DoesNotContain("<|", message);
     }
 
     [Fact]
@@ -145,9 +138,9 @@ public class PostMeetToSlackWorkflowTests
         var lines = PostMeetToSlackWorkflow.BuildMessage(state, "Community hour", "Owain Jones", "someone@gmail.com")
             .Split('\n');
 
-        lines.Should().HaveCount(2);
-        lines[0].Should().Be("✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Owain Jones (Community hour).");
-        lines[1].Should().StartWith("someone@gmail.com has been invited");
+        Assert.Equal(2, lines.Length);
+        Assert.Equal("✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Owain Jones (Community hour).", lines[0]);
+        Assert.StartsWith("someone@gmail.com has been invited", lines[1]);
     }
 
     [Fact]
@@ -158,8 +151,8 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, "Community hour", "Owain Jones", "someone@gmail.com");
 
-        message.Should().Contain("|created>");
-        message.Should().NotContain("|Community meeting");
+        Assert.Contains("|created>", message);
+        Assert.DoesNotContain("|Community meeting", message);
     }
 
     [Fact]
@@ -168,8 +161,7 @@ public class PostMeetToSlackWorkflowTests
         var state = Booked();
         state.CohostAdded = true;
 
-        PostMeetToSlackWorkflow.BuildMessage(state, "Community hour", null, "someone@gmail.com")
-            .Should().StartWith("✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Community hour.");
+        Assert.StartsWith("✅ Community meeting <https://www.google.com/calendar/event?eid=abc|created> for Community hour.", PostMeetToSlackWorkflow.BuildMessage(state, "Community hour", null, "someone@gmail.com"));
     }
 
     [Fact]
@@ -180,7 +172,7 @@ public class PostMeetToSlackWorkflowTests
 
         var message = PostMeetToSlackWorkflow.BuildMessage(state, new string('x', 8000), "Owain Jones", "a@b.co");
 
-        message.Length.Should().Be(PostMeetToSlackWorkflow.MaxMessageLength);
-        message.Should().EndWith("…");
+        Assert.Equal(PostMeetToSlackWorkflow.MaxMessageLength, message.Length);
+        Assert.EndsWith("…", message);
     }
 }

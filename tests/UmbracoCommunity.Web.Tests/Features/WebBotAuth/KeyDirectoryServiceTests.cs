@@ -1,6 +1,5 @@
 using System.Text;
 using System.Text.Json;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Org.BouncyCastle.Crypto.Generators;
@@ -38,7 +37,7 @@ public class KeyDirectoryServiceTests
     public void Without_a_key_the_service_is_not_configured()
     {
         var (service, _) = Create(pemOverride: " ");
-        service.IsConfigured.Should().BeFalse();
+        Assert.False(service.IsConfigured);
     }
 
     [Fact]
@@ -51,7 +50,7 @@ public class KeyDirectoryServiceTests
         var body = string.Concat(sw.ToString().Split('\n').Where(l => l.Length > 0 && !l.StartsWith("-----")));
 
         var (service, _) = Create(pemOverride: body);
-        service.IsConfigured.Should().BeTrue();
+        Assert.True(service.IsConfigured);
     }
 
     [Theory]
@@ -74,14 +73,14 @@ public class KeyDirectoryServiceTests
             _ => $"  {body[..10]} {body[10..]}  ",
         };
 
-        Create(pemOverride: value).Service.IsConfigured.Should().BeTrue();
+        Assert.True(Create(pemOverride: value).Service.IsConfigured);
     }
 
     [Fact]
     public void Garbage_key_disables_the_service_instead_of_throwing()
     {
         var (service, _) = Create(pemOverride: "not a key");
-        service.IsConfigured.Should().BeFalse();
+        Assert.False(service.IsConfigured);
     }
 
     [Fact]
@@ -92,13 +91,13 @@ public class KeyDirectoryServiceTests
 
         using var doc = JsonDocument.Parse(signed.Body);
         var key = doc.RootElement.GetProperty("keys")[0];
-        key.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("kty", "crv", "x", "kid");
-        key.GetProperty("kty").GetString().Should().Be("OKP");
-        key.GetProperty("crv").GetString().Should().Be("Ed25519");
+        Assert.Equal(new[] { "kty", "crv", "x", "kid" }.Order(), key.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal("OKP", key.GetProperty("kty").GetString());
+        Assert.Equal("Ed25519", key.GetProperty("crv").GetString());
 
         var x = Convert.ToBase64String(pub.GetEncoded()).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        key.GetProperty("x").GetString().Should().Be(x);
-        key.GetProperty("kid").GetString().Should().Be(KeyDirectoryService.Thumbprint(x));
+        Assert.Equal(x, key.GetProperty("x").GetString());
+        Assert.Equal(KeyDirectoryService.Thumbprint(x), key.GetProperty("kid").GetString());
     }
 
     [Fact]
@@ -107,8 +106,8 @@ public class KeyDirectoryServiceTests
         var (service, pub) = Create();
         var signed = service.Sign("community.umbraco.com");
 
-        signed.SignatureInput.Should().StartWith("sig1=(\"@authority\";req \"content-digest\");alg=\"ed25519\";keyid=\"");
-        signed.SignatureInput.Should().Contain("created=1800000000;expires=1800000300;tag=\"http-message-signatures-directory\"");
+        Assert.StartsWith("sig1=(\"@authority\";req \"content-digest\");alg=\"ed25519\";keyid=\"", signed.SignatureInput);
+        Assert.Contains("created=1800000000;expires=1800000300;tag=\"http-message-signatures-directory\"", signed.SignatureInput);
 
         var parameters = signed.SignatureInput["sig1=".Length..];
         var signatureBase = $"\"@authority\";req: community.umbraco.com\n\"content-digest\": {signed.ContentDigest}\n\"@signature-params\": {parameters}";
@@ -118,9 +117,9 @@ public class KeyDirectoryServiceTests
         verifier.Init(false, pub);
         var data = Encoding.UTF8.GetBytes(signatureBase);
         verifier.BlockUpdate(data, 0, data.Length);
-        verifier.VerifySignature(sig).Should().BeTrue();
+        Assert.True(verifier.VerifySignature(sig));
 
         var expected = $"sha-256=:{Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(signed.Body)))}:";
-        signed.ContentDigest.Should().Be(expected);
+        Assert.Equal(expected, signed.ContentDigest);
     }
 }

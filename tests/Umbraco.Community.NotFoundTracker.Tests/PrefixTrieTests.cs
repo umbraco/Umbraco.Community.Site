@@ -8,8 +8,8 @@ public class PrefixTrieTests
     public void Empty_trie_matches_nothing()
     {
         var trie = new PrefixTrie();
-        trie.Matches("/anything").Should().BeFalse();
-        trie.Matches("/").Should().BeFalse();
+        Assert.False(trie.Matches("/anything"));
+        Assert.False(trie.Matches("/"));
     }
 
     [Fact]
@@ -18,9 +18,9 @@ public class PrefixTrieTests
         var trie = new PrefixTrie();
         trie.Add("/wp-admin");
 
-        trie.Matches("/wp-admin").Should().BeTrue();
-        trie.Matches("/wp-admin/login").Should().BeTrue();
-        trie.Matches("/wp-admin/sub/path").Should().BeTrue();
+        Assert.True(trie.Matches("/wp-admin"));
+        Assert.True(trie.Matches("/wp-admin/login"));
+        Assert.True(trie.Matches("/wp-admin/sub/path"));
     }
 
     [Fact]
@@ -30,8 +30,8 @@ public class PrefixTrieTests
         trie.Add("/wp-admin");
 
         // /wp-administrator shares the string prefix but is a different segment.
-        trie.Matches("/wp-administrator").Should().BeFalse();
-        trie.Matches("/wp-admin-old").Should().BeFalse();
+        Assert.False(trie.Matches("/wp-administrator"));
+        Assert.False(trie.Matches("/wp-admin-old"));
     }
 
     [Fact]
@@ -40,10 +40,10 @@ public class PrefixTrieTests
         var trie = new PrefixTrie();
         trie.Add("/api/v1");
 
-        trie.Matches("/api/v1").Should().BeTrue();
-        trie.Matches("/api/v1/users").Should().BeTrue();
-        trie.Matches("/api/v2").Should().BeFalse();
-        trie.Matches("/api").Should().BeFalse();
+        Assert.True(trie.Matches("/api/v1"));
+        Assert.True(trie.Matches("/api/v1/users"));
+        Assert.False(trie.Matches("/api/v2"));
+        Assert.False(trie.Matches("/api"));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public class PrefixTrieTests
         trie.Add("/admin");
         trie.Add("/admin/users");   // redundant — short-circuited by /admin
 
-        trie.Matches("/admin/anything").Should().BeTrue();
+        Assert.True(trie.Matches("/admin/anything"));
     }
 
     [Fact]
@@ -62,8 +62,8 @@ public class PrefixTrieTests
         var trie = new PrefixTrie();
         trie.Add("/foo/");
 
-        trie.Matches("/foo").Should().BeTrue();
-        trie.Matches("/foo/bar").Should().BeTrue();
+        Assert.True(trie.Matches("/foo"));
+        Assert.True(trie.Matches("/foo/bar"));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public class PrefixTrieTests
         var trie = new PrefixTrie();
         trie.Add("/foo");
 
-        trie.Matches("/foo/").Should().BeTrue();
+        Assert.True(trie.Matches("/foo/"));
     }
 
     [Fact]
@@ -81,8 +81,8 @@ public class PrefixTrieTests
         var trie = new PrefixTrie();
         trie.Add("/");
 
-        trie.Matches("/").Should().BeTrue();
-        trie.Matches("/anything").Should().BeTrue();
-        trie.Matches("/a/b/c").Should().BeTrue();
+        Assert.True(trie.Matches("/"));
+        Assert.True(trie.Matches("/anything"));
+        Assert.True(trie.Matches("/a/b/c"));
     }
 }

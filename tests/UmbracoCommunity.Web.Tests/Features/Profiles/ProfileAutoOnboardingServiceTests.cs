@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Profiles;
@@ -48,17 +47,17 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
         var onboarded = await CreateService(StubHandler.Json(GitHubProfileJson))
             .EnsureOnboardedAsync(_memberKey, Handle, GitHubName);
 
-        onboarded.Should().BeTrue();
+        Assert.True(onboarded);
         var stored = await _store.GetByMemberKeyAsync(_memberKey);
-        stored!.OnboardingStatus.Should().Be(OnboardingStatus.Completed);
-        stored.OnboardingCompletedUtc.Should().NotBeNull();
-        stored.GitHubHandle.Should().Be(Handle);
-        stored.DisplayNameOverride.Should().Be(GitHubName);
-        stored.Headline.Should().Be("umbraco");
-        stored.Bio.Should().Be("Bio from GitHub");
-        stored.GitHubBio.Should().Be("Bio from GitHub");
-        stored.GitHubCompany.Should().Be("umbraco");
-        stored.GitHubFetchedUtc.Should().NotBeNull();
+        Assert.Equal(OnboardingStatus.Completed, stored!.OnboardingStatus);
+        Assert.NotNull(stored.OnboardingCompletedUtc);
+        Assert.Equal(Handle, stored.GitHubHandle);
+        Assert.Equal(GitHubName, stored.DisplayNameOverride);
+        Assert.Equal("umbraco", stored.Headline);
+        Assert.Equal("Bio from GitHub", stored.Bio);
+        Assert.Equal("Bio from GitHub", stored.GitHubBio);
+        Assert.Equal("umbraco", stored.GitHubCompany);
+        Assert.NotNull(stored.GitHubFetchedUtc);
     }
 
     [Fact]
@@ -66,7 +65,7 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
     {
         await CreateService(StubHandler.Json(GitHubProfileJson)).EnsureOnboardedAsync(_memberKey, Handle, "  ");
 
-        (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride.Should().Be(Handle);
+        Assert.Equal(Handle, (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride);
     }
 
     [Fact]
@@ -75,7 +74,7 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
         await CreateService(StubHandler.Json(GitHubProfileJson))
             .EnsureOnboardedAsync(_memberKey, Handle, new string('a', ProfileText.MaxDisplayNameLength + 20));
 
-        (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride.Should().HaveLength(ProfileText.MaxDisplayNameLength);
+        Assert.Equal(ProfileText.MaxDisplayNameLength, (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride!.Length);
     }
 
     [Fact]
@@ -88,12 +87,12 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
         var onboarded = await CreateService(StubHandler.Json(GitHubProfileJson))
             .EnsureOnboardedAsync(_memberKey, Handle, GitHubName);
 
-        onboarded.Should().BeTrue();
+        Assert.True(onboarded);
         var stored = await _store.GetByMemberKeyAsync(_memberKey);
-        stored!.DisplayNameOverride.Should().Be("My own name");
-        stored.Bio.Should().Be("My own bio");
-        stored.Headline.Should().Be("umbraco");
-        stored.OnboardingStatus.Should().Be(OnboardingStatus.Completed);
+        Assert.Equal("My own name", stored!.DisplayNameOverride);
+        Assert.Equal("My own bio", stored.Bio);
+        Assert.Equal("umbraco", stored.Headline);
+        Assert.Equal(OnboardingStatus.Completed, stored.OnboardingStatus);
     }
 
     [Fact]
@@ -101,13 +100,13 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
     {
         var onboarded = await CreateService(StubHandler.Throws()).EnsureOnboardedAsync(_memberKey, Handle, GitHubName);
 
-        onboarded.Should().BeTrue();
+        Assert.True(onboarded);
         var stored = await _store.GetByMemberKeyAsync(_memberKey);
-        stored!.OnboardingStatus.Should().Be(OnboardingStatus.Completed);
-        stored.DisplayNameOverride.Should().Be(GitHubName);
-        stored.Headline.Should().BeNull();
-        stored.Bio.Should().BeNull();
-        stored.GitHubFetchedUtc.Should().BeNull();
+        Assert.Equal(OnboardingStatus.Completed, stored!.OnboardingStatus);
+        Assert.Equal(GitHubName, stored.DisplayNameOverride);
+        Assert.Null(stored.Headline);
+        Assert.Null(stored.Bio);
+        Assert.Null(stored.GitHubFetchedUtc);
     }
 
     [Fact]
@@ -119,12 +118,12 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
 
         var onboarded = await CreateService(handler).EnsureOnboardedAsync(_memberKey, Handle, GitHubName);
 
-        onboarded.Should().BeFalse();
-        handler.CallCount.Should().Be(0);
+        Assert.False(onboarded);
+        Assert.Equal(0, handler.CallCount);
         var stored = await _store.GetByMemberKeyAsync(_memberKey);
-        stored!.DisplayNameOverride.Should().BeNull();
-        stored.Headline.Should().BeNull();
-        stored.Bio.Should().BeNull();
+        Assert.Null(stored!.DisplayNameOverride);
+        Assert.Null(stored.Headline);
+        Assert.Null(stored.Bio);
     }
 
     [Fact]
@@ -132,6 +131,6 @@ public class ProfileAutoOnboardingServiceTests : IAsyncLifetime, IDisposable
     {
         await CreateService(StubHandler.Json(GitHubProfileJson)).EnsureOnboardedAsync(_memberKey, Handle, GitHubName);
 
-        (await _store.GetByMemberKeyAsync(_memberKey))!.IsProfileVisible.Should().BeFalse();
+        Assert.False((await _store.GetByMemberKeyAsync(_memberKey))!.IsProfileVisible);
     }
 }

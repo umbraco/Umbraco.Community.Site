@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core.Cache;
@@ -105,10 +104,10 @@ public class ProfileFeaturedTests : IDisposable
         var result = await ResolveAsync(service, Profile(featured: [Pinned(PlatformActivityGroups.Blog, "b1", "/with-picture/b1")]));
 
         var highlight = result.Single();
-        highlight.Kind.Should().Be("Blog post");
-        highlight.Reason.Should().Be("Why I pinned it");
-        highlight.ImageUrl.Should().StartWith($"/media/{ProfileTimelineImageStore.Folder}/");
-        _media.Files.Should().ContainSingle();
+        Assert.Equal("Blog post", highlight.Kind);
+        Assert.Equal("Why I pinned it", highlight.Reason);
+        Assert.StartsWith($"/media/{ProfileTimelineImageStore.Folder}/", highlight.ImageUrl);
+        Assert.Single(_media.Files);
     }
 
     [Fact]
@@ -118,7 +117,7 @@ public class ProfileFeaturedTests : IDisposable
 
         var result = await ResolveAsync(service, Profile(featured: [Pinned(PlatformActivityGroups.Blog, "b1", "/plain/b1")]));
 
-        result.Single().ImageUrl.Should().BeNull();
+        Assert.Null(result.Single().ImageUrl);
     }
 
     [Fact]
@@ -131,8 +130,8 @@ public class ProfileFeaturedTests : IDisposable
 
         var result = await ResolveAsync(service, profile);
 
-        result.Single().ImageUrl.Should().Be(OwnPicture);
-        handler.Requests.Should().BeEmpty();
+        Assert.Equal(OwnPicture, result.Single().ImageUrl);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -145,9 +144,9 @@ public class ProfileFeaturedTests : IDisposable
 
         var result = await ResolveAsync(service, profile);
 
-        result.Single().ImageUrl.Should().StartWith($"/media/{ProfileTimelineImageStore.Folder}/");
-        result.Single().IsVideo.Should().BeTrue();
-        handler.Requests.Should().ContainSingle().Which.AbsolutePath.Should().Be("/thumb.png");
+        Assert.StartsWith($"/media/{ProfileTimelineImageStore.Folder}/", result.Single().ImageUrl);
+        Assert.True(result.Single().IsVideo);
+        Assert.Equal("/thumb.png", Assert.Single(handler.Requests).AbsolutePath);
     }
 
     [Fact]
@@ -160,7 +159,7 @@ public class ProfileFeaturedTests : IDisposable
             blogPosts: [new ProfileBlogPost("A post", $"{Host}/b", Now, null)],
             videos: [new ProfileVideo("A video", $"{Host}/v", $"{Host}/thumb.png", Now)]);
 
-        ProfileFeatured.Highlights(profile).Should().BeEmpty();
+        Assert.Empty(ProfileFeatured.Highlights(profile));
     }
 
     [Fact]
@@ -172,9 +171,11 @@ public class ProfileFeaturedTests : IDisposable
             Pinned(PlatformActivityGroups.Meetups, "m1", "/meetup"),
         ]);
 
-        ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey, h.ImageLookup == null)).Should().Equal(
+        Assert.Equal(new[]
+        {
             ("Codegarden", "codegarden", true),
-            ("Meet-up", "meetup", false));
+            ("Meet-up", "meetup", false),
+        }, ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey, h.ImageLookup == null)));
     }
 
     [Fact]
@@ -184,7 +185,9 @@ public class ProfileFeaturedTests : IDisposable
             videos: [new ProfileVideo("A video", $"{Host}/v1", $"{Host}/thumb.png", Now, ActivityId: "v1")],
             featured: [Pinned(PlatformActivityGroups.Blog, "b1", "/with-picture/b1"), Pinned(PlatformActivityGroups.Videos, "v1", "/v1")]);
 
-        ProfileFeatured.Highlights(profile).Should().HaveCount(2).And.OnlyContain(h => h.ImageUrl == null);
+        var highlights = ProfileFeatured.Highlights(profile);
+        Assert.Equal(2, highlights.Count());
+        Assert.All(highlights, h => Assert.Null(h.ImageUrl));
     }
 
     [Theory]
@@ -196,7 +199,7 @@ public class ProfileFeaturedTests : IDisposable
     {
         var highlight = new ProfileFeaturedHighlight("Blog post", "blog", "A post", url) { ImageUrl = imageUrl };
 
-        highlight.HasImage.Should().Be(expected);
+        Assert.Equal(expected, highlight.HasImage);
     }
 
     [Fact]
@@ -216,7 +219,7 @@ public class ProfileFeaturedTests : IDisposable
 
         var result = ProfileFeatured.WithImages(highlights, carded);
 
-        result.Select(h => h.ImageUrl).Should().Equal(null, null, "/media/profile-timeline/b.png");
+        Assert.Equal(new[] { null, null, "/media/profile-timeline/b.png" }, result.Select(h => h.ImageUrl));
     }
 
     private static ProfileTimelineEntry Entry(string id) =>

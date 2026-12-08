@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -72,9 +71,9 @@ public class ProfileLinkMatchingServiceTests : IDisposable
         await _service.CheckLinksAsync(id, Handle, [url]);
 
         var match = await MatchAsync(url);
-        match!.State.Should().Be(ProfileMatchState.Confirmed);
-        match.Confidence.Should().Be(1.0);
-        match.Signals.Should().ContainSingle().Which.Name.Should().Be("GitHub handle");
+        Assert.Equal(ProfileMatchState.Confirmed, match!.State);
+        Assert.Equal(1.0, match.Confidence);
+        Assert.Equal("GitHub handle", Assert.Single(match.Signals).Name);
         _syncClient.Verify(c => c.VerifyLinksAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -86,7 +85,7 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         await _service.CheckLinksAsync(id, Handle, ["https://github.com/someone"]);
 
-        (await MatchAsync("https://github.com/someone"))!.State.Should().Be(ProfileMatchState.Held);
+        Assert.Equal(ProfileMatchState.Held, (await MatchAsync("https://github.com/someone"))!.State);
     }
 
     [Fact]
@@ -98,8 +97,8 @@ public class ProfileLinkMatchingServiceTests : IDisposable
         await _service.CheckLinksAsync(id, Handle, [Mastodon]);
 
         var match = await MatchAsync(Mastodon);
-        match!.State.Should().Be(ProfileMatchState.Confirmed);
-        match.Signals.Should().ContainSingle().Which.Detail.Should().Be("Platform already links this account");
+        Assert.Equal(ProfileMatchState.Confirmed, match!.State);
+        Assert.Equal("Platform already links this account", Assert.Single(match.Signals).Detail);
         _syncClient.Verify(c => c.VerifyLinksAsync(Handle, It.Is<IReadOnlyList<string>>(l => l.SequenceEqual(new[] { Mastodon })), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -112,9 +111,9 @@ public class ProfileLinkMatchingServiceTests : IDisposable
         await _service.CheckLinksAsync(id, Handle, [Mastodon]);
 
         var match = await MatchAsync(Mastodon);
-        match!.State.Should().Be(ProfileMatchState.Held);
-        match.Confidence.Should().Be(0.1);
-        match.Signals.Should().Equal(new MatchSignal("Content platform", "Points to an account linked to someone else"));
+        Assert.Equal(ProfileMatchState.Held, match!.State);
+        Assert.Equal(0.1, match.Confidence);
+        Assert.Equal(new[] { new MatchSignal("Content platform", "Points to an account linked to someone else") }, match.Signals);
     }
 
     [Fact]
@@ -126,9 +125,9 @@ public class ProfileLinkMatchingServiceTests : IDisposable
         await _service.CheckLinksAsync(id, Handle, [Blog]);
 
         var match = await MatchAsync(Blog);
-        match!.State.Should().Be(ProfileMatchState.Held);
-        match.Confidence.Should().Be(0.3);
-        match.Signals.Should().ContainSingle().Which.Detail.Should().Be("Nothing known about this link");
+        Assert.Equal(ProfileMatchState.Held, match!.State);
+        Assert.Equal(0.3, match.Confidence);
+        Assert.Equal("Nothing known about this link", Assert.Single(match.Signals).Detail);
     }
 
     [Fact]
@@ -139,7 +138,7 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         await _service.CheckLinksAsync(id, Handle, [Elsewhere]);
 
-        (await _store.GetForProfileAsync(id)).Should().BeEmpty();
+        Assert.Empty(await _store.GetForProfileAsync(id));
     }
 
     [Fact]
@@ -150,7 +149,7 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         await _service.CheckLinksAsync(id, Handle, [Mastodon]);
 
-        (await MatchAsync(Mastodon))!.State.Should().Be(ProfileMatchState.Confirmed);
+        Assert.Equal(ProfileMatchState.Confirmed, (await MatchAsync(Mastodon))!.State);
     }
 
     [Fact]
@@ -163,8 +162,8 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         var act = () => _service.CheckLinksAsync(id, Handle, [Mastodon, "https://github.com/octocat"]);
 
-        await act.Should().NotThrowAsync();
-        (await MatchAsync(Mastodon)).Should().BeNull();
+        await act();
+        Assert.Null(await MatchAsync(Mastodon));
     }
 
     [Fact]
@@ -174,7 +173,7 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         await _service.CheckLinksAsync(id, Handle, ["http://octo.example", "not a link"]);
 
-        (await _store.GetForProfileAsync(id)).Should().BeEmpty();
+        Assert.Empty(await _store.GetForProfileAsync(id));
         _syncClient.Verify(c => c.VerifyLinksAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -199,8 +198,8 @@ public class ProfileLinkMatchingServiceTests : IDisposable
         await _service.CheckLinksAsync(id, Handle, [Mastodon]);
 
         var match = await MatchAsync(Mastodon);
-        match!.State.Should().Be(ProfileMatchState.Rejected);
-        match.DecidedBy.Should().Be(byMember ? ProfileMatchDecider.Member : ProfileMatchDecider.Manual);
+        Assert.Equal(ProfileMatchState.Rejected, match!.State);
+        Assert.Equal(byMember ? ProfileMatchDecider.Member : ProfileMatchDecider.Manual, match.DecidedBy);
     }
 
     [Fact]
@@ -215,12 +214,12 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         var statuses = await _service.GetLinkStatusesAsync(id, [Mastodon, Blog + "/", Elsewhere, "https://unchecked.example"]);
 
-        statuses.Should().BeEquivalentTo(new Dictionary<string, string>
+        Assert.Equivalent(new Dictionary<string, string>
         {
             [Mastodon] = "Confirmed",
             [Blog + "/"] = "Held",
             [Elsewhere] = "Rejected",
-        });
+        }, statuses, strict: true);
     }
 
     [Fact]
@@ -228,12 +227,12 @@ public class ProfileLinkMatchingServiceTests : IDisposable
     {
         var id = await ProfileAsync();
 
-        (await _service.RejectSourceAsync(id, Handle, Elsewhere)).Should().BeTrue();
+        Assert.True(await _service.RejectSourceAsync(id, Handle, Elsewhere));
 
-        var listed = (await _store.ListAsync(ProfileMatchState.Rejected, 0, 10)).Items.Should().ContainSingle().Subject;
-        listed.SourceUrl.Should().Be(Elsewhere);
-        listed.DecidedBy.Should().Be(ProfileMatchDecider.Member);
-        listed.Signals.Should().ContainSingle().Which.Detail.Should().Be("Member said this is not theirs");
+        var listed = Assert.Single((await _store.ListAsync(ProfileMatchState.Rejected, 0, 10)).Items);
+        Assert.Equal(Elsewhere, listed.SourceUrl);
+        Assert.Equal(ProfileMatchDecider.Member, listed.DecidedBy);
+        Assert.Equal("Member said this is not theirs", Assert.Single(listed.Signals).Detail);
     }
 
     [Theory]
@@ -244,8 +243,8 @@ public class ProfileLinkMatchingServiceTests : IDisposable
     {
         var id = await ProfileAsync();
 
-        (await _service.RejectSourceAsync(id, Handle, url)).Should().BeFalse();
-        (await _store.GetForProfileAsync(id)).Should().BeEmpty();
+        Assert.False(await _service.RejectSourceAsync(id, Handle, url));
+        Assert.Empty(await _store.GetForProfileAsync(id));
     }
 
     [Fact]
@@ -273,9 +272,11 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         var suggestions = await _service.GetSuggestionsAsync(Handle, ["https://Social.Example/@octocat/"]);
 
-        suggestions.Should().Equal(
+        Assert.Equal(new[]
+        {
             new LinkSuggestion("https://bsky.example/profile/octocat", "bluesky", "octocat.example", LinkSuggestionKinds.Account),
-            new LinkSuggestion("https://octo.example/rss", null, "Octo's blog", LinkSuggestionKinds.Feed));
+            new LinkSuggestion("https://octo.example/rss", null, "Octo's blog", LinkSuggestionKinds.Feed),
+        }, suggestions);
     }
 
     [Fact]
@@ -296,8 +297,7 @@ public class ProfileLinkMatchingServiceTests : IDisposable
 
         var suggestions = await _service.GetSuggestionsAsync(Handle, []);
 
-        suggestions.Should().Equal(
-            new LinkSuggestion("https://www.linkedin.com/in/octo-cat", "linkedin", "octo-cat", LinkSuggestionKinds.Account));
+        Assert.Equal(new[] { new LinkSuggestion("https://www.linkedin.com/in/octo-cat", "linkedin", "octo-cat", LinkSuggestionKinds.Account) }, suggestions);
     }
 
     [Fact]
@@ -305,10 +305,10 @@ public class ProfileLinkMatchingServiceTests : IDisposable
     {
         await ProfileAsync();
         _syncClient.Setup(c => c.FindProfileAsync(Handle, It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("simulated"));
-        (await _service.GetSuggestionsAsync(Handle, [])).Should().BeEmpty();
+        Assert.Empty(await _service.GetSuggestionsAsync(Handle, []));
 
         _syncClient.Setup(c => c.FindProfileAsync(Handle, It.IsAny<CancellationToken>())).ReturnsAsync((PlatformProfile?)null);
-        (await _service.GetSuggestionsAsync(Handle, [])).Should().BeEmpty();
+        Assert.Empty(await _service.GetSuggestionsAsync(Handle, []));
     }
 
     [Theory]
@@ -333,6 +333,6 @@ public class ProfileLinkMatchingServiceTests : IDisposable
     [InlineData("https://octo.example", "not a link", false)]
     public void A_source_covers_activity_on_its_host_under_its_path(string source, string activity, bool expected)
     {
-        ProfileLinkMatchingService.SourceCovers(source, activity).Should().Be(expected);
+        Assert.Equal(expected, ProfileLinkMatchingService.SourceCovers(source, activity));
     }
 }

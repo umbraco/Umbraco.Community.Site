@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
@@ -38,7 +37,7 @@ public class ProfileDisplayTests
     [Fact]
     public void Without_choices_the_profile_is_returned_as_it_is()
     {
-        ProfileDisplay.Apply(Profile).Should().BeSameAs(Profile);
+        Assert.Same(Profile, ProfileDisplay.Apply(Profile));
     }
 
     [Fact]
@@ -46,13 +45,13 @@ public class ProfileDisplayTests
     {
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([PlatformActivityGroups.Blog], [], [])));
 
-        result.BlogPosts.Should().BeEmpty();
-        result.Videos.Should().HaveCount(1);
-        result.ForumPosts.Should().HaveCount(1);
-        result.Packages.Should().HaveCount(1);
-        result.SocialPosts.Should().HaveCount(1);
-        result.Meetups.Should().HaveCount(1);
-        result.Talks.Should().HaveCount(1);
+        Assert.Empty(result.BlogPosts);
+        Assert.Single(result.Videos);
+        Assert.Single(result.ForumPosts);
+        Assert.Single(result.Packages);
+        Assert.Single(result.SocialPosts);
+        Assert.Single(result.Meetups);
+        Assert.Single(result.Talks);
     }
 
     [Fact]
@@ -60,8 +59,8 @@ public class ProfileDisplayTests
     {
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([], ["b1", "m1"], [])));
 
-        result.BlogPosts.Select(p => p.Title).Should().Equal("Second post");
-        result.Meetups.Should().BeEmpty();
+        Assert.Equal(new[] { "Second post" }, result.BlogPosts.Select(p => p.Title));
+        Assert.Empty(result.Meetups);
     }
 
     [Fact]
@@ -72,7 +71,7 @@ public class ProfileDisplayTests
             BlogPosts = [new ProfileBlogPost("Curated", "https://example.dev/c", Now, null)],
         };
 
-        ProfileDisplay.Apply(profile).BlogPosts.Should().ContainSingle();
+        Assert.Single(ProfileDisplay.Apply(profile).BlogPosts);
     }
 
     [Fact]
@@ -85,16 +84,17 @@ public class ProfileDisplayTests
             new ProfilePin("p1", "Downloaded a lot"),
         ])));
 
-        result.FeaturedItems.Select(i => i.ActivityId).Should().Equal("v1", "b2", "p1");
-        result.FeaturedItems[0].Should().BeEquivalentTo(new
+        Assert.Equal(new[] { "v1", "b2", "p1" }, result.FeaturedItems.Select(i => i.ActivityId));
+        Assert.Equivalent(new
         {
             Group = PlatformActivityGroups.Videos,
             Title = "A video",
             Url = "https://video.example/1",
             Reason = "My first video",
-        });
-        result.FeaturedItems[1].Reason.Should().BeNull();
-        result.BlogPosts.Should().HaveCount(2, "a pinned item stays in its own section too");
+        }, result.FeaturedItems[0]);
+        Assert.Null(result.FeaturedItems[1].Reason);
+        // A pinned item stays in its own section too.
+        Assert.Equal(2, result.BlogPosts.Count());
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class ProfileDisplayTests
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([PlatformActivityGroups.Videos], [],
             [new ProfilePin("v1", null), new ProfilePin("s1", null)])));
 
-        result.FeaturedItems.Select(i => i.ActivityId).Should().Equal("s1");
+        Assert.Equal(new[] { "s1" }, result.FeaturedItems.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class ProfileDisplayTests
     {
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([], [], [new ProfilePin("gone", "Old"), new ProfilePin("f1", null)])));
 
-        result.FeaturedItems.Select(i => i.ActivityId).Should().Equal("f1");
+        Assert.Equal(new[] { "f1" }, result.FeaturedItems.Select(i => i.ActivityId));
     }
 
     private static ProfileFeaturedItem Copy(string group, string id, string title) =>
@@ -126,18 +126,17 @@ public class ProfileDisplayTests
             new ProfilePin("f1", null),
         ])));
 
-        result.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Reason)).Should().Equal(
-            ("old", "An old post", "Still proud"),
-            ("f1", "A thread", null));
-        result.FeaturedItems[0].Should().BeEquivalentTo(new
+        Assert.Equal(new[] { ("old", "An old post", "Still proud"), ("f1", "A thread", null) }, result.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Reason)));
+        Assert.Equivalent(new
         {
             Group = PlatformActivityGroups.Blog,
             Url = "https://example.dev/old",
             Description = "Kept with the pin",
             Date = (DateTimeOffset?)Now.AddYears(-1),
             Source = "example.dev",
-        });
-        result.BlogPosts.Should().HaveCount(2, "the copy is only featured, not added back to its section");
+        }, result.FeaturedItems[0]);
+        // The copy is only featured, not added back to its section.
+        Assert.Equal(2, result.BlogPosts.Count());
     }
 
     [Fact]
@@ -146,7 +145,7 @@ public class ProfileDisplayTests
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([], [],
             [new ProfilePin("b1", null, Copy(PlatformActivityGroups.Blog, "b1", "An older title"))])));
 
-        result.FeaturedItems.Should().ContainSingle().Which.Title.Should().Be("First post");
+        Assert.Equal("First post", Assert.Single(result.FeaturedItems).Title);
     }
 
     [Fact]
@@ -155,7 +154,7 @@ public class ProfileDisplayTests
         var result = ProfileDisplay.Apply(With(new ProfileDisplayChoices([PlatformActivityGroups.Blog], [],
             [new ProfilePin("old", null, Copy(PlatformActivityGroups.Blog, "old", "An old post"))])));
 
-        result.FeaturedItems.Should().BeEmpty();
+        Assert.Empty(result.FeaturedItems);
     }
 
     [Fact]
@@ -167,7 +166,7 @@ public class ProfileDisplayTests
             new ProfilePin("old", null, Copy(PlatformActivityGroups.Blog, "old", "An old post")),
         ]));
 
-        ProfileDisplay.Apply(withCopies).FeaturedItems.Should().BeEmpty();
+        Assert.Empty(ProfileDisplay.Apply(withCopies).FeaturedItems);
     }
 
     [Fact]
@@ -175,11 +174,11 @@ public class ProfileDisplayTests
     {
         var choices = new ProfileDisplayChoices([], [], [new ProfilePin("b1", "Proud")]);
 
-        ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), ProfileDisplayChoices.None, out var saved, out _)
-            .Should().BeTrue();
+        Assert.True(ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), ProfileDisplayChoices.None, out var saved, out _));
 
-        saved!.Pins.Should().ContainSingle().Which.Should().Be(new ProfilePin("b1", "Proud",
-            new ProfileFeaturedItem(PlatformActivityGroups.Blog, "b1", "First post", "https://example.dev/1", "About things", Now, "example.dev", null)));
+        Assert.Equal(new ProfilePin("b1", "Proud",
+            new ProfileFeaturedItem(PlatformActivityGroups.Blog, "b1", "First post", "https://example.dev/1", "About things", Now, "example.dev", null)),
+            Assert.Single(saved!.Pins));
     }
 
     [Fact]
@@ -189,10 +188,9 @@ public class ProfileDisplayTests
         var stored = new ProfileDisplayChoices([], [], [new ProfilePin("old", null, copy), new ProfilePin("legacy", null)]);
         var choices = new ProfileDisplayChoices([], [], [new ProfilePin("legacy", null), new ProfilePin("old", "Now with a note")]);
 
-        ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), stored, out var saved, out _)
-            .Should().BeTrue();
+        Assert.True(ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), stored, out var saved, out _));
 
-        saved!.Pins.Should().Equal(new ProfilePin("legacy", null), new ProfilePin("old", "Now with a note", copy));
+        Assert.Equal(new[] { new ProfilePin("legacy", null), new ProfilePin("old", "Now with a note", copy) }, saved!.Pins);
     }
 
     [Fact]
@@ -200,9 +198,8 @@ public class ProfileDisplayTests
     {
         var choices = new ProfileDisplayChoices([], [], [new ProfilePin("unknown", null)]);
 
-        ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), ProfileDisplayChoices.None, out _, out var error)
-            .Should().BeFalse();
-        error.Should().NotBeNullOrEmpty();
+        Assert.False(ProfileDisplay.TryTakeSnapshots(choices, ProfileDisplay.ActivityItems(Profile), ProfileDisplayChoices.None, out _, out var error));
+        Assert.False(string.IsNullOrEmpty(error));
     }
 
     [Fact]
@@ -213,12 +210,11 @@ public class ProfileDisplayTests
             Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", Now, "cg25")],
         };
 
-        ProfileDisplay.ActivityItems(profile).Should().ContainSingle(i => i.ActivityId == "cg25")
-            .Which.Should().Be(new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null));
+        Assert.Equal(new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null),
+            Assert.Single(ProfileDisplay.ActivityItems(profile), i => i.ActivityId == "cg25"));
 
-        ProfileDisplay.TryTakeSnapshots(new ProfileDisplayChoices([], [], [new ProfilePin("cg25", null)]), ProfileDisplay.ActivityItems(profile), ProfileDisplayChoices.None, out var saved, out _)
-            .Should().BeTrue();
-        saved!.Pins.Single().Snapshot.Should().NotBeNull();
+        Assert.True(ProfileDisplay.TryTakeSnapshots(new ProfileDisplayChoices([], [], [new ProfilePin("cg25", null)]), ProfileDisplay.ActivityItems(profile), ProfileDisplayChoices.None, out var saved, out _));
+        Assert.NotNull(saved!.Pins.Single().Snapshot);
 
         // The copy kept with the pin survives being stored without a link.
         var entity = new MemberProfileEntity
@@ -236,7 +232,7 @@ public class ProfileDisplayTests
                 },
             ],
         };
-        ProfileDisplay.StoredChoices(entity).Pins.Single().Snapshot!.Title.Should().Be("Attended Codegarden 2025");
+        Assert.Equal("Attended Codegarden 2025", ProfileDisplay.StoredChoices(entity).Pins.Single().Snapshot!.Title);
     }
 
     [Fact]
@@ -247,8 +243,8 @@ public class ProfileDisplayTests
 
         var choices = ProfileDisplay.StoredChoices(entity);
 
-        choices.HiddenSections.Should().Equal(PlatformActivityGroups.Blog);
-        ProfileDisplay.TryNormalize(Request([.. choices.HiddenSections]), out _, out _).Should().BeTrue();
+        Assert.Equal(new[] { PlatformActivityGroups.Blog }, choices.HiddenSections);
+        Assert.True(ProfileDisplay.TryNormalize(Request([.. choices.HiddenSections]), out _, out _));
     }
 
     [Fact]
@@ -261,7 +257,9 @@ public class ProfileDisplayTests
 
         ProfileDisplay.TryTakeSnapshots(new ProfileDisplayChoices([], [], [new ProfilePin("long", null)]), ProfileDisplay.ActivityItems(profile), ProfileDisplayChoices.None, out var saved, out _);
 
-        saved!.Pins[0].Snapshot!.Title.Should().HaveLength(MemberPinnedItemEntity.MaxTitleLength).And.EndWith("…");
+        var title = saved!.Pins[0].Snapshot!.Title;
+        Assert.Equal(MemberPinnedItemEntity.MaxTitleLength, title.Length);
+        Assert.EndsWith("…", title);
     }
 
     [Fact]
@@ -272,25 +270,25 @@ public class ProfileDisplayTests
             out var choices,
             out var error);
 
-        ok.Should().BeTrue(error);
-        choices!.HiddenSections.Should().Equal(PlatformActivityGroups.Blog, PlatformActivityGroups.Videos);
-        choices.HiddenActivityIds.Should().Equal("b1", "f1");
-        choices.Pins.Should().Equal(new ProfilePin("v1", "Proud of it"));
+        Assert.True(ok, error);
+        Assert.Equal(new[] { PlatformActivityGroups.Blog, PlatformActivityGroups.Videos }, choices!.HiddenSections);
+        Assert.Equal(new[] { "b1", "f1" }, choices.HiddenActivityIds);
+        Assert.Equal(new[] { new ProfilePin("v1", "Proud of it") }, choices.Pins);
     }
 
     [Fact]
     public void Missing_lists_mean_nothing_chosen()
     {
-        ProfileDisplay.TryNormalize(new UpdateProfileDisplayRequest(null, null, null), out var choices, out _).Should().BeTrue();
+        Assert.True(ProfileDisplay.TryNormalize(new UpdateProfileDisplayRequest(null, null, null), out var choices, out _));
 
-        choices.Should().BeEquivalentTo(ProfileDisplayChoices.None);
+        Assert.Equivalent(ProfileDisplayChoices.None, choices, strict: true);
     }
 
     [Fact]
     public void An_unknown_section_is_rejected()
     {
-        ProfileDisplay.TryNormalize(Request(["talks"]), out _, out var error).Should().BeFalse();
-        error.Should().NotBeNullOrEmpty();
+        Assert.False(ProfileDisplay.TryNormalize(Request(["talks"]), out _, out var error));
+        Assert.False(string.IsNullOrEmpty(error));
     }
 
     [Fact]
@@ -299,9 +297,9 @@ public class ProfileDisplayTests
         var three = Enumerable.Range(1, ProfileDisplay.MaxPinnedItems).Select(i => new UpdateProfilePinRequest($"a{i}", null)).ToArray();
         var four = Enumerable.Range(1, ProfileDisplay.MaxPinnedItems + 1).Select(i => new UpdateProfilePinRequest($"a{i}", null)).ToArray();
 
-        ProfileDisplay.TryNormalize(Request(pins: three), out _, out _).Should().BeTrue();
-        ProfileDisplay.TryNormalize(Request(pins: four), out _, out var error).Should().BeFalse();
-        error.Should().Contain("3");
+        Assert.True(ProfileDisplay.TryNormalize(Request(pins: three), out _, out _));
+        Assert.False(ProfileDisplay.TryNormalize(Request(pins: four), out _, out var error));
+        Assert.Contains("3", error);
     }
 
     [Fact]
@@ -310,8 +308,8 @@ public class ProfileDisplayTests
         var atLimit = new string('a', ProfileDisplay.MaxPinReasonLength);
         var overLimit = new string('a', ProfileDisplay.MaxPinReasonLength + 1);
 
-        ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", atLimit)]), out _, out _).Should().BeTrue();
-        ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", overLimit)]), out _, out _).Should().BeFalse();
+        Assert.True(ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", atLimit)]), out _, out _));
+        Assert.False(ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", overLimit)]), out _, out _));
     }
 
     [Fact]
@@ -319,15 +317,15 @@ public class ProfileDisplayTests
     {
         var longId = new string('a', ProfileDisplay.MaxActivityIdLength + 1);
 
-        ProfileDisplay.TryNormalize(Request(hiddenItemIds: [longId]), out _, out _).Should().BeFalse();
-        ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest(longId, null)]), out _, out _).Should().BeFalse();
+        Assert.False(ProfileDisplay.TryNormalize(Request(hiddenItemIds: [longId]), out _, out _));
+        Assert.False(ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest(longId, null)]), out _, out _));
     }
 
     [Fact]
     public void An_empty_item_id_is_rejected()
     {
-        ProfileDisplay.TryNormalize(Request(hiddenItemIds: [" "]), out _, out _).Should().BeFalse();
-        ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest(null, "Why")]), out _, out _).Should().BeFalse();
+        Assert.False(ProfileDisplay.TryNormalize(Request(hiddenItemIds: [" "]), out _, out _));
+        Assert.False(ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest(null, "Why")]), out _, out _));
     }
 
     [Fact]
@@ -335,21 +333,19 @@ public class ProfileDisplayTests
     {
         var ids = Enumerable.Range(0, ProfileDisplay.MaxHiddenItems + 1).Select(i => $"id{i}").ToList();
 
-        ProfileDisplay.TryNormalize(Request(hiddenItemIds: ids), out _, out _).Should().BeFalse();
+        Assert.False(ProfileDisplay.TryNormalize(Request(hiddenItemIds: ids), out _, out _));
     }
 
     [Fact]
     public void The_same_item_cannot_be_pinned_twice()
     {
-        ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", null), new UpdateProfilePinRequest("a1", "Again")]), out _, out _)
-            .Should().BeFalse();
+        Assert.False(ProfileDisplay.TryNormalize(Request(pins: [new UpdateProfilePinRequest("a1", null), new UpdateProfilePinRequest("a1", "Again")]), out _, out _));
     }
 
     [Fact]
     public void A_hidden_item_cannot_be_pinned()
     {
-        ProfileDisplay.TryNormalize(Request(hiddenItemIds: ["a1"], pins: [new UpdateProfilePinRequest("a1", null)]), out _, out _)
-            .Should().BeFalse();
+        Assert.False(ProfileDisplay.TryNormalize(Request(hiddenItemIds: ["a1"], pins: [new UpdateProfilePinRequest("a1", null)]), out _, out _));
     }
 
     [Fact]
@@ -360,14 +356,16 @@ public class ProfileDisplayTests
             BlogPosts = [.. Profile.BlogPosts, new ProfileBlogPost("Curated", "https://example.dev/c", Now, null)],
         };
 
-        ProfileDisplay.ActivityItems(profile).Select(i => (i.Group, i.ActivityId)).Should().Equal(
+        Assert.Equal(new[]
+        {
             (PlatformActivityGroups.Blog, "b1"),
             (PlatformActivityGroups.Blog, "b2"),
             (PlatformActivityGroups.Forum, "f1"),
             (PlatformActivityGroups.Packages, "p1"),
             (PlatformActivityGroups.Meetups, "m1"),
             (PlatformActivityGroups.Videos, "v1"),
-            (PlatformActivityGroups.Social, "s1"));
+            (PlatformActivityGroups.Social, "s1"),
+        }, ProfileDisplay.ActivityItems(profile).Select(i => (i.Group, i.ActivityId)));
     }
 
     [Fact]
@@ -381,10 +379,10 @@ public class ProfileDisplayTests
         var items = ProfileDisplay.DisplayItems(ProfileDisplay.ActivityItems(Profile), timeline);
 
         // The timeline's order across sections; the package without a date isn't on the timeline, so it comes last.
-        items.Select(i => i.Id).Should().Equal(timeline.Select(e => e.ActivityId!).Append("p1"));
-        items.Select(i => i.Order).Should().Equal(Enumerable.Range(0, items.Count));
+        Assert.Equal(timeline.Select(e => e.ActivityId!).Append("p1"), items.Select(i => i.Id));
+        Assert.Equal(Enumerable.Range(0, items.Count), items.Select(i => i.Order));
 
-        items.Single(i => i.Id == "b1").Should().BeEquivalentTo(new
+        Assert.Equivalent(new
         {
             Group = PlatformActivityGroups.Blog,
             IconKey = "blog",
@@ -393,11 +391,11 @@ public class ProfileDisplayTests
             Card = card,
             MonthKey = "2026-11",
             MonthLabel = "Nov 2026",
-        });
+        }, items.Single(i => i.Id == "b1"));
 
         var package = items.Single(i => i.Id == "p1");
-        package.IconKey.Should().Be("package");
-        package.MonthKey.Should().BeNull();
-        package.Card.Should().BeNull();
+        Assert.Equal("package", package.IconKey);
+        Assert.Null(package.MonthKey);
+        Assert.Null(package.Card);
     }
 }

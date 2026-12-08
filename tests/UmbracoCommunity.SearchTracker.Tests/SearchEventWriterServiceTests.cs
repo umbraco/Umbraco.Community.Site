@@ -35,12 +35,11 @@ public class SearchEventWriterServiceTests : SqliteTestBase
 
         using var context = CreateContext();
         var rows = context.SearchTermDaily.OrderBy(r => r.Day).ThenBy(r => r.SearchCount).ToList();
-        rows.Should().HaveCount(3);
-        rows.Should().ContainSingle(r => r.SiteKey == SiteA && r.Day == new DateOnly(2026, 11, 4))
-            .Which.Should().Match<Models.Entities.SearchTermDailyEntity>(r => r.SearchCount == 2 && r.ZeroResultCount == 1 && r.LastResultCount == 0);
-        rows.Should().ContainSingle(r => r.SiteKey == SiteA && r.Day == new DateOnly(2026, 11, 5))
-            .Which.ZeroResultCount.Should().Be(1);
-        rows.Should().ContainSingle(r => r.SiteKey == SiteB).Which.ZeroResultCount.Should().Be(0);
+        Assert.Equal(3, rows.Count);
+        var day1 = Assert.Single(rows, r => r.SiteKey == SiteA && r.Day == new DateOnly(2026, 11, 4));
+        Assert.True(day1.SearchCount == 2 && day1.ZeroResultCount == 1 && day1.LastResultCount == 0);
+        Assert.Equal(1, Assert.Single(rows, r => r.SiteKey == SiteA && r.Day == new DateOnly(2026, 11, 5)).ZeroResultCount);
+        Assert.Equal(0, Assert.Single(rows, r => r.SiteKey == SiteB).ZeroResultCount);
     }
 
     [Fact]
@@ -55,9 +54,9 @@ public class SearchEventWriterServiceTests : SqliteTestBase
 
         using var context = CreateContext();
         var row = context.SearchTermDaily.Single();
-        row.SearchCount.Should().Be(7);
-        row.ZeroResultCount.Should().Be(2);
-        row.LastResultCount.Should().Be(7);
+        Assert.Equal(7, row.SearchCount);
+        Assert.Equal(2, row.ZeroResultCount);
+        Assert.Equal(7, row.LastResultCount);
     }
 
     [Fact]
@@ -74,8 +73,8 @@ public class SearchEventWriterServiceTests : SqliteTestBase
 
         using var context = CreateContext();
         var row = context.SearchTermDaily.Single();
-        row.SearchCount.Should().Be(6);
-        row.LastResultCount.Should().Be(2);
+        Assert.Equal(6, row.SearchCount);
+        Assert.Equal(2, row.LastResultCount);
     }
 
     private sealed class RacingContextFactory : IDbContextFactory<SearchTrackerDbContext>

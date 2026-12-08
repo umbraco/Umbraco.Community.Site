@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -87,9 +86,9 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await CreateController().Suggestions();
 
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeAssignableTo<IReadOnlyList<LinkSuggestion>>()
-            .Which.Select(s => (s.Url, s.Platform, s.Name, s.Kind))
-            .Should().Equal(("https://octo.example/rss", (string?)null, (string?)"Octo's blog", LinkSuggestionKinds.Feed));
+        Assert.Equal(new[] { ("https://octo.example/rss", (string?)null, (string?)"Octo's blog", LinkSuggestionKinds.Feed) },
+            Assert.IsAssignableFrom<IReadOnlyList<LinkSuggestion>>(Assert.IsType<OkObjectResult>(result).Value)
+                .Select(s => (s.Url, s.Platform, s.Name, s.Kind)));
     }
 
     [Fact]
@@ -101,8 +100,10 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await CreateController().Suggestions();
 
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeAssignableTo<IReadOnlyList<LinkSuggestion>>()
-            .Which.Select(s => s.Url).Should().Equal("https://social.example/@octocat");
+        Assert.Equal(new[]
+        {
+            "https://social.example/@octocat",
+        }, Assert.IsAssignableFrom<IReadOnlyList<LinkSuggestion>>(Assert.IsType<OkObjectResult>(result).Value).Select(s => s.Url));
     }
 
     [Fact]
@@ -112,8 +113,9 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await CreateController().Suggestions();
 
-        var suggestions = result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeAssignableTo<IReadOnlyList<LinkSuggestion>>().Subject;
-        suggestions.Should().HaveCount(2).And.OnlyContain(s => s.FaviconUrl != null && s.FaviconUrl.StartsWith("/api/feed-submission/image-proxy?token="));
+        var suggestions = Assert.IsAssignableFrom<IReadOnlyList<LinkSuggestion>>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(2, suggestions.Count);
+        Assert.All(suggestions, s => Assert.True(s.FaviconUrl != null && s.FaviconUrl.StartsWith("/api/feed-submission/image-proxy?token=")));
     }
 
     [Fact]
@@ -124,11 +126,11 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await controller.NotMe(new RejectLinkRequest("https://octo.example/rss"));
 
-        result.Should().BeOfType<OkResult>();
-        (await _matchStore.GetRejectedSourcesAsync(Handle)).Should().Equal("https://octo.example/rss");
-        (await _matchStore.GetForProfileAsync(profile.Id))["https://octo.example/rss"].DecidedBy.Should().Be(ProfileMatchDecider.Member);
-        ((await controller.Suggestions()) as OkObjectResult)!.Value.Should().BeAssignableTo<IReadOnlyList<LinkSuggestion>>()
-            .Which.Select(s => s.Url).Should().Equal("https://social.example/@octocat");
+        Assert.IsType<OkResult>(result);
+        Assert.Equal(new[] { "https://octo.example/rss" }, await _matchStore.GetRejectedSourcesAsync(Handle));
+        Assert.Equal(ProfileMatchDecider.Member, (await _matchStore.GetForProfileAsync(profile.Id))["https://octo.example/rss"].DecidedBy);
+        Assert.Equal(new[] { "https://social.example/@octocat" },
+            Assert.IsAssignableFrom<IReadOnlyList<LinkSuggestion>>(((await controller.Suggestions()) as OkObjectResult)!.Value).Select(s => s.Url));
     }
 
     [Theory]
@@ -141,8 +143,8 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await CreateController().NotMe(new RejectLinkRequest(url));
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _matchStore.GetRejectedSourcesAsync(Handle)).Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(await _matchStore.GetRejectedSourcesAsync(Handle));
     }
 
     [Fact]
@@ -152,7 +154,7 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
 
         var result = await CreateController().NotMe(new RejectLinkRequest("https://github.com/octocat"));
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -164,9 +166,9 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
         var suggestions = await controller.Suggestions();
         var notMe = await controller.NotMe(new RejectLinkRequest("https://octo.example/rss"));
 
-        suggestions.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        notMe.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await _matchStore.GetRejectedSourcesAsync(Handle)).Should().BeEmpty();
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(suggestions).StatusCode);
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(notMe).StatusCode);
+        Assert.Empty(await _matchStore.GetRejectedSourcesAsync(Handle));
         _syncClient.Verify(c => c.FindProfileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -175,7 +177,7 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
     {
         await CreateProfileAsync();
 
-        (await CreateController(signedIn: false).Suggestions()).Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(await CreateController(signedIn: false).Suggestions());
     }
 
     [Fact]
@@ -183,6 +185,6 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
     {
         await CreateProfileAsync(completeOnboarding: false);
 
-        (await CreateController().NotMe(new RejectLinkRequest("https://octo.example/rss"))).Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(await CreateController().NotMe(new RejectLinkRequest("https://octo.example/rss")));
     }
 }

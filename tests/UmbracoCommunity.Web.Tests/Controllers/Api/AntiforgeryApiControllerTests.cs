@@ -1,5 +1,4 @@
 using System.Reflection;
-using FluentAssertions;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -32,7 +31,7 @@ public class AntiforgeryApiControllerTests
 
         var result = controller.Token();
 
-        result.Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(result);
         antiforgery.Verify(a => a.GetAndStoreTokens(It.IsAny<HttpContext>()), Times.Never);
     }
 
@@ -47,8 +46,8 @@ public class AntiforgeryApiControllerTests
 
         var result = controller.Token();
 
-        var ok = result.Should().BeOfType<OkObjectResult>().Subject;
-        ok.Value.Should().Be(new AntiforgeryTokenResponse("request-token", "RequestVerificationToken"));
+        var ok = Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(new AntiforgeryTokenResponse("request-token", "RequestVerificationToken"), ok.Value);
     }
 
     [Fact]
@@ -58,8 +57,8 @@ public class AntiforgeryApiControllerTests
             .GetMethod(nameof(AntiforgeryApiController.Token))!
             .GetCustomAttribute<ResponseCacheAttribute>();
 
-        attribute.Should().NotBeNull();
-        attribute!.NoStore.Should().BeTrue();
-        attribute.Location.Should().Be(ResponseCacheLocation.None);
+        Assert.NotNull(attribute);
+        Assert.True(attribute!.NoStore);
+        Assert.Equal(ResponseCacheLocation.None, attribute.Location);
     }
 }

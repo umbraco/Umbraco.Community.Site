@@ -2,7 +2,6 @@ using Examine;
 using Examine.Lucene;
 using Examine.Lucene.Directories;
 using Examine.Lucene.Providers;
-using FluentAssertions;
 using Lucene.Net.Store;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -122,10 +121,10 @@ public class ProfileSearchTests : IDisposable
 
         var valueSet = CommunityProfilesIndex.BuildValueSets([profile]).Single();
 
-        valueSet.Id.Should().Be(memberKey.ToString());
-        valueSet.Category.Should().Be(CommunityProfilesIndex.Category);
-        valueSet.Values.Keys.Should().Equal(CommunityProfilesIndex.FieldName);
-        valueSet.Values[CommunityProfilesIndex.FieldName].Should().Equal("The Octocat");
+        Assert.Equal(memberKey.ToString(), valueSet.Id);
+        Assert.Equal(CommunityProfilesIndex.Category, valueSet.Category);
+        Assert.Equal(new[] { CommunityProfilesIndex.FieldName }, valueSet.Values.Keys);
+        Assert.Equal(new[] { "The Octocat" }, valueSet.Values[CommunityProfilesIndex.FieldName]);
     }
 
     [Fact]
@@ -133,7 +132,7 @@ public class ProfileSearchTests : IDisposable
     {
         var profile = new VisibleProfile(Guid.NewGuid(), "octocat", "octocat", "The Octocat", null, null, DateTime.UtcNow, IsListedInDirectory: false);
 
-        CommunityProfilesIndex.BuildValueSets([profile]).Should().BeEmpty();
+        Assert.Empty(CommunityProfilesIndex.BuildValueSets([profile]));
     }
 
     [Theory]
@@ -148,7 +147,7 @@ public class ProfileSearchTests : IDisposable
         await AddProfileAsync("hubot", "Hubot");
         await CreateIndexer().RebuildAsync();
 
-        Names(await SearchAsync(query)).Should().Equal("José García");
+        Assert.Equal(new[] { "José García" }, Names(await SearchAsync(query)));
     }
 
     [Theory]
@@ -159,7 +158,7 @@ public class ProfileSearchTests : IDisposable
         await AddProfileAsync("hubber42", "José García", headline: "Umbraco developer");
         await CreateIndexer().RebuildAsync();
 
-        (await SearchAsync(query)).Should().BeEmpty();
+        Assert.Empty(await SearchAsync(query));
     }
 
     [Fact]
@@ -170,9 +169,9 @@ public class ProfileSearchTests : IDisposable
 
         var byName = (await SearchAsync("the octocat")).Single();
 
-        byName.ProfileUrl.Should().Be("/profiles/octocat/");
-        byName.Headline.Should().Be("Mascot at GitHub");
-        byName.AvatarUrl.Should().NotBeNullOrEmpty();
+        Assert.Equal("/profiles/octocat/", byName.ProfileUrl);
+        Assert.Equal("Mascot at GitHub", byName.Headline);
+        Assert.False(string.IsNullOrEmpty(byName.AvatarUrl));
     }
 
     [Fact]
@@ -181,7 +180,7 @@ public class ProfileSearchTests : IDisposable
         await AddProfileAsync("octocat", "The Octocat");
         await CreateIndexer().RebuildAsync();
 
-        (await SearchAsync("the octocat", isCommunitySite: false)).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat", isCommunitySite: false));
     }
 
     [Theory]
@@ -192,7 +191,7 @@ public class ProfileSearchTests : IDisposable
         await AddProfileAsync("octocat", "The Octocat");
         await CreateIndexer().RebuildAsync();
 
-        (await SearchAsync("the octocat", new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true))).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat", new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true)));
     }
 
     [Fact]
@@ -201,7 +200,7 @@ public class ProfileSearchTests : IDisposable
         await AddProfileAsync("octocat", "The Octocat", visible: false);
         await CreateIndexer().RebuildAsync();
 
-        (await SearchAsync("the octocat")).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat"));
     }
 
     [Fact]
@@ -212,7 +211,7 @@ public class ProfileSearchTests : IDisposable
 
         await _store.SetProfileVisibleAsync(memberKey, false); // e.g. on another server: this index still has it
 
-        (await SearchAsync("the octocat")).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat"));
     }
 
     [Fact]
@@ -223,7 +222,7 @@ public class ProfileSearchTests : IDisposable
 
         await _store.DeleteAsync(memberKey);
 
-        (await SearchAsync("the octocat")).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat"));
     }
 
     [Fact]
@@ -234,7 +233,7 @@ public class ProfileSearchTests : IDisposable
 
         await _store.SetListedInDirectoryAsync(memberKey, false);
 
-        (await SearchAsync("the octocat")).Should().BeEmpty();
+        Assert.Empty(await SearchAsync("the octocat"));
     }
 
     [Fact]
@@ -247,7 +246,7 @@ public class ProfileSearchTests : IDisposable
 
         var closed = Community with { SignInEnabled = false };
 
-        Names(await SearchAsync("octocat octobot", closed)).Should().Equal("Hubot Octobot");
+        Assert.Equal(new[] { "Hubot Octobot" }, Names(await SearchAsync("octocat octobot", closed)));
     }
 
     [Fact]
@@ -260,13 +259,13 @@ public class ProfileSearchTests : IDisposable
         await _store.UpdateDisplayNameAsync(memberKey, "Mona Lisa");
         await indexer.RefreshAsync(memberKey);
 
-        Names(await SearchAsync("mona")).Should().Equal("Mona Lisa");
-        (await SearchAsync("the octocat")).Should().BeEmpty();
+        Assert.Equal(new[] { "Mona Lisa" }, Names(await SearchAsync("mona")));
+        Assert.Empty(await SearchAsync("the octocat"));
 
         await _store.SetProfileVisibleAsync(memberKey, false);
         await indexer.RefreshAsync(memberKey);
 
-        CommunityProfilesIndex.FindMemberKeys(_index.Searcher, "mona", 10).Should().BeEmpty();
+        Assert.Empty(CommunityProfilesIndex.FindMemberKeys(_index.Searcher, "mona", 10));
     }
 
     [Fact]
@@ -283,15 +282,15 @@ public class ProfileSearchTests : IDisposable
 
         var results = await SearchAsync("anna");
 
-        results.Should().HaveCount(6);
-        results[0].Name.Should().Be("Anna");
+        Assert.Equal(6, results.Count());
+        Assert.Equal("Anna", results[0].Name);
     }
 
     [Fact]
     public void ForLog_puts_the_query_on_one_line_and_caps_its_length()
     {
-        ProfileSearchService.ForLog("anna\r\nFAKE ENTRY").Should().Be("anna  FAKE ENTRY");
-        ProfileSearchService.ForLog(new string('a', 250)).Should().Be(new string('a', 200) + "…");
-        ProfileSearchService.ForLog("Sebastiaan").Should().Be("Sebastiaan");
+        Assert.Equal("anna  FAKE ENTRY", ProfileSearchService.ForLog("anna\r\nFAKE ENTRY"));
+        Assert.Equal(new string('a', 200) + "…", ProfileSearchService.ForLog(new string('a', 250)));
+        Assert.Equal("Sebastiaan", ProfileSearchService.ForLog("Sebastiaan"));
     }
 }

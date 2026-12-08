@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Moq;
 using UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 using UmbracoCommunity.Web.Features.OpenBadges.Models;
@@ -37,12 +36,12 @@ public class AccountProfileIdentityServiceTests
         var provider = new Mock<IProfileDataProvider>();
         var identity = await Create(Profile(), MvpStatus.None, provider).GetAsync(Handle);
 
-        identity.Should().NotBeNull();
-        identity!.DisplayName.Should().Be("The Octocat");
-        identity.Headline.Should().Be("Developer");
-        identity.Bio.Should().Be("Hello");
-        identity.SocialLinks.Should().Equal(new ProfileSocialLink("Mastodon", "https://social.example/@octocat", "/proxy?token=m"));
-        identity.IsMvp.Should().BeFalse();
+        Assert.NotNull(identity);
+        Assert.Equal("The Octocat", identity!.DisplayName);
+        Assert.Equal("Developer", identity.Headline);
+        Assert.Equal("Hello", identity.Bio);
+        Assert.Equal(new[] { new ProfileSocialLink("Mastodon", "https://social.example/@octocat", "/proxy?token=m") }, identity.SocialLinks);
+        Assert.False(identity.IsMvp);
         provider.Verify(p => p.GetProfileAsync(Handle, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -51,9 +50,9 @@ public class AccountProfileIdentityServiceTests
     {
         var identity = await Create(Profile(), new MvpStatus([2026, 2025], true)).GetAsync(Handle);
 
-        identity!.IsMvp.Should().BeTrue();
-        identity.MvpYears.Should().Equal(2026, 2025);
-        identity.IsCurrentMvp.Should().BeTrue();
+        Assert.True(identity!.IsMvp);
+        Assert.Equal(new[] { 2026, 2025 }, identity.MvpYears);
+        Assert.True(identity.IsCurrentMvp);
     }
 
     [Fact]
@@ -62,13 +61,13 @@ public class AccountProfileIdentityServiceTests
         var badge = new ProfileBadge("Umbraco MVP", "/proxy?token=b", "An Umbraco MVP", null, "Gold");
         var header = await Create(Profile() with { Badges = [badge] }, MvpStatus.None).GetHeaderAsync(Handle);
 
-        header!.Identity.DisplayName.Should().Be("The Octocat");
-        header.Badges.Should().Equal(badge);
+        Assert.Equal("The Octocat", header!.Identity.DisplayName);
+        Assert.Equal(new[] { badge }, header.Badges);
     }
 
     [Fact]
     public async Task Is_null_without_a_profile()
     {
-        (await Create(null, new MvpStatus([2026], true)).GetAsync(Handle)).Should().BeNull();
+        Assert.Null(await Create(null, new MvpStatus([2026], true)).GetAsync(Handle));
     }
 }

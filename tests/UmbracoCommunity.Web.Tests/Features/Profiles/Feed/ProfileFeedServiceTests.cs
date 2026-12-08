@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -98,11 +97,11 @@ public class ProfileFeedServiceTests : IDisposable
 
         var page = await CreateService().GetPageAsync(Community, null, ProfileFeed.MaxPageSize);
 
-        var entry = page.Entries.Should().ContainSingle().Subject;
-        entry.Person.Name.Should().Be("ada");
-        entry.Person.ProfileUrl.Should().Be("/profiles/ada/");
-        entry.Summary.Should().Be("merged a pull request");
-        page.NextBefore.Should().BeNull();
+        var entry = Assert.Single(page.Entries);
+        Assert.Equal("ada", entry.Person.Name);
+        Assert.Equal("/profiles/ada/", entry.Person.ProfileUrl);
+        Assert.Equal("merged a pull request", entry.Summary);
+        Assert.Null(page.NextBefore);
     }
 
     [Fact]
@@ -120,7 +119,7 @@ public class ProfileFeedServiceTests : IDisposable
 
         await _store.DeleteAsync(deleted);
 
-        (await ShownIdsAsync()).Should().Equal("a");
+        Assert.Equal(new[] { "a" }, await ShownIdsAsync());
     }
 
     [Fact]
@@ -130,7 +129,7 @@ public class ProfileFeedServiceTests : IDisposable
         await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)));
         await _store.SetProfileVisibleAsync(ada, false);
 
-        (await ShownIdsAsync()).Should().BeEmpty();
+        Assert.Empty(await ShownIdsAsync());
     }
 
     [Fact]
@@ -140,7 +139,7 @@ public class ProfileFeedServiceTests : IDisposable
         await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)));
         await _store.SetListedInDirectoryAsync(ada, false);
 
-        (await ShownIdsAsync()).Should().BeEmpty();
+        Assert.Empty(await ShownIdsAsync());
     }
 
     [Theory]
@@ -151,7 +150,7 @@ public class ProfileFeedServiceTests : IDisposable
         var ada = await AddProfileAsync("ada");
         await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)));
 
-        (await ShownIdsAsync(new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true))).Should().BeEmpty();
+        Assert.Empty(await ShownIdsAsync(new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true)));
     }
 
     [Fact]
@@ -163,7 +162,7 @@ public class ProfileFeedServiceTests : IDisposable
         await SyncAsync(bo, Item(bo, "b", Now.AddHours(-2)));
         _earlyAccess.Add("bo");
 
-        (await ShownIdsAsync(Community with { SignInEnabled = false })).Should().Equal("b");
+        Assert.Equal(new[] { "b" }, await ShownIdsAsync(Community with { SignInEnabled = false }));
     }
 
     [Fact]
@@ -176,10 +175,10 @@ public class ProfileFeedServiceTests : IDisposable
             Item(ada, "blog-1", Now.AddHours(-3), PlatformActivityGroups.Blog));
 
         await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([], ["pr-2"], []));
-        (await ShownIdsAsync()).Should().BeEquivalentTo("pr-1", "blog-1");
+        Assert.Equivalent(new[] { "pr-1", "blog-1" }, await ShownIdsAsync(), strict: true);
 
         await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([PlatformActivityGroups.PullRequests], [], []));
-        (await ShownIdsAsync()).Should().Equal("blog-1");
+        Assert.Equal(new[] { "blog-1" }, await ShownIdsAsync());
     }
 
     [Fact]
@@ -193,7 +192,7 @@ public class ProfileFeedServiceTests : IDisposable
 
         await new ProfileMatchStore(_database).RecordMemberRejectionAsync(profile.Id, "https://not-ada.example/", Array.Empty<MatchSignal>());
 
-        (await ShownIdsAsync()).Should().Equal("blog-2");
+        Assert.Equal(new[] { "blog-2" }, await ShownIdsAsync());
     }
 
     [Fact]
@@ -204,7 +203,7 @@ public class ProfileFeedServiceTests : IDisposable
         await SyncAsync(ada, Item(ada, postId.ToString(), Now.AddHours(-1), PlatformActivityGroups.Blog));
         _suppressed.Add(postId);
 
-        (await ShownIdsAsync()).Should().BeEmpty();
+        Assert.Empty(await ShownIdsAsync());
     }
 
     [Fact]
@@ -231,10 +230,10 @@ public class ProfileFeedServiceTests : IDisposable
         }
 
         await SyncAsync(ada, Item(ada, ProfileActivityEntry.ActivityId(entryId), Now.AddDays(-1), PlatformActivityGroups.Other));
-        (await ShownIdsAsync()).Should().Equal(ProfileActivityEntry.ActivityId(entryId));
+        Assert.Equal(new[] { ProfileActivityEntry.ActivityId(entryId) }, await ShownIdsAsync());
 
         await new MemberActivityEntryStore(_database).WithdrawAsync(profile.Id, entryId);
-        (await ShownIdsAsync()).Should().BeEmpty();
+        Assert.Empty(await ShownIdsAsync());
     }
 
     [Fact]
@@ -245,7 +244,7 @@ public class ProfileFeedServiceTests : IDisposable
             Item(ada, "meetup-next-week", Now.AddDays(7), PlatformActivityGroups.Meetups),
             Item(ada, "pr-1", Now.AddHours(-1)));
 
-        (await ShownIdsAsync()).Should().Equal("pr-1");
+        Assert.Equal(new[] { "pr-1" }, await ShownIdsAsync());
     }
 
     [Fact]
@@ -270,13 +269,13 @@ public class ProfileFeedServiceTests : IDisposable
         var first = await service.GetPageAsync(Community, null, pageSize: 5);
 
         // Five entries fill the page during yesterday, so all of yesterday is on it, and nothing of the day before.
-        first.Entries.Select(e => e.Day).Distinct().Should().Equal(new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 6));
-        first.Entries.Should().HaveCount(7);
-        first.NextBefore.Should().Be(new DateOnly(2026, 12, 6));
+        Assert.Equal(new[] { new DateOnly(2026, 12, 7), new DateOnly(2026, 12, 6) }, first.Entries.Select(e => e.Day).Distinct());
+        Assert.Equal(7, first.Entries.Count);
+        Assert.Equal(new DateOnly(2026, 12, 6), first.NextBefore);
 
         var second = await service.GetPageAsync(Community, first.NextBefore, pageSize: 5);
-        second.Entries.SelectMany(e => e.Items).Select(i => i.ActivityId).Should().BeEquivalentTo("before-0", "before-1");
-        second.NextBefore.Should().BeNull();
+        Assert.Equivalent(new[] { "before-0", "before-1" }, second.Entries.SelectMany(e => e.Items).Select(i => i.ActivityId), strict: true);
+        Assert.Null(second.NextBefore);
     }
 
     [Fact]
@@ -287,7 +286,7 @@ public class ProfileFeedServiceTests : IDisposable
 
         var page = await CreateService().GetPageAsync(Community, null, ProfileFeed.MaxPageSize);
 
-        page.Entries.Should().ContainSingle().Which.Summary.Should().Be("merged 4 pull requests");
+        Assert.Equal("merged 4 pull requests", Assert.Single(page.Entries).Summary);
     }
 
     [Fact]
@@ -295,16 +294,16 @@ public class ProfileFeedServiceTests : IDisposable
     {
         var ada = await AddProfileAsync("ada");
         var firstSeen = Now.UtcDateTime.AddDays(-1);
-        (await _feedStore.SyncMemberAsync(ada, [Item(ada, "pr-1", Now.AddHours(-30)), Item(ada, "pr-2", Now.AddHours(-26))], true, firstSeen)).Should().Be(2);
+        Assert.Equal(2, await _feedStore.SyncMemberAsync(ada, [Item(ada, "pr-1", Now.AddHours(-30)), Item(ada, "pr-2", Now.AddHours(-26))], true, firstSeen));
 
         var renamed = Item(ada, "pr-1", Now.AddHours(-30)) with { Title = "Renamed" };
-        (await _feedStore.SyncMemberAsync(ada, [renamed, Item(ada, "pr-3", Now.AddHours(-1))], true, Now.UtcDateTime)).Should().Be(1);
+        Assert.Equal(1, await _feedStore.SyncMemberAsync(ada, [renamed, Item(ada, "pr-3", Now.AddHours(-1))], true, Now.UtcDateTime));
 
         await using var context = _database.CreateDbContext();
         var rows = await context.ProfileFeedItems.OrderBy(f => f.ActivityId).ToListAsync();
-        rows.Select(r => r.ActivityId).Should().Equal("pr-1", "pr-3"); // pr-2 is newer than the oldest item still listed, so it's gone
-        rows[0].Title.Should().Be("Renamed");
-        rows[0].FirstSeenUtc.Should().Be(firstSeen);
+        Assert.Equal(new[] { "pr-1", "pr-3" }, rows.Select(r => r.ActivityId)); // pr-2 is newer than the oldest item still listed, so it's gone
+        Assert.Equal("Renamed", rows[0].Title);
+        Assert.Equal(firstSeen, rows[0].FirstSeenUtc);
     }
 
     [Fact]
@@ -315,7 +314,7 @@ public class ProfileFeedServiceTests : IDisposable
 
         await _feedStore.SyncMemberAsync(ada, [], removeMissing: false, Now.UtcDateTime);
 
-        (await ShownIdsAsync()).Should().BeEquivalentTo("pr-1", "pr-2");
+        Assert.Equivalent(new[] { "pr-1", "pr-2" }, await ShownIdsAsync(), strict: true);
     }
 
     [Fact]
@@ -329,7 +328,7 @@ public class ProfileFeedServiceTests : IDisposable
         await _store.DeleteAsync(ada);
 
         await using var context = _database.CreateDbContext();
-        (await context.ProfileFeedItems.Select(f => f.ActivityId).ToListAsync()).Should().Equal("b");
+        Assert.Equal(new[] { "b" }, await context.ProfileFeedItems.Select(f => f.ActivityId).ToListAsync());
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

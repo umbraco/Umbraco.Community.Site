@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Services;
 using Xunit;
 
@@ -22,7 +21,7 @@ public class PageNotFoundSuggestionServiceTests
     [InlineData("/some/path/.env")]
     public void HasNonContentExtension_NonContentPaths_ReturnsTrue(string path)
     {
-        PageNotFoundSuggestionService.HasNonContentExtension(path).Should().BeTrue();
+        Assert.True(PageNotFoundSuggestionService.HasNonContentExtension(path));
     }
 
     [Theory]
@@ -41,13 +40,13 @@ public class PageNotFoundSuggestionServiceTests
     [InlineData("/weird.")]
     public void HasNonContentExtension_ContentPaths_ReturnsFalse(string path)
     {
-        PageNotFoundSuggestionService.HasNonContentExtension(path).Should().BeFalse();
+        Assert.False(PageNotFoundSuggestionService.HasNonContentExtension(path));
     }
 
     [Fact]
     public void BuildQuery_TurnsPathAndReferrerIntoWords()
     {
-        PageNotFoundSuggestionService.BuildQuery("/codegarden/tickts-2026/", "https://example.com/codegarden/practical-information")
-            .Should().Be("codegarden tickts practical information");
+        Assert.Equal("codegarden tickts practical information",
+            PageNotFoundSuggestionService.BuildQuery("/codegarden/tickts-2026/", "https://example.com/codegarden/practical-information"));
     }
 }

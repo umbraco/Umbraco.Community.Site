@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -100,7 +99,7 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var profiles = await CreateService().ListAsync(Community);
 
-        Handles(profiles).Should().Equal("shown");
+        Assert.Equal(new[] { "shown" }, Handles(profiles));
     }
 
     [Fact]
@@ -109,7 +108,7 @@ public class VisibleProfilesServiceTests : IDisposable
         var memberKey = await AddProfileAsync("octocat", "The Octocat");
         await _store.SetProfileVisibleAsync(memberKey, false);
 
-        (await CreateService().ListAsync(Community)).Should().BeEmpty();
+        Assert.Empty(await CreateService().ListAsync(Community));
     }
 
     [Fact]
@@ -119,7 +118,7 @@ public class VisibleProfilesServiceTests : IDisposable
         await AddProfileAsync("hubot", "Hubot");
         await _store.DeleteAsync(memberKey);
 
-        Handles(await CreateService().ListAsync(Community)).Should().Equal("hubot");
+        Assert.Equal(new[] { "hubot" }, Handles(await CreateService().ListAsync(Community)));
     }
 
     [Theory]
@@ -131,8 +130,8 @@ public class VisibleProfilesServiceTests : IDisposable
         await AddProfileAsync("octocat", "The Octocat");
         var tenant = new ProfileTenant(showsEnrichedSections, profilePageUrl, SignInEnabled: true);
 
-        (await CreateService().ListAsync(tenant)).Should().BeEmpty();
-        (await CreateDirectory().GetPageAsync(tenant, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(0);
+        Assert.Empty(await CreateService().ListAsync(tenant));
+        Assert.Equal(0, (await CreateDirectory().GetPageAsync(tenant, ProfileDirectoryQuery.Parse(null, null))).Total);
     }
 
     [Fact]
@@ -143,11 +142,11 @@ public class VisibleProfilesServiceTests : IDisposable
         _earlyAccess.Add("early");
         var signInOff = Community with { SignInEnabled = false };
 
-        Handles(await CreateService().ListAsync(signInOff)).Should().Equal("early");
-        (await CreateDirectory().GetPageAsync(signInOff, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(1);
+        Assert.Equal(new[] { "early" }, Handles(await CreateService().ListAsync(signInOff)));
+        Assert.Equal(1, (await CreateDirectory().GetPageAsync(signInOff, ProfileDirectoryQuery.Parse(null, null))).Total);
 
         // With sign-in on, the member area is open to everyone.
-        Handles(await CreateService().ListAsync(Community)).Should().BeEquivalentTo(["early", "closed"]);
+        Assert.Equal(new[] { "early", "closed" }.Order(), Handles(await CreateService().ListAsync(Community)).Order());
     }
 
     [Fact]
@@ -159,7 +158,7 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var profiles = await CreateService().ListAsync(Community);
 
-        profiles.Select(p => p.Name).Should().Equal("anna", "Émile", "Zoë");
+        Assert.Equal(new[] { "anna", "Émile", "Zoë" }, profiles.Select(p => p.Name));
     }
 
     [Fact]
@@ -170,7 +169,7 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var profile = (await CreateService().ListAsync(Community)).Single();
 
-        profile.Should().BeEquivalentTo(new
+        Assert.Equivalent(new
         {
             MemberKey = memberKey,
             Handle = "octocat",
@@ -178,8 +177,8 @@ public class VisibleProfilesServiceTests : IDisposable
             Name = "The Octocat",
             Headline = "Mascot at GitHub",
             AvatarMediaKey = (Guid?)null,
-        });
-        Community.ProfileUrl(profile.Slug).Should().Be("/profiles/the-octocat/");
+        }, profile);
+        Assert.Equal("/profiles/the-octocat/", Community.ProfileUrl(profile.Slug));
     }
 
     [Theory]
@@ -195,7 +194,7 @@ public class VisibleProfilesServiceTests : IDisposable
         var hubot = await AddProfileAsync("hubot", "Robot friend");
         await _store.ChangeSlugAsync(hubot, "hubot-2");
 
-        Handles(await CreateService().ListAsync(Community, search)).Should().Equal(expected);
+        Assert.Equal(new[] { expected }, Handles(await CreateService().ListAsync(Community, search)));
     }
 
     [Fact]
@@ -205,9 +204,9 @@ public class VisibleProfilesServiceTests : IDisposable
         var renamed = await AddProfileAsync("renamed", "Old Name");
         await _store.UpdateDisplayNameAsync(renamed, "New Name");
 
-        (await CreateService().ListAsync(Community, "hidden")).Should().BeEmpty();
-        (await CreateService().ListAsync(Community, "old")).Should().BeEmpty();
-        Handles(await CreateService().ListAsync(Community, "new")).Should().Equal("renamed");
+        Assert.Empty(await CreateService().ListAsync(Community, "hidden"));
+        Assert.Empty(await CreateService().ListAsync(Community, "old"));
+        Assert.Equal(new[] { "renamed" }, Handles(await CreateService().ListAsync(Community, "new")));
     }
 
     [Fact]
@@ -222,13 +221,15 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var page = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null));
 
-        page.Total.Should().Be(3);
+        Assert.Equal(3, page.Total);
         var cards = page.Cards.ToDictionary(c => c.Name);
-        cards["Current MVP"].Should().BeEquivalentTo(new { IsCurrentMvp = true, MvpYears = new[] { 2026 } });
-        cards["Past MVP"].Should().BeEquivalentTo(new { IsCurrentMvp = false, MvpYears = new[] { 2025 } });
-        cards["Never MVP"].MvpYears.Should().BeEmpty();
-        cards["Current MVP"].ProfileUrl.Should().Be("/profiles/current/");
-        cards["Current MVP"].AvatarUrl.Should().Be("https://github.com/current.png?size=128");
+        Assert.True(cards["Current MVP"].IsCurrentMvp);
+        Assert.Equal(new[] { 2026 }, cards["Current MVP"].MvpYears);
+        Assert.False(cards["Past MVP"].IsCurrentMvp);
+        Assert.Equal(new[] { 2025 }, cards["Past MVP"].MvpYears);
+        Assert.Empty(cards["Never MVP"].MvpYears);
+        Assert.Equal("/profiles/current/", cards["Current MVP"].ProfileUrl);
+        Assert.Equal("https://github.com/current.png?size=128", cards["Current MVP"].AvatarUrl);
     }
 
     [Fact]
@@ -242,11 +243,11 @@ public class VisibleProfilesServiceTests : IDisposable
         var directory = CreateDirectory();
 
         var second = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "2"));
-        second.Should().BeEquivalentTo(new { Total = ProfileDirectoryService.PageSize + 2, Page = 2, PageCount = 2 });
-        second.Cards.Select(c => c.Name).Should().Equal("Member 24", "Member 25");
+        Assert.Equivalent(new { Total = ProfileDirectoryService.PageSize + 2, Page = 2, PageCount = 2 }, second);
+        Assert.Equal(new[] { "Member 24", "Member 25" }, second.Cards.Select(c => c.Name));
 
         var beyond = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "9"));
-        beyond.Page.Should().Be(2);
+        Assert.Equal(2, beyond.Page);
     }
 
     [Fact]
@@ -254,19 +255,19 @@ public class VisibleProfilesServiceTests : IDisposable
     {
         var unlisted = await AddProfileAsync("private", "Private Person");
         await AddProfileAsync("listed", "Listed Person");
-        (await _store.SetListedInDirectoryAsync(unlisted, false)).Should().BeTrue();
+        Assert.True(await _store.SetListedInDirectoryAsync(unlisted, false));
 
         // The shared rule still lists the public profile...
-        Handles(await CreateService().ListAsync(Community)).Should().BeEquivalentTo(["private", "listed"]);
+        Assert.Equal(new[] { "private", "listed" }.Order(), Handles(await CreateService().ListAsync(Community)).Order());
 
         // ...but the directory leaves it out, from the cards and the count, also when searched for.
         var page = await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null));
-        page.Total.Should().Be(1);
-        page.Cards.Select(c => c.Name).Should().Equal("Listed Person");
-        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse("private", null))).Total.Should().Be(0);
+        Assert.Equal(1, page.Total);
+        Assert.Equal(new[] { "Listed Person" }, page.Cards.Select(c => c.Name));
+        Assert.Equal(0, (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse("private", null))).Total);
 
         await _store.SetListedInDirectoryAsync(unlisted, true);
-        (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null))).Total.Should().Be(2);
+        Assert.Equal(2, (await CreateDirectory().GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null))).Total);
     }
 
     [Fact]
@@ -274,8 +275,8 @@ public class VisibleProfilesServiceTests : IDisposable
     {
         var memberKey = await AddProfileAsync("octocat", "The Octocat");
 
-        (await _store.GetByMemberKeyAsync(memberKey))!.IsListedInDirectory.Should().BeTrue();
-        (await _store.SetListedInDirectoryAsync(Guid.NewGuid(), false)).Should().BeFalse();
+        Assert.True((await _store.GetByMemberKeyAsync(memberKey))!.IsListedInDirectory);
+        Assert.False(await _store.SetListedInDirectoryAsync(Guid.NewGuid(), false));
     }
 
     [Theory]
@@ -285,7 +286,7 @@ public class VisibleProfilesServiceTests : IDisposable
     [InlineData("ada", "x", "ada", 1)]
     public void Parses_the_query(string? q, string? page, string search, int pageNumber)
     {
-        ProfileDirectoryQuery.Parse(q, page).Should().Be(new ProfileDirectoryQuery(search, pageNumber));
+        Assert.Equal(new ProfileDirectoryQuery(search, pageNumber), ProfileDirectoryQuery.Parse(q, page));
     }
 
     [Fact]
@@ -293,15 +294,15 @@ public class VisibleProfilesServiceTests : IDisposable
     {
         var query = ProfileDirectoryQuery.Parse("ada lovelace", "2");
 
-        query.QueryString(1).Should().Be("q=ada%20lovelace");
-        query.QueryString(3).Should().Be("q=ada%20lovelace&page=3");
-        ProfileDirectoryQuery.Parse(null, null).QueryString(1).Should().BeEmpty();
+        Assert.Equal("q=ada%20lovelace", query.QueryString(1));
+        Assert.Equal("q=ada%20lovelace&page=3", query.QueryString(3));
+        Assert.Empty(ProfileDirectoryQuery.Parse(null, null).QueryString(1));
     }
 
     [Fact]
     public void A_long_search_is_cut_short()
     {
-        ProfileDirectoryQuery.Parse(new string('a', 500), null).Search.Length.Should().Be(ProfileDirectoryQuery.MaxSearchLength);
-        VisibleProfilesService.SearchWords("a b c d e f g").Should().HaveCount(VisibleProfilesService.MaxSearchWords);
+        Assert.Equal(ProfileDirectoryQuery.MaxSearchLength, ProfileDirectoryQuery.Parse(new string('a', 500), null).Search.Length);
+        Assert.Equal(VisibleProfilesService.MaxSearchWords, VisibleProfilesService.SearchWords("a b c d e f g").Count());
     }
 }

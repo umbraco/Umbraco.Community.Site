@@ -1,5 +1,4 @@
 using System.Reflection;
-using FluentAssertions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -114,9 +113,9 @@ public class GitHubSignInControllerTests
 
         var result = await controller.StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: false, returnUrl: "/blog/");
 
-        result.Should().BeOfType<RedirectResult>()
-            .Which.Url.Should().Be("/onboarding/?returnUrl=%2Fblog%2F&signup=consent-required#create-profile");
-        SetCookie(controller).Should().BeEmpty();
+        Assert.Equal("/onboarding/?returnUrl=%2Fblog%2F&signup=consent-required#create-profile",
+            Assert.IsType<RedirectResult>(result).Url);
+        Assert.Empty(SetCookie(controller));
         _signInManager.Verify(
             m => m.ConfigureExternalAuthenticationProperties(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>()),
             Times.Never);
@@ -129,13 +128,13 @@ public class GitHubSignInControllerTests
 
         var result = await controller.StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: true, returnUrl: "/blog/");
 
-        ConsentIn(controller).Should().Be(new PrivacyConsent(Now.UtcDateTime, PolicyVersion));
+        Assert.Equal(new PrivacyConsent(Now.UtcDateTime, PolicyVersion), ConsentIn(controller));
 
-        var challenge = result.Should().BeOfType<ChallengeResult>().Subject;
-        challenge.AuthenticationSchemes.Should().Equal(GitHubExternalLoginProviderOptions.SchemeName);
-        challenge.Properties!.Items[SignUpGate.FormPageItem].Should().Be(PagePath);
-        challenge.Properties.Items[SignUpGate.ReturnUrlItem].Should().Be("/blog/");
-        challenge.Properties.RedirectUri.Should().StartWith(PagePath + "?ufprt=");
+        var challenge = Assert.IsType<ChallengeResult>(result);
+        Assert.Equal(new[] { GitHubExternalLoginProviderOptions.SchemeName }, challenge.AuthenticationSchemes);
+        Assert.Equal(PagePath, challenge.Properties!.Items[SignUpGate.FormPageItem]);
+        Assert.Equal("/blog/", challenge.Properties.Items[SignUpGate.ReturnUrlItem]);
+        Assert.StartsWith(PagePath + "?ufprt=", challenge.Properties.RedirectUri);
     }
 
     [Fact]
@@ -147,8 +146,10 @@ public class GitHubSignInControllerTests
 
         var redirectUri = ((ChallengeResult)result).Properties!.RedirectUri!;
         var ufprt = Uri.UnescapeDataString(redirectUri[(redirectUri.IndexOf("ufprt=", StringComparison.Ordinal) + "ufprt=".Length)..]);
-        EncryptionHelper.DecryptAndValidateEncryptedRouteString(_dataProtection, ufprt, out var parts).Should().BeTrue();
-        parts!.Values.Should().Contain("UmbExternalLogin").And.Contain("ExternalLoginCallback").And.Contain("/blog/");
+        Assert.True(EncryptionHelper.DecryptAndValidateEncryptedRouteString(_dataProtection, ufprt, out var parts));
+        Assert.Contains("UmbExternalLogin", parts!.Values);
+        Assert.Contains("ExternalLoginCallback", parts.Values);
+        Assert.Contains("/blog/", parts.Values);
     }
 
     [Fact]
@@ -158,9 +159,9 @@ public class GitHubSignInControllerTests
 
         var result = await controller.StartSignIn(_pageKey, intent: null, privacyConsent: false, returnUrl: "/blog/");
 
-        result.Should().BeOfType<ChallengeResult>();
-        SetCookie(controller).Should().StartWith(PrivacyConsentCookie.CookieName + "=;", "a leftover agreement is deleted");
-        ConsentIn(controller).Should().BeNull();
+        Assert.IsType<ChallengeResult>(result);
+        Assert.StartsWith(PrivacyConsentCookie.CookieName + "=;", SetCookie(controller)); // a leftover agreement is deleted
+        Assert.Null(ConsentIn(controller));
     }
 
     [Theory]
@@ -175,12 +176,12 @@ public class GitHubSignInControllerTests
         var result = await controller.StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: true, returnUrl: returnUrl);
 
         var properties = ((ChallengeResult)result).Properties!;
-        properties.Items.Should().NotContainKey(SignUpGate.ReturnUrlItem);
+        Assert.DoesNotContain(SignUpGate.ReturnUrlItem, properties.Items);
         var redirectUri = properties.RedirectUri!;
         var ufprt = Uri.UnescapeDataString(redirectUri[(redirectUri.IndexOf("ufprt=", StringComparison.Ordinal) + "ufprt=".Length)..]);
-        EncryptionHelper.DecryptAndValidateEncryptedRouteString(_dataProtection, ufprt, out var parts).Should().BeTrue();
-        parts!.Values.Should().Contain(PagePath, "the callback falls back to the onboarding page")
-            .And.NotContain(v => v != null && v.Contains("evil"));
+        Assert.True(EncryptionHelper.DecryptAndValidateEncryptedRouteString(_dataProtection, ufprt, out var parts));
+        Assert.Contains(PagePath, parts!.Values); // the callback falls back to the onboarding page
+        Assert.DoesNotContain(parts.Values, v => v != null && v.Contains("evil"));
     }
 
     [Fact]
@@ -188,8 +189,7 @@ public class GitHubSignInControllerTests
     {
         var result = await CreateController().StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: false, returnUrl: "https://evil.example/");
 
-        result.Should().BeOfType<RedirectResult>()
-            .Which.Url.Should().Be("/onboarding/?signup=consent-required#create-profile");
+        Assert.Equal("/onboarding/?signup=consent-required#create-profile", Assert.IsType<RedirectResult>(result).Url);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class GitHubSignInControllerTests
 
         var result = await controller.StartSignIn(_pageKey, intent: null);
 
-        ((ChallengeResult)result).Properties!.RedirectUri.Should().StartWith("/onboarding/?ufprt=");
+        Assert.StartsWith("/onboarding/?ufprt=", ((ChallengeResult)result).Properties!.RedirectUri);
     }
 
     [Fact]
@@ -207,7 +207,7 @@ public class GitHubSignInControllerTests
     {
         var result = await CreateController().StartSignIn(Guid.NewGuid(), GitHubSignInController.SignUpIntent, privacyConsent: true);
 
-        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("/");
+        Assert.Equal("/", Assert.IsType<RedirectResult>(result).Url);
     }
 
     [Fact]
@@ -220,8 +220,8 @@ public class GitHubSignInControllerTests
         var controller = CreateController();
         var result = await controller.StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: true);
 
-        result.Should().BeOfType<RedirectResult>().Which.Url.Should().Be("/");
-        SetCookie(controller).Should().BeEmpty();
+        Assert.Equal("/", Assert.IsType<RedirectResult>(result).Url);
+        Assert.Empty(SetCookie(controller));
     }
 
     [Fact]
@@ -231,8 +231,7 @@ public class GitHubSignInControllerTests
 
         var result = await CreateController().StartSignIn(_pageKey, GitHubSignInController.SignUpIntent, privacyConsent: true);
 
-        result.Should().BeOfType<RedirectResult>()
-            .Which.Url.Should().Be("/onboarding/?signup=unavailable#create-profile");
+        Assert.Equal("/onboarding/?signup=unavailable#create-profile", Assert.IsType<RedirectResult>(result).Url);
     }
 
     [Fact]
@@ -240,10 +239,10 @@ public class GitHubSignInControllerTests
     {
         var action = typeof(GitHubSignInController).GetMethod(nameof(GitHubSignInController.StartSignIn))!;
 
-        action.GetCustomAttribute<HttpPostAttribute>()!.Template.Should().Be(GitHubSignInController.Route);
-        action.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>().Should().NotBeNull();
-        action.GetCustomAttribute<AllowAnonymousAttribute>().Should().NotBeNull();
-        action.GetCustomAttribute<IgnoreAntiforgeryTokenAttribute>().Should().BeNull();
+        Assert.Equal(GitHubSignInController.Route, action.GetCustomAttribute<HttpPostAttribute>()!.Template);
+        Assert.NotNull(action.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
+        Assert.NotNull(action.GetCustomAttribute<AllowAnonymousAttribute>());
+        Assert.Null(action.GetCustomAttribute<IgnoreAntiforgeryTokenAttribute>());
     }
 
     private sealed class DummyHandler : IAuthenticationHandler

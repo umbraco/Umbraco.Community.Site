@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Umbraco.Cms.Core.Cache;
 using UmbracoCommunity.Web.Features.Profiles;
@@ -43,9 +42,9 @@ public class ProfileTimelineImageStoreTests
         var url = await store.GetOrStoreAsync(ImageUrl, CancellationToken.None);
 
         var path = $"{ProfileTimelineImageStore.Folder}/{ProfileTimelineImageStore.FileName(ImageUrl)}.png";
-        url.Should().Be("/media/" + path);
-        _media.Files.Should().ContainKey(path).WhoseValue.Should().Equal(Png);
-        ProfileTimelineImageStore.FileName(ImageUrl).Should().MatchRegex("^[0-9a-f]{32}$");
+        Assert.Equal("/media/" + path, url);
+        Assert.Equal(Png, Assert.Contains(path, _media.Files));
+        Assert.Matches("^[0-9a-f]{32}$", ProfileTimelineImageStore.FileName(ImageUrl));
     }
 
     [Fact]
@@ -56,9 +55,9 @@ public class ProfileTimelineImageStoreTests
         var first = await store.GetOrStoreAsync(ImageUrl, CancellationToken.None);
         var second = await store.GetOrStoreAsync(ImageUrl, CancellationToken.None);
 
-        second.Should().Be(first);
-        handler.Requests.Should().HaveCount(1);
-        _media.Files.Should().HaveCount(1);
+        Assert.Equal(first, second);
+        Assert.Single(handler.Requests);
+        Assert.Single(_media.Files);
     }
 
     [Fact]
@@ -70,9 +69,9 @@ public class ProfileTimelineImageStoreTests
         // Another server (fresh memory), with the picture's site now failing.
         var (later, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
 
-        later.FindStored(ImageUrl).Should().Be(stored);
-        (await later.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().Be(stored);
-        handler.Requests.Should().BeEmpty();
+        Assert.Equal(stored, later.FindStored(ImageUrl));
+        Assert.Equal(stored, await later.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Empty(handler.Requests);
     }
 
     [Theory]
@@ -82,8 +81,8 @@ public class ProfileTimelineImageStoreTests
     {
         var (store, _) = Create(_ => Image(Png, mediaType));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().BeNull();
-        _media.Files.Should().BeEmpty();
+        Assert.Null(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Empty(_media.Files);
     }
 
     [Theory]
@@ -93,7 +92,7 @@ public class ProfileTimelineImageStoreTests
     {
         var (store, _) = Create(_ => Image(Png, mediaType));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().NotBeNull();
+        Assert.NotNull(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
     }
 
     [Fact]
@@ -101,8 +100,8 @@ public class ProfileTimelineImageStoreTests
     {
         var (store, _) = Create(_ => Image(Encoding.UTF8.GetBytes("<svg onload=alert(1)></svg>"), "application/octet-stream"));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().BeNull();
-        _media.Files.Should().BeEmpty();
+        Assert.Null(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Empty(_media.Files);
     }
 
     [Fact]
@@ -110,8 +109,8 @@ public class ProfileTimelineImageStoreTests
     {
         var (store, _) = Create(_ => Image(Encoding.UTF8.GetBytes("<svg onload=alert(1)></svg>")));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().BeNull();
-        _media.Files.Should().BeEmpty();
+        Assert.Null(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Empty(_media.Files);
     }
 
     [Fact]
@@ -121,8 +120,8 @@ public class ProfileTimelineImageStoreTests
         Png.CopyTo(big, 0);
         var (store, _) = Create(_ => Image(big));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().BeNull();
-        _media.Files.Should().BeEmpty();
+        Assert.Null(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Empty(_media.Files);
     }
 
     [Theory]
@@ -133,8 +132,8 @@ public class ProfileTimelineImageStoreTests
     {
         var (store, handler) = Create(_ => Image(Png));
 
-        (await store.GetOrStoreAsync(url, CancellationToken.None)).Should().BeNull();
-        handler.Requests.Should().BeEmpty();
+        Assert.Null(await store.GetOrStoreAsync(url, CancellationToken.None));
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]
@@ -144,8 +143,8 @@ public class ProfileTimelineImageStoreTests
             ? new HttpResponseMessage(HttpStatusCode.Found) { Headers = { Location = new Uri("https://10.0.0.5/inside.png") } }
             : Image(Png));
 
-        (await store.GetOrStoreAsync(ImageUrl, CancellationToken.None)).Should().BeNull();
-        handler.Requests.Should().HaveCount(1);
+        Assert.Null(await store.GetOrStoreAsync(ImageUrl, CancellationToken.None));
+        Assert.Single(handler.Requests);
     }
 
     [Fact]
@@ -156,18 +155,18 @@ public class ProfileTimelineImageStoreTests
         await store.GetOrStoreAsync(ImageUrl, CancellationToken.None);
         await store.GetOrStoreAsync(ImageUrl, CancellationToken.None);
 
-        handler.Requests.Should().HaveCount(1);
+        Assert.Single(handler.Requests);
     }
 
     [Fact]
     public void Each_accepted_format_is_recognised_by_its_first_bytes()
     {
-        ProfileTimelineImageStore.Sniff([0xFF, 0xD8, 0xFF, 0xE0])!.Value.Extension.Should().Be(".jpg");
-        ProfileTimelineImageStore.Sniff(Png)!.Value.Extension.Should().Be(".png");
-        ProfileTimelineImageStore.Sniff("GIF89a..."u8)!.Value.Extension.Should().Be(".gif");
-        ProfileTimelineImageStore.Sniff("RIFF\0\0\0\0WEBPVP8 "u8)!.Value.Extension.Should().Be(".webp");
-        ProfileTimelineImageStore.Sniff("<svg"u8).Should().BeNull();
-        ProfileTimelineImageStore.Sniff([]).Should().BeNull();
+        Assert.Equal(".jpg", ProfileTimelineImageStore.Sniff([0xFF, 0xD8, 0xFF, 0xE0])!.Value.Extension);
+        Assert.Equal(".png", ProfileTimelineImageStore.Sniff(Png)!.Value.Extension);
+        Assert.Equal(".gif", ProfileTimelineImageStore.Sniff("GIF89a..."u8)!.Value.Extension);
+        Assert.Equal(".webp", ProfileTimelineImageStore.Sniff("RIFF\0\0\0\0WEBPVP8 "u8)!.Value.Extension);
+        Assert.Null(ProfileTimelineImageStore.Sniff("<svg"u8));
+        Assert.Null(ProfileTimelineImageStore.Sniff([]));
     }
 
     internal sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
