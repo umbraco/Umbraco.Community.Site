@@ -76,7 +76,7 @@ public sealed class ProfileActivityEntryService
             if (change.ResumedPlatformLookup)
             {
                 // The member started over after deleting their account; the empty platform activity kept for them goes.
-                _appCaches.RuntimeCache.Clear(ProfileActivityService.CacheKey(added.GitHubHandle));
+                ProfileActivityService.ClearCaches(_appCaches.RuntimeCache, added.GitHubHandle);
             }
 
             await NotifyAsync(() => _syncClient.NotifyActivityVerifiedAsync(added.GitHubHandle, added, ct), added.GitHubHandle);

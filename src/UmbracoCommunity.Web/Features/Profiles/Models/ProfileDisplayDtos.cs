@@ -26,7 +26,14 @@ public sealed record ProfileDisplayChoicesResponse(
 public sealed record ProfileDisplayResponse(
     IReadOnlyList<ProfileDisplaySection> Sections,
     ProfileDisplayChoicesResponse Choices,
-    ProfileHighlightsResponse? Highlights = null);
+    ProfileHighlightsResponse? Highlights = null)
+{
+    /// <summary>
+    /// True while the member's older activity is still being fetched (see <see cref="ProfileHistory"/>): the sections then
+    /// hold only the usual items, and a later visit lists the rest.
+    /// </summary>
+    public bool IsLoadingOlderActivity { get; init; }
+}
 
 /// <summary>
 /// What the member's timeline highlights are made of (see <see cref="ProfileHighlights"/>). Replaces what was stored

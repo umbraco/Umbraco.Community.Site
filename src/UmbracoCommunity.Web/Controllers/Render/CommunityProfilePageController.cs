@@ -6,6 +6,7 @@ using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Web;
 using Umbraco.Cms.Web.Common.Controllers;
 using Umbraco.Extensions;
+using UmbracoCommunity.SearchTracker.Recording;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
@@ -72,9 +73,10 @@ public class CommunityProfilePageController : RenderController
 
         // Activity is only loaded for a viewer who may see it; everyone else gets the page as it was.
         // The member's choices of what the sections show (sections off, hidden and pinned items) apply on top.
-        var profile = viewable.Profile != null && access.Show
-            ? ProfileDisplay.Apply(await _profileActivityService.EnrichAsync(viewable.Profile, cancellationToken))
-            : viewable.Profile;
+        var enriched = viewable.Profile != null && access.Show
+            ? await _profileActivityService.EnrichAsync(viewable.Profile, cancellationToken)
+            : null;
+        var profile = enriched != null ? ProfileDisplay.Apply(enriched) : viewable.Profile;
 
         // The timeline and the activity graph are built from the activity shown, so they sit behind the same gate.
         IReadOnlyList<ProfileTimelineEntry> timeline = [];
@@ -89,11 +91,24 @@ public class CommunityProfilePageController : RenderController
             graph = built.IsEmpty ? null : built;
         }
 
-        var timelineTypes = ProfileTimeline.Types(timeline);
+        // The timeline pages through the member's full history (older activity from the cache, see ProfileHistory); the
+        // graph above stays on the last 12 months. A page request never fetches the history: when it isn't cached yet the
+        // timeline has the usual items and a background fill is queued, except for bots.
+        var fullTimeline = timeline;
+        if (enriched != null && timeline.Count > 0)
+        {
+            var full = await _profileActivityService.GetFullActivityAsync(enriched, mayFill: !SearchClient.IsBot(HttpContext), cancellationToken);
+            if (!ReferenceEquals(full.Profile, enriched))
+            {
+                fullTimeline = ProfileTimeline.Entries(ProfileDisplay.Apply(full.Profile));
+            }
+        }
+
+        var timelineTypes = ProfileTimeline.Types(fullTimeline);
         var timelineType = ProfileTimeline.SelectedType(Request.Query[ProfileTimeline.TypeQueryKey].FirstOrDefault(), timelineTypes);
 
         // Only the entries on the shown page get preview cards, so outside work is spent on what is actually in view.
-        var timelinePage = ProfileTimeline.Paginate(timeline, timelineType, timelineTypes.Count > 1, Request.Query[ProfileTimeline.PageQueryKey].FirstOrDefault(), profile?.HighlightChoices);
+        var timelinePage = ProfileTimeline.Paginate(fullTimeline, timelineType, timelineTypes.Count > 1, Request.Query[ProfileTimeline.PageQueryKey].FirstOrDefault(), profile?.HighlightChoices);
 
         // The Featured strip's pictures are found the same way as the timeline's cards, in the same batch (one wait,
         // one budget), Featured first as it is above the fold.

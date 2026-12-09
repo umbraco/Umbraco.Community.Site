@@ -13,7 +13,7 @@ using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Profiles;
 
-public class ProfileActivityServiceTests
+public partial class ProfileActivityServiceTests
 {
     private const string Handle = "octocat";
 
@@ -29,7 +29,9 @@ public class ProfileActivityServiceTests
         IMvpDataService? mvp = null,
         ProfileActivityEntryService? activityEntryService = null,
         MemberProfilesTestDatabase? database = null,
-        IPackageVersionLookup? packageVersions = null)
+        IPackageVersionLookup? packageVersions = null,
+        ProfileHistoryFillQueue? historyQueue = null,
+        AppCaches? appCaches = null)
     {
         database ??= CreateDatabase();
         return new(
@@ -37,10 +39,11 @@ public class ProfileActivityServiceTests
             activityEntryService ?? CreateActivityEntryService(client, database),
             new ProfileMatchStore(database),
             mvp ?? Listed(),
-            new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
+            appCaches ?? new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
             new TestOptionsMonitor(options ?? new ProfileActivityOptions()),
             NullLogger<ProfileActivityService>.Instance,
-            packageVersions);
+            packageVersions,
+            historyQueue: historyQueue);
     }
 
     private sealed class FakePackageVersions(Dictionary<string, string[]> versions) : IPackageVersionLookup
@@ -701,6 +704,37 @@ public class ProfileActivityServiceTests
 
         public Task<IReadOnlyList<PlatformActivity>> GetActivitiesSinceAsync(string platformProfileId, string group, DateOnly from, int maxItems, CancellationToken cancellationToken = default) =>
             Task.FromResult(Since.TryGetValue(group, out var items) ? items : Activities.TryGetValue(group, out var all) ? all : []);
+
+        /// <summary>Everything the platform has of a group for the paged history, by group; the newest items when not set.</summary>
+        public Dictionary<string, IReadOnlyList<PlatformActivity>> Older { get; } = new();
+
+        /// <summary>After this many page requests, the next ones fail; null for never.</summary>
+        public int? OlderPagesFailAfter { get; set; }
+        public List<(string Group, DateOnly To, int Limit, string? Cursor)> PageRequests { get; } = [];
+
+        /// <summary>Pages through the group's items on or before <paramref name="to"/>, newest first; the cursor is the next item's index.</summary>
+        public Task<PlatformActivityPage> GetActivitiesPageAsync(string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default)
+        {
+            lock (PageRequests)
+            {
+                PageRequests.Add((group, to, limit, cursor));
+            }
+
+            if (PageRequests.Count > OlderPagesFailAfter)
+            {
+                throw new HttpRequestException("simulated");
+            }
+
+            var items = (Older.TryGetValue(group, out var older) ? older : Activities.TryGetValue(group, out var newest) ? newest : [])
+                .Where(a => DateOnly.FromDateTime(a.OccurredAt.UtcDateTime) <= to)
+                .OrderByDescending(a => a.OccurredAt)
+                .ToList();
+            var start = cursor == null ? 0 : int.Parse(cursor, System.Globalization.CultureInfo.InvariantCulture);
+            var page = items.Skip(start).Take(limit).ToList();
+            var next = start + page.Count;
+            return Task.FromResult(new PlatformActivityPage(
+                page, next < items.Count ? next.ToString(System.Globalization.CultureInfo.InvariantCulture) : null, next < items.Count));
+        }
 
         public Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default) =>
             Task.FromResult(ForumStats);

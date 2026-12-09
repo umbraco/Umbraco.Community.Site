@@ -39,6 +39,9 @@ public sealed class PausableProfileSyncClient : IProfileSyncClient
     public Task<IReadOnlyList<PlatformActivity>> GetActivitiesSinceAsync(string platformProfileId, string group, DateOnly from, int maxItems, CancellationToken cancellationToken = default) =>
         _inner.GetActivitiesSinceAsync(platformProfileId, group, from, maxItems, cancellationToken);
 
+    public Task<PlatformActivityPage> GetActivitiesPageAsync(string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default) =>
+        _inner.GetActivitiesPageAsync(platformProfileId, group, to, limit, cursor, cancellationToken);
+
     public Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default) =>
         _inner.GetForumStatsAsync(platformProfileId, months, cancellationToken);
 

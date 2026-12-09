@@ -148,6 +148,41 @@ public class ProfileTimelineImageStoreTests
     }
 
     [Fact]
+    public async Task Two_renders_asking_for_the_same_new_picture_at_once_share_one_download()
+    {
+        var release = new TaskCompletionSource();
+        var handler = new GatedHandler(release.Task);
+        var caches = NewCaches();
+        ProfileTimelineImageStore NewStore() => new(
+            _media.FileSystem,
+            new LinkPreviewHttpClient(new HttpClient(handler)),
+            caches,
+            NullLogger<ProfileTimelineImageStore>.Instance);
+
+        var first = NewStore().GetOrStoreAsync(ImageUrl, CancellationToken.None);
+        var second = NewStore().GetOrStoreAsync(ImageUrl, CancellationToken.None);
+        release.SetResult();
+
+        Assert.Equal(await first, await second);
+        Assert.Equal(1, handler.Count);
+        Assert.Single(_media.Files);
+    }
+
+    private sealed class GatedHandler(Task gate) : HttpMessageHandler
+    {
+        private int _count;
+
+        public int Count => _count;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _count);
+            await gate;
+            return Image(Png);
+        }
+    }
+
+    [Fact]
     public async Task A_failed_picture_is_not_fetched_again_straight_away()
     {
         var (store, handler) = Create(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));

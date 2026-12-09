@@ -23,7 +23,7 @@ import { formatTimelineMonth, renderProfileTimelineEntry } from "./profile-timel
 
 const elementName = "dc-profile-display-editor";
 
-/** How many timeline entries show at first, and how many more each "Show more" adds. Matches ProfileTimeline.PageSize. */
+/** How many timeline entries a page shows. Matches ProfileTimeline.PageSize. */
 export const TIMELINE_PAGE_SIZE = 30;
 
 const emptyChoices = (): ProfileDisplayChoices => ({
@@ -61,7 +61,9 @@ const typeFilter = (scope: HTMLElement) => scope.querySelector<HTMLSelectElement
  * Lets the member choose what the activity sections of their profile show: switch whole sections off, hide single
  * items, and pin up to three items to the Featured block with a short note on why, in an order they choose (drag the
  * handle, or use the up and down buttons). The items are listed as the profile's timeline shows them
- * (newest first, by month, with the same icons, cards and meta lines), filtered by type and a page at a time.
+ * (newest first, by month, with the same icons, cards and meta lines), filtered by type and a page at a time, with the
+ * same numbered pager. They are the member's full history, older activity included (see ProfileHistory), so anything
+ * in it can be hidden, pinned or added to the highlights.
  * The member can also choose what the timeline's Highlights view is made of: tick sections (or go back to the default),
  * and add single items with "Add to highlights" (see ProfileHighlights). The Highlights view here follows the choices
  * straight away.
@@ -96,9 +98,13 @@ export class ProfileDisplayEditorElement extends LitElement {
   @state()
   private _type = "";
 
-  /** How many timeline entries are shown. */
+  /** The timeline page shown, from 1. */
   @state()
-  private _shown = TIMELINE_PAGE_SIZE;
+  private _page = 1;
+
+  /** True while the member's older activity is still being fetched: only the usual items are listed. */
+  @state()
+  private _loadingOlderActivity = false;
 
   /** What the highlights are made of. */
   @state()
@@ -137,6 +143,7 @@ export class ProfileDisplayEditorElement extends LitElement {
       const display = await ProfileDisplayService.load();
       this._sections = display.sections;
       this._choices = display.choices;
+      this._loadingOlderActivity = display.isLoadingOlderActivity === true;
       this.#stored = this._choices;
       // An older response has no highlights: the default.
       this._highlights = display.highlights
@@ -300,7 +307,7 @@ export class ProfileDisplayEditorElement extends LitElement {
     // The type filter can't stay on a section that is no longer listed.
     if (!shown && this._type === section.key) {
       this._type = "";
-      this._shown = TIMELINE_PAGE_SIZE;
+      this._page = 1;
     }
     void this.#update(
       (c) => ({
@@ -435,15 +442,55 @@ export class ProfileDisplayEditorElement extends LitElement {
 
   #onTypeChange(event: Event) {
     this._type = (event.target as HTMLSelectElement).value;
-    this._shown = TIMELINE_PAGE_SIZE;
+    this._page = 1;
   }
 
-  async #showMore() {
-    const firstNew = this._shown;
-    this._shown += TIMELINE_PAGE_SIZE;
-    // Carry on from the first entry that just appeared.
+  /** Shows timeline page `page` of `pageCount`, moves focus to the timeline's heading and says which page it is. */
+  async #goToPage(page: number, pageCount: number) {
+    this._page = page;
+    this._statusMessage = `Page ${page} of ${pageCount}.`;
     await this.updateComplete;
-    this.querySelectorAll<HTMLElement>("[data-item-id]")[firstNew]?.querySelector<HTMLButtonElement>("button")?.focus();
+    this.querySelector<HTMLElement>("[data-timeline-heading]")?.focus();
+  }
+
+  /**
+   * The numbered pager, as the public profile renders it (CommunityProfilePage.cshtml): Previous, the first and last
+   * page and those next to the current one, Next. Buttons here, as the pages are switched in place.
+   */
+  #renderPager(page: number, pageCount: number): TemplateResult | typeof nothing {
+    if (pageCount <= 1) return nothing;
+    const numbers = [...new Set([1, page - 1, page, page + 1, pageCount])].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b);
+    const go = (n: number) => () => void this.#goToPage(n, pageCount);
+    return html`
+      <nav class="community-profile__pager" aria-label="Timeline pages">
+        <ul class="community-profile__pager-list">
+          <li>
+            ${page > 1
+              ? html`<button class="community-profile__pager-link" type="button" data-page=${page - 1} @click=${go(page - 1)}>Previous</button>`
+              : nothing}
+          </li>
+          ${numbers.map(
+            (n, i) => html`
+              ${i > 0 && n - numbers[i - 1] > 1
+                ? html`<li aria-hidden="true"><span class="community-profile__pager-gap">…</span></li>`
+                : nothing}
+              <li>
+                ${n === page
+                  ? html`<span class="community-profile__pager-link is-current" aria-current="page">${n}</span>`
+                  : html`<button class="community-profile__pager-link" type="button" data-page=${n} aria-label="Page ${n}" @click=${go(n)}>
+                      ${n}
+                    </button>`}
+              </li>
+            `
+          )}
+          <li>
+            ${page < pageCount
+              ? html`<button class="community-profile__pager-link" type="button" data-page=${page + 1} @click=${go(page + 1)}>Next</button>`
+              : nothing}
+          </li>
+        </ul>
+      </nav>
+    `;
   }
 
   #renderPins(): TemplateResult {
@@ -619,7 +666,10 @@ export class ProfileDisplayEditorElement extends LitElement {
     const types = this.#types(all);
     const hasTypeFilter = types.length > 1;
     const matching = this.#filtered(all, hasTypeFilter);
-    const shown = matching.slice(0, this._shown);
+    const pageCount = Math.max(1, Math.ceil(matching.length / TIMELINE_PAGE_SIZE));
+    // A page past the end (after hiding items, say) shows the last one.
+    const page = Math.min(Math.max(1, this._page), pageCount);
+    const shown = matching.slice((page - 1) * TIMELINE_PAGE_SIZE, page * TIMELINE_PAGE_SIZE);
     const hiddenSections = this._sections.filter((s) => this._choices.hiddenSections.includes(s.key) && s.items.length > 0);
     // With the default highlights, say what they leave out, unless it was added one by one.
     const leftOut = all.filter((i) => !isHighlight(i.item, i.section.key, this._highlights));
@@ -628,10 +678,15 @@ export class ProfileDisplayEditorElement extends LitElement {
     const filterId = `${this.#idPrefix}-type`;
 
     return html`
-      <h3 class="dc-profile-display-editor__heading">Your activity</h3>
+      <h3 class="dc-profile-display-editor__heading" tabindex="-1" data-timeline-heading>Your activity</h3>
       <p class="dc-profile-display-editor__hint">
         Newest first, as your profile's timeline shows it. Hide what you'd rather leave off, and pin what you're proud of.
       </p>
+      ${this._loadingOlderActivity
+        ? html`<p class="dc-profile-display-editor__hint" data-older-loading>
+            Your older activity is still being loaded. Reload the page in a minute to see all of it.
+          </p>`
+        : nothing}
       ${hiddenSections.length > 0
         ? html`<p class="dc-profile-display-editor__hint">
             Not listed, as the section is switched off: ${hiddenSections.map((s) => s.label).join(", ")}.
@@ -670,14 +725,7 @@ export class ProfileDisplayEditorElement extends LitElement {
       <div class="dc-profile-display-editor__timeline">
         ${this.#byMonth(shown).map((month) => this.#renderMonth(month, hasTypeFilter))}
       </div>
-      ${matching.length > shown.length
-        ? html`<p class="dc-profile-display-editor__more">
-            <button class="btn is-transparent" type="button" data-action="more" @click=${this.#showMore}>
-              Show more
-            </button>
-            <span class="dc-profile-display-editor__more-count">Showing ${shown.length} of ${matching.length}</span>
-          </p>`
-        : nothing}
+      ${this.#renderPager(page, pageCount)}
     `;
   }
 
