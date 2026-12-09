@@ -16,7 +16,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// <item>the member area is open to the member (<see cref="MemberAreaAccess"/>): with sign-in off on the tenant, only Early
 /// access members' profiles, as the others are 404s.</item>
 /// </list>
-/// Results are ordered by name. Nothing here counts activity: a profile is a portfolio, not a scoreboard.
+/// Results are ordered by name. Nothing here counts activity: a profile is a portfolio, not a scoreboard. (The directory
+/// re-orders them by when each member was last active, never by how much.)
 /// </remarks>
 public sealed class VisibleProfilesService(MemberProfileStore store, MemberAreaAccess memberAreaAccess)
 {

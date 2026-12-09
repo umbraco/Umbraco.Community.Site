@@ -82,26 +82,43 @@ public static class ProfileFeed
         ProfileFeedItem item,
         ProfileFeedMemberChoices choices,
         IReadOnlySet<Guid> suppressedBlogPosts,
+        IReadOnlySet<string> shownAddedActivityIds) =>
+        IsShown(item.ActivityId, item.Group, item.Url, choices, suppressedBlogPosts, shownAddedActivityIds);
+
+    /// <inheritdoc cref="IsShown(ProfileFeedItem, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>
+    public static bool IsShown(
+        ProfileFeedActivityDate item,
+        ProfileFeedMemberChoices choices,
+        IReadOnlySet<Guid> suppressedBlogPosts,
+        IReadOnlySet<string> shownAddedActivityIds) =>
+        IsShown(item.ActivityId, item.Group, item.Url, choices, suppressedBlogPosts, shownAddedActivityIds);
+
+    private static bool IsShown(
+        string activityId,
+        string group,
+        string? url,
+        ProfileFeedMemberChoices choices,
+        IReadOnlySet<Guid> suppressedBlogPosts,
         IReadOnlySet<string> shownAddedActivityIds)
     {
-        if (choices.HiddenSections.Contains(item.Group) || choices.HiddenActivityIds.Contains(item.ActivityId))
+        if (choices.HiddenSections.Contains(group) || choices.HiddenActivityIds.Contains(activityId))
         {
             return false;
         }
 
-        if (item.Url != null && choices.RejectedSources.Any(source => ProfileLinkMatchingService.SourceCovers(source, item.Url)))
+        if (url != null && choices.RejectedSources.Any(source => ProfileLinkMatchingService.SourceCovers(source, url)))
         {
             return false;
         }
 
-        if (item.Group == PlatformActivityGroups.Blog
-            && Guid.TryParse(item.ActivityId, out var postId)
+        if (group == PlatformActivityGroups.Blog
+            && Guid.TryParse(activityId, out var postId)
             && suppressedBlogPosts.Contains(postId))
         {
             return false;
         }
 
-        return !ProfileActivityEntry.IsActivityId(item.ActivityId) || shownAddedActivityIds.Contains(item.ActivityId);
+        return !ProfileActivityEntry.IsActivityId(activityId) || shownAddedActivityIds.Contains(activityId);
     }
 
     /// <summary>
@@ -206,6 +223,17 @@ public sealed record ProfileFeedItem(
     string? Url,
     string? Meta,
     string? ImageUrl,
+    DateTime DateUtc);
+
+/// <summary>
+/// Just enough of a stored feed item to tell whether it may be shown (<see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>)
+/// and when it happened: what <see cref="ProfileRecencyService"/> reads and caches.
+/// </summary>
+public sealed record ProfileFeedActivityDate(
+    Guid MemberKey,
+    string ActivityId,
+    string Group,
+    string? Url,
     DateTime DateUtc);
 
 /// <summary>What a member chose to keep off their profile, which keeps it out of the feed too.</summary>
