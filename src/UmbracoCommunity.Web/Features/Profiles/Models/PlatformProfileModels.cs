@@ -49,6 +49,12 @@ public sealed record PlatformActivity(
     string? ImageUrl,
     DateTimeOffset OccurredAt);
 
+/// <summary>
+/// One page of a member's older activity in one group, newest first, and whether the platform has more after it
+/// (<paramref name="NextCursor"/> is opaque: only passed back to ask for the next page).
+/// </summary>
+public sealed record PlatformActivityPage(IReadOnlyList<PlatformActivity> Items, string? NextCursor, bool HasMore);
+
 /// <summary>The member's forum counts over the last months, as the platform counts them (exact, not from a page of items).</summary>
 public sealed record PlatformForumStats(int TopicsCreated, int Replies, int Solutions);
 

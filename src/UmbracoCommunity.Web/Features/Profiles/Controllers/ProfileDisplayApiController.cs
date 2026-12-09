@@ -76,7 +76,10 @@ public class ProfileDisplayApiController : ControllerBase
             return BadRequest(new { error = NoProfileError });
         }
 
-        var profile = await EnrichedProfileAsync(entity, cancellationToken);
+        // The member's full history, older activity included (see ProfileHistory). When it isn't fetched yet, a fill is
+        // queued and waited for a little; if it takes longer, the response says so and lists what the profile holds.
+        var full = await FullActivityAsync(entity, cancellationToken);
+        var profile = full?.Profile;
         var activity = profile != null ? ProfileDisplay.ActivityItems(profile).ToList() : [];
 
         // The same timeline entries the profile page renders, so the account page draws each item as the profile does.
@@ -106,12 +109,15 @@ public class ProfileDisplayApiController : ControllerBase
         return Ok(new ProfileDisplayResponse(
             sections,
             ToChoicesResponse(ProfileDisplay.StoredChoices(entity)),
-            ProfileHighlightsApiController.ToResponse(ProfileHighlights.StoredChoices(entity))));
+            ProfileHighlightsApiController.ToResponse(ProfileHighlights.StoredChoices(entity)))
+        {
+            IsLoadingOlderActivity = full?.IsFilling == true,
+        });
     }
 
     /// <summary>
     /// Replaces the member's choices: sections switched off, hidden items, pinned items in order, the activity graph
-    /// switch and the timeline's preview card choices. A pinned item must be in the member's activity, or already be pinned.
+    /// switch and the timeline's preview card choices. A pinned item must be in the member's activity (its full history), or already be pinned.
     /// </summary>
     [HttpPut]
     public async Task<IActionResult> Update([FromBody] UpdateProfileDisplayRequest request, CancellationToken cancellationToken)
@@ -159,20 +165,29 @@ public class ProfileDisplayApiController : ControllerBase
     }
 
     /// <summary>
-    /// Every item in the member's activity sections. The owner's own request, so a hidden profile is included.
-    /// Choices are not applied: the member needs to see hidden items to show them again.
+    /// Every item in the member's full history, older activity included (see <see cref="ProfileHistory"/>), so any of
+    /// them can be pinned. The owner's own request, so a hidden profile is included. Choices are not applied: the member
+    /// needs to see hidden items to show them again.
     /// </summary>
     private async Task<IReadOnlyList<ProfileFeaturedItem>> ActivityItemsAsync(MemberProfileEntity entity, CancellationToken cancellationToken) =>
-        await EnrichedProfileAsync(entity, cancellationToken) is { } profile
-            ? ProfileDisplay.ActivityItems(profile).ToList()
+        await FullActivityAsync(entity, cancellationToken) is { } full
+            ? ProfileDisplay.ActivityItems(full.Profile).ToList()
             : [];
 
-    /// <summary>The member's profile with its activity loaded, choices not applied. The owner's own request, so a hidden profile is included.</summary>
-    private async Task<CommunityProfile?> EnrichedProfileAsync(MemberProfileEntity entity, CancellationToken cancellationToken)
+    /// <summary>
+    /// The member's profile with its full history, choices not applied; when the older part isn't fetched yet, waits up to
+    /// <see cref="OlderActivityWait"/> for it. Null when there is no profile. The owner's own request, so a hidden profile is included.
+    /// </summary>
+    private async Task<ProfileFullActivity?> FullActivityAsync(MemberProfileEntity entity, CancellationToken cancellationToken)
     {
         var profile = await _profileDataProvider.GetProfileAsync(entity.GitHubHandle, includeHidden: true, cancellationToken: cancellationToken);
-        return profile != null ? await _profileActivityService.EnrichAsync(profile, cancellationToken) : null;
+        return profile != null
+            ? await _profileActivityService.WaitForFullActivityAsync(await _profileActivityService.EnrichAsync(profile, cancellationToken), OlderActivityWait, cancellationToken)
+            : null;
     }
+
+    /// <summary>How long the account page waits for the member's older activity to be fetched the first time.</summary>
+    internal static readonly TimeSpan OlderActivityWait = TimeSpan.FromSeconds(5);
 
     private static ProfileDisplayChoicesResponse ToChoicesResponse(ProfileDisplayChoices choices) =>
         new(

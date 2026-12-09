@@ -109,7 +109,7 @@ public class MemberFeedsApiController : ControllerBase
         // is asked about them as usual (see PausableProfileSyncClient), and the empty activity kept for them is dropped.
         if (await _store.ResumePlatformLookupAsync(feed.MemberProfileId, cancellationToken))
         {
-            _appCaches.RuntimeCache.Clear(ProfileActivityService.CacheKey(member.UserName ?? string.Empty));
+            ProfileActivityService.ClearCaches(_appCaches.RuntimeCache, member.UserName ?? string.Empty);
         }
 
         // Adding a link they once said wasn't theirs takes that back, so its activity can show again.
