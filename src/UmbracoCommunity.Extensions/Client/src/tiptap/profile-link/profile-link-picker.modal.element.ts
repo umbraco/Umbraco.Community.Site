@@ -124,10 +124,16 @@ export class ProfileLinkPickerModalElement extends UmbModalBaseElement<
     return html`
       <umb-body-layout .headline=${headline}>
         <uui-box>
-          <p class="note">
-            Use profile links in the main content of Community site pages only. Don't use them in teasers, cards or
-            anything else that is already a link, as they won't work there.
-          </p>
+          <div class="note" role="note">
+            <uui-icon name="icon-alert"></uui-icon>
+            <div>
+              <strong>Only use profile links in the main text of a Community site page.</strong>
+              <p>
+                Never in an article's teaser: teasers are shown inside the article's card on other pages, and a link
+                there breaks the card. The same goes for anything else that is already a link.
+              </p>
+            </div>
+          </div>
           ${this.#renderCurrent()} ${this._listsProfiles ? this.#renderSearch() : this.#renderNoProfiles()}
         </uui-box>
         <div slot="actions">
@@ -201,9 +207,24 @@ export class ProfileLinkPickerModalElement extends UmbModalBaseElement<
   static override styles = [
     css`
       .note {
-        margin: 0 0 var(--uui-size-space-4);
-        color: var(--uui-color-text-alt);
-        font-size: var(--uui-type-small-size);
+        display: flex;
+        gap: var(--uui-size-space-3);
+        margin: 0 0 var(--uui-size-space-5);
+        padding: var(--uui-size-space-4);
+        border-left: 4px solid var(--uui-color-warning-standalone);
+        border-radius: var(--uui-border-radius);
+        background: var(--uui-color-warning);
+        color: var(--uui-color-warning-contrast);
+      }
+
+      .note uui-icon {
+        flex: none;
+        margin-top: 2px;
+        font-size: 1.25em;
+      }
+
+      .note p {
+        margin: var(--uui-size-space-2) 0 0;
       }
 
       .current,
