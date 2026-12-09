@@ -1,9 +1,10 @@
 namespace UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 
 /// <summary>
-/// One item of a member's activity in the community activity feed (see <c>ProfileFeedService</c>), copied from their
-/// profile timeline by <c>ProfileFeedJob</c>. One row per member and activity id. Only what the feed shows is kept,
-/// and nothing decides visibility here: who and what may be shown is checked when the feed is read.
+/// One item of a member's activity, copied from their profile timeline by <c>ProfileFeedJob</c>: for the community
+/// activity feed (see <c>ProfileFeedService</c>) when <see cref="InFeed"/>, and for the profile directory's order (when
+/// each member was last active, <c>ProfileRecencyService</c>) always. One row per member and activity id. Nothing decides
+/// visibility here: who and what may be shown is checked when the rows are read.
 /// </summary>
 public class ProfileFeedItemEntity
 {
@@ -41,6 +42,12 @@ public class ProfileFeedItemEntity
 
     /// <summary>When it happened (UTC), as on the timeline.</summary>
     public DateTime DateUtc { get; set; }
+
+    /// <summary>
+    /// True when the community activity feed shows it (its highlights); false for issues and routine package releases,
+    /// kept only so the profile directory can order members by any activity.
+    /// </summary>
+    public bool InFeed { get; set; } = true;
 
     /// <summary>When the job first found it.</summary>
     public DateTime FirstSeenUtc { get; set; }

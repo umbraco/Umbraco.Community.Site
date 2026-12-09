@@ -56,7 +56,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
     }
 
     /// <summary>
-    /// Up to <paramref name="take"/> items, newest first (by date, then by row), dated no later than <paramref name="nowUtc"/>
+    /// Up to <paramref name="take"/> feed items (<see cref="ProfileFeedItem.InFeed"/>), newest first (by date, then by row), dated no later than <paramref name="nowUtc"/>
     /// and before <paramref name="beforeUtc"/> when given, of members whose profile is finished and shown (the database part
     /// of <see cref="VisibleProfilesService"/>; the caller still checks the rest). <paramref name="after"/> continues after
     /// the last item of the previous call.
@@ -75,7 +75,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
 
         var query = context.ProfileFeedItems
             .AsNoTracking()
-            .Where(f => shownMembers.Contains(f.MemberKey) && f.DateUtc <= nowUtc);
+            .Where(f => f.InFeed && shownMembers.Contains(f.MemberKey) && f.DateUtc <= nowUtc);
 
         if (beforeUtc is { } before)
         {
@@ -202,7 +202,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
     }
 
     private static ProfileFeedItem ToItem(ProfileFeedItemEntity r) =>
-        new(r.MemberKey, r.ActivityId, r.Group, r.IconKey, r.Title, r.Url, r.Meta, r.ImageUrl, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc));
+        new(r.MemberKey, r.ActivityId, r.Group, r.IconKey, r.Title, r.Url, r.Meta, r.ImageUrl, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc), r.InFeed);
 
     private static bool Same(ProfileFeedItem item, ProfileFeedItemEntity row) =>
         row.Group == item.Group
@@ -211,7 +211,8 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         && row.Url == item.Url
         && row.Meta == item.Meta
         && row.ImageUrl == item.ImageUrl
-        && row.DateUtc == item.DateUtc;
+        && row.DateUtc == item.DateUtc
+        && row.InFeed == item.InFeed;
 
     private static void Copy(ProfileFeedItem item, ProfileFeedItemEntity row)
     {
@@ -222,6 +223,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         row.Meta = item.Meta;
         row.ImageUrl = item.ImageUrl;
         row.DateUtc = item.DateUtc;
+        row.InFeed = item.InFeed;
     }
 }
 
