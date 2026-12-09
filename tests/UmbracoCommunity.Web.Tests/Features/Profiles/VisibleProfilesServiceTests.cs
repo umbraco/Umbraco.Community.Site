@@ -1,15 +1,20 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Media;
 using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Mvp.Infrastructure;
 using UmbracoCommunity.Web.Features.Mvp.Models;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
+using UmbracoCommunity.Web.Features.Profiles.Feed;
+using UmbracoCommunity.Web.Features.Profiles.Matching;
+using UmbracoCommunity.Web.Features.Profiles.Models;
 using UmbracoCommunity.Web.Features.Profiles.ProfileDirectory;
 using Xunit;
 
@@ -22,11 +27,13 @@ namespace UmbracoCommunity.Web.Tests.Features.Profiles;
 public class VisibleProfilesServiceTests : IDisposable
 {
     private static readonly ProfileTenant Community = new(ShowsEnrichedSections: true, ProfilePageUrl: "/profiles/", SignInEnabled: true);
+    private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
 
     private readonly MemberProfilesTestDatabase _database = new();
     private readonly MemberProfileStore _store;
     private readonly Mock<IMemberManager> _memberManager = new();
     private readonly HashSet<string> _earlyAccess = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<Guid> _suppressed = [];
 
     public VisibleProfilesServiceTests()
     {
@@ -50,14 +57,33 @@ public class VisibleProfilesServiceTests : IDisposable
         return new VisibleProfilesService(_store, new MemberAreaAccess(_memberManager.Object, contentQuery.Object, NullLogger<MemberAreaAccess>.Instance));
     }
 
-    private ProfileDirectoryService CreateDirectory(params MvpYear[] mvpYears)
+    private ProfileDirectoryService CreateDirectory(params MvpYear[] mvpYears) => CreateDirectory(null, mvpYears);
+
+    private ProfileDirectoryService CreateDirectory(IMemoryCache? cache, params MvpYear[] mvpYears)
     {
         var mvpData = new Mock<IMvpDataService>();
         mvpData.Setup(m => m.GetAll()).Returns(mvpYears);
-        return new ProfileDirectoryService(
-            CreateService(),
-            new ProfileAvatarUrlResolver(Mock.Of<IPublishedContentQuery>(), Mock.Of<IPublishedUrlProvider>(), Mock.Of<IImageUrlGenerator>()),
-            mvpData.Object);
+        var avatars = new ProfileAvatarUrlResolver(Mock.Of<IPublishedContentQuery>(), Mock.Of<IPublishedUrlProvider>(), Mock.Of<IImageUrlGenerator>());
+        var suppressed = new Mock<ISuppressedBlogPosts>();
+        suppressed.Setup(s => s.GetSuppressedPostIds()).Returns(() => _suppressed);
+        var recency = new ProfileRecencyService(new ProfileFeedStore(_database), suppressed.Object, cache ?? new MemoryCache(new MemoryCacheOptions()), new FixedTime(Now));
+        return new ProfileDirectoryService(CreateService(), recency, avatars, mvpData.Object);
+    }
+
+    private Task SyncFeedAsync(Guid member, params (string Id, double HoursAgo, string Group)[] items) =>
+        new ProfileFeedStore(_database).SyncMemberAsync(
+            member,
+            [.. items.Select(i => new ProfileFeedItem(
+                member, i.Id, i.Group, ProfileTimeline.IconKey(i.Group), "Title " + i.Id, $"https://{i.Id}.example/post", null, null, Now.AddHours(-i.HoursAgo).UtcDateTime))],
+            removeMissing: true,
+            Now.UtcDateTime);
+
+    private async Task<IReadOnlyList<string>> DirectoryNamesAsync(string? search = null, IMemoryCache? cache = null) =>
+        [.. (await CreateDirectory(cache).GetPageAsync(Community, ProfileDirectoryQuery.Parse(search, null))).Cards.Select(c => c.Name)];
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
     }
 
     private async Task<Guid> AddProfileAsync(string handle, string name, bool visible = true, bool completed = true, string? headline = null)
@@ -248,6 +274,121 @@ public class VisibleProfilesServiceTests : IDisposable
 
         var beyond = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "9"));
         Assert.Equal(2, beyond.Page);
+    }
+
+    [Fact]
+    public async Task The_directory_lists_the_most_recently_active_first_then_the_rest_by_name()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        await AddProfileAsync("cy", "Cy");
+        await AddProfileAsync("abe", "Abe");
+        var dee = await AddProfileAsync("dee", "Dee");
+        await SyncFeedAsync(ada, ("ada-old", 48, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(bo, ("bo-new", 1, PlatformActivityGroups.Blog), ("bo-older", 72, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(dee, ("dee-mid", 24, PlatformActivityGroups.Packages));
+
+        Assert.Equal(new[] { "Bo", "Dee", "Ada", "Abe", "Cy" }, await DirectoryNamesAsync());
+    }
+
+    [Fact]
+    public async Task Activity_dated_in_the_future_does_not_count()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        await SyncFeedAsync(ada, ("ada-event", -24, PlatformActivityGroups.Meetups), ("ada-pr", 48, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(bo, ("bo-pr", 2, PlatformActivityGroups.PullRequests));
+
+        Assert.Equal(new[] { "Bo", "Ada" }, await DirectoryNamesAsync());
+    }
+
+    [Fact]
+    public async Task Hidden_rejected_and_suppressed_activity_does_not_move_a_profile_up()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        var postId = Guid.NewGuid();
+        await SyncFeedAsync(ada,
+            ("ada-hidden", 1, PlatformActivityGroups.PullRequests),
+            ("ada-section", 2, PlatformActivityGroups.Packages),
+            ("ada-rejected", 3, PlatformActivityGroups.Blog),
+            (postId.ToString(), 4, PlatformActivityGroups.Blog),
+            ("ada-shown", 48, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(bo, ("bo-pr", 24, PlatformActivityGroups.PullRequests));
+        Assert.Equal(new[] { "Ada", "Bo" }, await DirectoryNamesAsync());
+
+        await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([PlatformActivityGroups.Packages], ["ada-hidden"], []));
+        var profile = (await _store.GetByMemberKeyAsync(ada))!;
+        await new ProfileMatchStore(_database).RecordMemberRejectionAsync(profile.Id, "https://ada-rejected.example/", Array.Empty<MatchSignal>());
+        _suppressed.Add(postId);
+
+        Assert.Equal(new[] { "Bo", "Ada" }, await DirectoryNamesAsync());
+    }
+
+    [Fact]
+    public async Task A_member_whose_newest_items_are_all_hidden_is_ordered_by_an_older_shown_one()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        var cy = await AddProfileAsync("cy", "Cy");
+        var hidden = Enumerable.Range(1, ProfileRecencyService.PerSection + 2)
+            .Select(i => ($"ada-hidden-{i}", (double)i, PlatformActivityGroups.PullRequests))
+            .ToList();
+        await SyncFeedAsync(ada, [.. hidden, ("ada-shown", 100, PlatformActivityGroups.PullRequests)]);
+        await SyncFeedAsync(bo, ("bo-pr", 200, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(cy, ("cy-pr", 50, PlatformActivityGroups.PullRequests));
+        await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([], [.. hidden.Select(h => h.Item1)], []));
+
+        Assert.Equal(new[] { "Cy", "Ada", "Bo" }, await DirectoryNamesAsync());
+
+        // With every item hidden, the member counts as not active and goes after the active ones.
+        await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([PlatformActivityGroups.PullRequests], [], []));
+        Assert.Equal(new[] { "Cy", "Bo", "Ada" }, await DirectoryNamesAsync());
+    }
+
+    [Fact]
+    public async Task Stored_items_are_cached_until_the_feed_job_clears_them_but_choices_apply_at_once()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        await SyncFeedAsync(ada, ("ada-pr", 48, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(bo, ("bo-pr", 24, PlatformActivityGroups.PullRequests));
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        Assert.Equal(new[] { "Bo", "Ada" }, await DirectoryNamesAsync(cache: cache));
+
+        // New activity waits for the cache...
+        await SyncFeedAsync(ada, ("ada-pr", 48, PlatformActivityGroups.PullRequests), ("ada-new", 1, PlatformActivityGroups.PullRequests));
+        Assert.Equal(new[] { "Bo", "Ada" }, await DirectoryNamesAsync(cache: cache));
+
+        // ...which the feed job clears after a run.
+        ProfileRecencyService.ClearCache(cache);
+        Assert.Equal(new[] { "Ada", "Bo" }, await DirectoryNamesAsync(cache: cache));
+
+        // Hiding an item takes effect at once, cache or not.
+        await _store.SetDisplayChoicesAsync(ada, new ProfileDisplayChoices([], ["ada-new"], []));
+        Assert.Equal(new[] { "Bo", "Ada" }, await DirectoryNamesAsync(cache: cache));
+    }
+
+    [Fact]
+    public async Task The_directory_search_and_paging_follow_the_activity_order()
+    {
+        var keys = new List<Guid>();
+        for (var i = 0; i < ProfileDirectoryService.PageSize + 2; i++)
+        {
+            keys.Add(await AddProfileAsync($"member{i:00}", $"Member {i:00}"));
+        }
+
+        // The two alphabetically last members were active most recently, so they open the first page.
+        await SyncFeedAsync(keys[^1], ("last", 1, PlatformActivityGroups.PullRequests));
+        await SyncFeedAsync(keys[^2], ("second-last", 2, PlatformActivityGroups.PullRequests));
+
+        var directory = CreateDirectory();
+        var first = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, null));
+        Assert.Equal(new[] { "Member 25", "Member 24", "Member 00" }, first.Cards.Take(3).Select(c => c.Name));
+        var second = await directory.GetPageAsync(Community, ProfileDirectoryQuery.Parse(null, "2"));
+        Assert.Equal(new[] { "Member 22", "Member 23" }, second.Cards.Select(c => c.Name));
+
+        Assert.Equal(new[] { "Member 24", "Member 04", "Member 14" }, await DirectoryNamesAsync("4"));
     }
 
     [Fact]

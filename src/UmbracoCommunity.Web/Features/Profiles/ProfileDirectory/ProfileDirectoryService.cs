@@ -1,11 +1,13 @@
 using UmbracoCommunity.Web.Features.Mvp.Infrastructure;
+using UmbracoCommunity.Web.Features.Profiles.Feed;
 
 namespace UmbracoCommunity.Web.Features.Profiles.ProfileDirectory;
 
 /// <summary>
 /// One page of the profile directory: the profiles <see cref="VisibleProfilesService"/> lists for the tenant, except
 /// those whose members chose to stay out of the directory (<see cref="VisibleProfile.IsListedInDirectory"/>), searched,
-/// optionally only MVPs, by name. Nothing here is ordered or counted by activity.
+/// most recently active first (<see cref="ProfileRecencyService.GetLastActiveAsync"/>: the newest activity of theirs the
+/// community activity feed would show), then those with none, by name. Only recency orders it: nothing is counted.
 /// </summary>
 /// <remarks>
 /// MVP years come from <see cref="ProfileMvp.Resolve"/> with the MVP list in the repo only. Asking the external content
@@ -14,6 +16,7 @@ namespace UmbracoCommunity.Web.Features.Profiles.ProfileDirectory;
 /// </remarks>
 public sealed class ProfileDirectoryService(
     VisibleProfilesService visibleProfiles,
+    ProfileRecencyService recency,
     ProfileAvatarUrlResolver avatarUrlResolver,
     IMvpDataService mvpDataService)
 {
@@ -29,8 +32,12 @@ public sealed class ProfileDirectoryService(
         var profiles = await visibleProfiles.ListAsync(tenant, query.Search, cancellationToken);
         var listedYears = mvpDataService.GetAll();
 
-        var entries = profiles
-            .Where(p => p.IsListedInDirectory)
+        var listed = profiles.Where(p => p.IsListedInDirectory).ToList();
+        var lastActive = await recency.GetLastActiveAsync([.. listed.Select(p => p.MemberKey)], cancellationToken);
+
+        // Profiles come by name and OrderByDescending is stable, so equally recent ones (and those never active) stay by name.
+        var entries = listed
+            .OrderByDescending(p => lastActive.TryGetValue(p.MemberKey, out var date) ? date : DateTime.MinValue)
             .Select(p => (Profile: p, Mvp: ProfileMvp.Resolve(p.Handle, null, listedYears)))
             .ToList();
 

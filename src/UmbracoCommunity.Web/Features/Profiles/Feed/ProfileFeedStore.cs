@@ -97,6 +97,56 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         return [.. rows.Select(r => new ProfileFeedRow(r.Id, ToItem(r)))];
     }
 
+    /// <summary>
+    /// The newest <paramref name="perSection"/> items of every member's every section, dated no later than
+    /// <paramref name="nowUtc"/>, newest first: only what <see cref="ProfileFeed.IsShown"/> needs, picked in the database.
+    /// For finding when each member was last active (<see cref="ProfileRecencyService"/>).
+    /// </summary>
+    public async Task<IReadOnlyList<ProfileFeedActivityDate>> ListNewestPerSectionAsync(
+        DateTime nowUtc,
+        int perSection,
+        CancellationToken ct = default)
+    {
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        var dated = context.ProfileFeedItems.AsNoTracking().Where(f => f.DateUtc <= nowUtc);
+        var rows = await dated
+            .Select(f => new { f.MemberKey, f.Group })
+            .Distinct()
+            .SelectMany(section => dated
+                .Where(f => f.MemberKey == section.MemberKey && f.Group == section.Group)
+                .OrderByDescending(f => f.DateUtc)
+                .ThenByDescending(f => f.Id)
+                .Take(perSection))
+            .Select(f => new { f.Id, f.MemberKey, f.ActivityId, f.Group, f.Url, f.DateUtc })
+            .ToListAsync(ct);
+        return [.. rows
+            .OrderByDescending(r => r.DateUtc)
+            .ThenByDescending(r => r.Id)
+            .Select(r => new ProfileFeedActivityDate(r.MemberKey, r.ActivityId, r.Group, r.Url, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc)))];
+    }
+
+    /// <summary>All items of these members dated no later than <paramref name="nowUtc"/>, newest first, like <see cref="ListNewestPerSectionAsync"/>.</summary>
+    public async Task<IReadOnlyList<ProfileFeedActivityDate>> ListAllOfMembersAsync(
+        IReadOnlyCollection<Guid> memberKeys,
+        DateTime nowUtc,
+        CancellationToken ct = default)
+    {
+        if (memberKeys.Count == 0)
+        {
+            return [];
+        }
+
+        await using var context = await contextFactory.CreateDbContextAsync(ct);
+        var rows = await context.ProfileFeedItems
+            .AsNoTracking()
+            .Where(f => memberKeys.Contains(f.MemberKey) && f.DateUtc <= nowUtc)
+            .OrderByDescending(f => f.DateUtc)
+            .ThenByDescending(f => f.Id)
+            .Select(f => new { f.MemberKey, f.ActivityId, f.Group, f.Url, f.DateUtc })
+            .ToListAsync(ct);
+        return [.. rows.Select(r => new ProfileFeedActivityDate(r.MemberKey, r.ActivityId, r.Group, r.Url, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc)))];
+    }
+
     /// <summary>The choices of these members that keep items off their profile (and so out of the feed), by member key.</summary>
     public async Task<IReadOnlyDictionary<Guid, ProfileFeedMemberChoices>> GetChoicesAsync(
         IReadOnlyCollection<Guid> memberKeys,

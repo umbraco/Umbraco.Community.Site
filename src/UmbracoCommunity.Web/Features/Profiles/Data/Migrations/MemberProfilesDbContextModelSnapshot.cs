@@ -367,6 +367,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.HasIndex("MemberKey", "ActivityId")
                         .IsUnique();
 
+                    b.HasIndex("MemberKey", "Group", "DateUtc");
+
                     b.ToTable("ProfileFeedItems", (string)null);
                 });
 
