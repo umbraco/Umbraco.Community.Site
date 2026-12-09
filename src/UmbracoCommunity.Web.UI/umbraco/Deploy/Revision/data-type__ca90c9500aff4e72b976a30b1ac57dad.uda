@@ -18,6 +18,7 @@
           "Umb.Tiptap.Toolbar.SourceEditor",
           "Umb.Tiptap.Toolbar.Link",
           "Umb.Tiptap.Toolbar.Unlink",
+          "UmbracoCommunity.Tiptap.Toolbar.ProfileLink",
           "Umb.Tiptap.Toolbar.EmbeddedMedia",
           "Umb.Tiptap.Toolbar.MediaPicker",
           "Umb.Tiptap.Toolbar.BlockPicker",
@@ -29,8 +30,7 @@
           "Umb.Tiptap.Toolbar.Heading4",
           "Umb.Tiptap.Toolbar.Heading5",
           "Umb.Tiptap.Toolbar.ClearFormatting",
-          "UmbracoCommunity.Tiptap.StyleMenu",
-          "UmbracoCommunity.Tiptap.Toolbar.ProfileLink"
+          "UmbracoCommunity.Tiptap.StyleMenu"
         ]
       ]
     ],
