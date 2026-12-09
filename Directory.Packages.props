@@ -6,14 +6,15 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Umbraco -->
-    <PackageVersion Include="Umbraco.Cms" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Core" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0-rc5" />
-    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0-rc5" />
+    <!-- Umbraco. Held at rc3: Umbraco.AI.Search 19.0.0-rc.1 fails to type-load on CMS rc5 (took staging down),
+         and AI.Search rc.2 needs CMS 19.0.0 final, which isn't on nuget.org yet. -->
+    <PackageVersion Include="Umbraco.Cms" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Core" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0-rc3" />
     <!-- Umbraco Cloud & Deploy -->
     <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc2" />
     <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0-rc3" />
