@@ -14,7 +14,7 @@
             </div>
         }
         @{ var columns = Model.Content.ColumnContentItems.Where(c => c.Content is ColumnComparisonItem).ToList(); }
-        <div class="plan-comparison__columns plan-comparison__columns--count-@Math.Min(columns.Count, 4)">
+        <div class="plan-comparison__columns plan-comparison__columns--count-@Math.Min(columns.Count, 4)@(Model.Settings?.KeepColumnsNarrow == true ? " plan-comparison__columns--narrow" : string.Empty)">
             @foreach (var column in columns)
             {
                 var typedColumn = (ColumnComparisonItem)column.Content;

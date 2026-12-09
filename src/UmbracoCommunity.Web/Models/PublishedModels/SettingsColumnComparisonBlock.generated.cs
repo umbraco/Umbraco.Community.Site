@@ -50,6 +50,13 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
 		// properties
 
 		///<summary>
+		/// Keep columns narrow: By default the columns share the full width of the block, however many there are. Turn on to keep them narrow and centred when there are fewer than four.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
+		[ImplementPropertyType("keepColumnsNarrow")]
+		public virtual bool KeepColumnsNarrow => this.Value<bool>(_publishedValueFallback, "keepColumnsNarrow");
+
+		///<summary>
 		/// Block id: A unique id for this block in order to link directly to it. Max 25 chars. No spaces or special characters.
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
