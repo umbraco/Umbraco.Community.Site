@@ -1,0 +1,35 @@
+/* ==========================================================================
+   Profile links in rich text (RichTextProfileLinks.cs)
+   A small photo before the name, both inside one link. The site's text link
+   rule in typography.css skips links that contain an image, so the name gets
+   the same pink underline (growing to a full highlight on hover) here, and
+   the photo gets none.
+   ========================================================================== */
+.dc-profile-link {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dc-profile-link__avatar {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  margin-inline: 0.15em 0.2em;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: -0.25em;
+}
+
+.dc-profile-link__name {
+  white-space: normal;
+  background-image: linear-gradient(var(--color-pink), var(--color-pink));
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+  padding-bottom: 2px;
+  transition: background-size 0.3s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.dc-profile-link:hover .dc-profile-link__name {
+  background-size: 100% 100%;
+}

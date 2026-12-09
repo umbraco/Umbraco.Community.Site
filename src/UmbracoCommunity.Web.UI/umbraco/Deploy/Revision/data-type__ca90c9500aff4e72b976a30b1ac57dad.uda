@@ -29,7 +29,8 @@
           "Umb.Tiptap.Toolbar.Heading4",
           "Umb.Tiptap.Toolbar.Heading5",
           "Umb.Tiptap.Toolbar.ClearFormatting",
-          "UmbracoCommunity.Tiptap.StyleMenu"
+          "UmbracoCommunity.Tiptap.StyleMenu",
+          "UmbracoCommunity.Tiptap.Toolbar.ProfileLink"
         ]
       ]
     ],
@@ -65,7 +66,8 @@
       "Umb.Tiptap.Italic",
       "Umb.Tiptap.OrderedList",
       "Umb.Tiptap.Strike",
-      "Umb.Tiptap.TrailingNode"
+      "Umb.Tiptap.TrailingNode",
+      "UmbracoCommunity.Tiptap.ProfileLink"
     ],
     "maxImageSize": 500,
     "statusbar": [
@@ -110,5 +112,5 @@
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
-  "__version": "19.0.0-rc1"
+  "__version": "19.0.0-rc2"
 }

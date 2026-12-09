@@ -3301,3 +3301,48 @@ p.callout > .rte-icon:first-child {
     height: 24px;
     width: auto;
 }
+
+/* Profile links in rich text (backoffice preview), matching css/elements/profile-link.css on the site */
+.dc-profile-link {
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.dc-profile-link__avatar {
+    display: inline-block;
+    width: 1.2em;
+    height: 1.2em;
+    margin-inline: 0.15em 0.2em;
+    border-radius: 50%;
+    object-fit: cover;
+    vertical-align: -0.25em;
+}
+
+.dc-profile-link__name {
+    white-space: normal;
+    background-image: linear-gradient(#f5c1bc, #f5c1bc);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 100% 2px;
+    padding-bottom: 2px;
+}
+
+.dc-profile-link .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* A profile link that won't show on the site (backoffice preview only; on the site it's plain text) */
+.dc-profile-link-missing {
+    text-decoration: underline dashed #d42054;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    cursor: help;
+}

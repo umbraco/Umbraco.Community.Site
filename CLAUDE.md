@@ -673,6 +673,16 @@ A page per tenant listing the community profiles, searchable and filterable, eac
 - `ProfileDirectoryService` searches, orders and pages (24 per page, `?page=`, kept in range); `CommunityDirectoryPageController` + `CommunityDirectoryPageViewModelBuilder` build the page, `Views/CommunityDirectoryPage.cshtml` renders it, with an empty state (no profiles at all) and a no-results state. Canonical and prev/next links come from `SeoDataService`'s usual `?page=` handling; the page is `noindex` until the tenant has `showEnrichedProfileSections` on.
 - The search is a plain GET form, so it works without JavaScript. `<dc-profile-directory>` (`components/profile-directory/`) refreshes the results as the visitor types (300 ms after they stop): it fetches the page for the new query, swaps in `[data-directory-results]`, updates the address with `history.replaceState` and announces the count in a `role="status"` region. If the fetch fails it loads the page normally. Styles in `css/pages/profile-directory.css`.
 
+### Profile links in rich text
+
+Editors link a name to a community profile with the person button in the shared *Richtext editor* data type (Tiptap mark + picker in `Extensions/Client/src/tiptap/profile-link/`, API `CommunityProfilePickerApiController`). Server code in `Features/Profiles/RichTextLinks/`.
+
+- **Every rich text property goes through it.** `RichTextProfileLinkValueConverter` takes over from Umbraco's `RteBlockRenderingValueConverter` (found by type scanning, no `DefaultPropertyValueConverter` attribute) and delegates to it, only rewriting the profile marks.
+- **Stored as** `<span data-community-profile="{member key}">name</span>`, turned at render time into a link with the photo and hover-card `data-card-*` attributes, or into plain text. Anything reading the raw value (Delivery API, plain-text outputs) gets the span itself.
+- **Who can be linked** is decided per request, like the directory: `VisibleProfilesService` on the page's tenant plus the directory opt-out. Hiding or unlisting a profile turns its links into plain text at once; saving a page with such links gives a warning (`RichTextProfileLinkSaveWarningHandler`), never a block.
+- **Block previews differ on purpose**: under `IsBlockPreviewRequest()` (which is why the Web project references BlockPreview) links that won't show get `dc-profile-link-missing`, styled only in `wwwroot/css/styles.css`.
+- **Styles live twice**: `css/elements/profile-link.css` (+ `profile-link-card.css`) for the site, `wwwroot/css/styles.css` for previews. Change both.
+
 ### Community activity block
 
 A block showing what people in the community have been up to lately, newest first (`communityActivityBlock` + `settingsCommunityActivityBlock`). Editors put it on an ordinary content page, so a community hub can be built from blocks. It's in the ROOT block grid and the `home` Block Restrictions rule only. Code in `Features/Profiles/Feed/`.
