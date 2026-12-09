@@ -13,7 +13,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 /// <summary>
 /// Fills the community activity feed. Every <see cref="RunPeriod"/> it goes through the finished, shown profiles, reads
 /// each one's activity as their profile timeline does (<see cref="ProfileActivityService"/>, which caches it per member)
-/// and stores the items <see cref="ProfileFeed.IsIncluded"/> lets in (<see cref="ProfileFeedStore.SyncMemberAsync"/>).
+/// and stores the items <see cref="ProfileFeed.IsStored"/> lets in, marking those <see cref="ProfileFeed.IsIncluded"/> puts in
+/// the feed (<see cref="ProfileFeedStore.SyncMemberAsync"/>; the rest only order the profile directory).
 /// Items no longer in a member's activity are deleted, but only when it could be loaded: with the external content
 /// platform down, nothing is deleted. Only the scheduling publisher (or a single server) runs it. Nothing here decides
 /// what may be shown; <see cref="ProfileFeedService"/> checks that when the feed is read.

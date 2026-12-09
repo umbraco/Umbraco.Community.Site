@@ -6,7 +6,8 @@ using UmbracoCommunity.Web.Features.Profiles.Models;
 namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 
 /// <summary>
-/// The rules of the community activity feed: which timeline entries go in (<see cref="IsIncluded"/>), which stored items
+/// The rules of the community activity feed: which timeline entries are stored (<see cref="IsStored"/>) and which of
+/// those go in the feed (<see cref="IsIncluded"/>), which stored items
 /// may be shown (<see cref="IsShown"/>) and how they are put together into entries (<see cref="Group"/>). No I/O, so
 /// they can be tested on their own; <see cref="ProfileFeedJob"/> and <see cref="ProfileFeedService"/> do the rest.
 /// </summary>
@@ -36,8 +37,11 @@ public static class ProfileFeed
         DateOnly.TryParseExact(requested?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 
     /// <summary>
-    /// The feed items in a member's activity (not hidden by their choices: those are checked when the feed is read, so
-    /// changing them takes effect at once). LinkedIn and Discord posts never go in.
+    /// The items to store from a member's activity (not hidden by their choices: those are checked when the feed is read, so
+    /// changing them takes effect at once): everything <see cref="IsStored"/> lets through, each marked
+    /// <see cref="ProfileFeedItem.InFeed"/> when <see cref="IsIncluded"/> puts it in the feed. The rest (issues, routine package
+    /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). LinkedIn and Discord
+    /// posts are never stored.
     /// </summary>
     public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile)
     {
@@ -47,7 +51,7 @@ public static class ProfileFeed
         };
 
         return ProfileTimeline.Entries(withoutExcluded)
-            .Where(IsIncluded)
+            .Where(IsStored)
             .DistinctBy(e => e.ActivityId, StringComparer.Ordinal)
             .Select(e => new ProfileFeedItem(
                 memberKey,
@@ -58,7 +62,8 @@ public static class ProfileFeed
                 e.Url is { Length: <= ProfileFeedItemEntity.MaxUrlLength } url ? url : null,
                 Truncate(e.Meta, ProfileFeedItemEntity.MaxMetaLength),
                 e.OwnImageUrl is { Length: <= ProfileFeedItemEntity.MaxUrlLength } image ? image : null,
-                e.Date.UtcDateTime))
+                e.Date.UtcDateTime,
+                InFeed: IsIncluded(e)))
             .ToList();
     }
 
@@ -68,8 +73,15 @@ public static class ProfileFeed
     /// LinkedIn or Discord. A member's own highlight choices don't apply.
     /// </summary>
     public static bool IsIncluded(ProfileTimelineEntry entry) =>
-        !entry.IsOutsideHighlights
-        && entry.ActivityId is { Length: > 0 and <= ProfileFeedItemEntity.MaxActivityIdLength }
+        !entry.IsOutsideHighlights && IsStored(entry);
+
+    /// <summary>
+    /// True when a timeline entry is stored at all: any activity with an activity id to keep it by and a title, not from
+    /// LinkedIn or Discord. Issues and routine package releases are stored too, outside the feed, so the profile directory
+    /// can order members by any activity (<see cref="ProfileRecencyService"/>).
+    /// </summary>
+    public static bool IsStored(ProfileTimelineEntry entry) =>
+        entry.ActivityId is { Length: > 0 and <= ProfileFeedItemEntity.MaxActivityIdLength }
         && !string.IsNullOrWhiteSpace(entry.Title)
         && !(entry.Group == PlatformActivityGroups.Social && MentionsExcludedPlatform(entry.Meta));
 
@@ -213,7 +225,11 @@ public static class ProfileFeed
     }
 }
 
-/// <summary>An item of someone's activity in the feed, as stored (see <see cref="ProfileFeedItemEntity"/>).</summary>
+/// <summary>An item of someone's activity, as stored (see <see cref="ProfileFeedItemEntity"/>).</summary>
+/// <param name="InFeed">
+/// True when the community activity feed shows it (<see cref="ProfileFeed.IsIncluded"/>); false for activity only kept for
+/// the profile directory's order, such as issues and routine package releases.
+/// </param>
 public sealed record ProfileFeedItem(
     Guid MemberKey,
     string ActivityId,
@@ -223,7 +239,8 @@ public sealed record ProfileFeedItem(
     string? Url,
     string? Meta,
     string? ImageUrl,
-    DateTime DateUtc);
+    DateTime DateUtc,
+    bool InFeed = true);
 
 /// <summary>
 /// Just enough of a stored feed item to tell whether it may be shown (<see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>)

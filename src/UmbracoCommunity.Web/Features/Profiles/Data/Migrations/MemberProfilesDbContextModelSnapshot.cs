@@ -346,6 +346,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.Property<string>("ImageUrl")
                         .HasMaxLength(2048);
 
+                    b.Property<bool>("InFeed");
+
                     b.Property<Guid>("MemberKey");
 
                     b.Property<string>("Meta")

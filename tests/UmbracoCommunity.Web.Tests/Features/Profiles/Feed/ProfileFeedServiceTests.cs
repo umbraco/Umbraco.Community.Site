@@ -237,6 +237,17 @@ public class ProfileFeedServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Items_stored_outside_the_feed_are_not_shown()
+    {
+        var ada = await AddProfileAsync("ada");
+        await SyncAsync(ada,
+            Item(ada, "pr-1", Now.AddHours(-2)),
+            Item(ada, "issue-1", Now.AddHours(-1), PlatformActivityGroups.Issues) with { InFeed = false });
+
+        Assert.Equal(new[] { "pr-1" }, await ShownIdsAsync());
+    }
+
+    [Fact]
     public async Task Items_dated_in_the_future_wait_for_their_day()
     {
         var ada = await AddProfileAsync("ada");

@@ -5,5 +5,7 @@
 {
     var iconColour = Model.Content.Colour?.Color;
 
-    <span class="rte-icon @(iconColour != null ? "has-colour" : string.Empty)" style="@(iconColour != null ? $"color: {iconColour}" : null)"><svg-src media="@Model.Content.Icon" alt-text="@Model.Content.AltText"></svg-src></span>
+    var colourClass = iconColour == null ? string.Empty : iconColour.IsDark() ? "has-colour is-dark-colour" : "has-colour";
+
+    <span class="rte-icon @colourClass" style="@(iconColour != null ? $"color: {iconColour}" : null)"><svg-src media="@Model.Content.Icon" alt-text="@Model.Content.AltText"></svg-src></span>
 }

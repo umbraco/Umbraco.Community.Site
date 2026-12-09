@@ -4,8 +4,9 @@ using UmbracoCommunity.BlogAnnouncements.Suppression;
 namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 
 /// <summary>
-/// When members were last active, for ordering the profile directory: the date of each member's newest stored feed item
-/// (<see cref="ProfileFeedJob"/>) that <see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>
+/// When members were last active, for ordering the profile directory: the date of each member's newest stored activity
+/// item (<see cref="ProfileFeedJob"/>, any activity: issues and routine package releases count too, not only what the
+/// community activity feed shows) that <see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>
 /// lets through with their current choices, not dated in the future. Only when, never how much: a portfolio is not a scoreboard.
 /// </summary>
 /// <remarks>

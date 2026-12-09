@@ -23,7 +23,7 @@ public class ProfileFeedTests
     // Inclusion
 
     [Fact]
-    public void Takes_what_the_highlights_show()
+    public void Stores_all_activity_and_puts_what_the_highlights_show_in_the_feed()
     {
         var profile = Profile() with
         {
@@ -38,9 +38,10 @@ public class ProfileFeedTests
             Codegarden = [new ProfileCodegarden("Codegarden 2026", "In person", Day, "cg-2026")],
         };
 
-        var ids = ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId);
+        var items = ProfileFeed.ItemsFrom(Ada, profile);
 
-        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026" }, ids, strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pkg-routine", "pr-1", "issue-1", "cg-2026" }, items.Select(i => i.ActivityId), strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026" }, items.Where(i => i.InFeed).Select(i => i.ActivityId), strict: true);
     }
 
     [Fact]
