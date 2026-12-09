@@ -197,7 +197,7 @@ export class ProfileBadgesEditorElement extends LitElement {
     if (!data) {
       return html`
         <p class="dc-profile-badges-editor__error" role="alert">${this._loadError}</p>
-        <button type="button" class="btn is-transparent" @click=${() => this.load()}>Try again</button>
+        <button type="button" class="btn" @click=${() => this.load()}>Try again</button>
       `;
     }
 
@@ -220,7 +220,7 @@ export class ProfileBadgesEditorElement extends LitElement {
         <p class="dc-profile-badges-editor__message" role="status">
           We couldn't reach the forum just now. Your profile keeps showing the badges you chose.
         </p>
-        <button type="button" class="btn is-transparent" @click=${() => this.load()}>Try again</button>
+        <button type="button" class="btn" @click=${() => this.load()}>Try again</button>
       `;
     }
 

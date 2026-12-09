@@ -116,6 +116,21 @@ public sealed class PlatformProfileSyncClient : IProfileSyncClient
         return items;
     }
 
+    public async Task<PlatformActivityPage> GetActivitiesPageAsync(
+        string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default)
+    {
+        if (!_apiClient.IsConfigured)
+        {
+            return new PlatformActivityPage([], null, false);
+        }
+
+        var page = await _apiClient.GetProfileActivitiesBeforeAsync(platformProfileId, group, to, limit, cursor, cancellationToken);
+        return new PlatformActivityPage(
+            page.Data.Select(a => new PlatformActivity(a.Id, a.Type, a.Platform, a.Title, a.Url, a.Summary, a.ImageUrl, a.OccurredAt)).ToList(),
+            page.Pagination.NextCursor,
+            page.Pagination.HasMore && !string.IsNullOrEmpty(page.Pagination.NextCursor));
+    }
+
     public async Task<PlatformForumStats?> GetForumStatsAsync(
         string platformProfileId, int months, CancellationToken cancellationToken = default)
     {

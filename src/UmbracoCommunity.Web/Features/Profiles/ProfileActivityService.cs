@@ -31,6 +31,7 @@ public sealed class ProfileActivityService
     private readonly ILogger<ProfileActivityService> _logger;
     private readonly IPackageVersionLookup? _packageVersions;
     private readonly ICrossPostJudge? _crossPostJudge;
+    private readonly ProfileHistoryFillQueue? _historyQueue;
 
     public ProfileActivityService(
         IProfileSyncClient syncClient,
@@ -41,8 +42,10 @@ public sealed class ProfileActivityService
         IOptionsMonitor<ProfileActivityOptions> options,
         ILogger<ProfileActivityService> logger,
         IPackageVersionLookup? packageVersions = null,
-        ICrossPostJudge? crossPostJudge = null)
+        ICrossPostJudge? crossPostJudge = null,
+        ProfileHistoryFillQueue? historyQueue = null)
     {
+        _historyQueue = historyQueue;
         _packageVersions = packageVersions;
         _crossPostJudge = crossPostJudge;
         _syncClient = syncClient;
@@ -77,6 +80,7 @@ public sealed class ProfileActivityService
                 PullRequests = activity.PullRequests,
                 Issues = activity.Issues,
                 Codegarden = activity.Codegarden,
+                PartialGroups = activity.PartialGroups,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
@@ -215,6 +219,21 @@ public sealed class ProfileActivityService
     /// <summary>The runtime cache key of the activity fetched for the profile with this handle (cleared when an account is deleted).</summary>
     internal static string CacheKey(string handle) => CacheKeyPrefix + handle.ToLowerInvariant();
 
+    private const string HistoryCacheKeyPrefix = "ProfileActivityHistory:";
+
+    /// <summary>The runtime cache key of the older activity fetched for the profile with this handle (see <see cref="ProfileHistory"/>).</summary>
+    internal static string HistoryCacheKey(string handle) => HistoryCacheKeyPrefix + handle.ToLowerInvariant();
+
+    /// <summary>
+    /// Forgets the activity fetched for the profile with this handle, its older activity included, so the next visit
+    /// fetches it again (after an account is deleted, a link or activity is added, or the member's platform lookups resume).
+    /// </summary>
+    public static void ClearCaches(IAppPolicyCache cache, string handle)
+    {
+        cache.Clear(CacheKey(handle));
+        cache.Clear(HistoryCacheKey(handle));
+    }
+
     private async Task<ProfileActivity?> GetActivityAsync(string handle, CancellationToken cancellationToken)
     {
         var key = CacheKey(handle);
@@ -285,6 +304,13 @@ public sealed class ProfileActivityService
             }
         }));
 
+        // A group that gave as many items as asked for may have older ones than the profile holds: the timeline adds
+        // those from the full history (see ProfileHistory).
+        var partialGroups = fetched
+            .Where(g => g.Group != LinkedInGroup && g.Newest.Count >= limit)
+            .Select(g => g.Group)
+            .ToHashSet(StringComparer.Ordinal);
+
         // LinkedIn posts are social posts: their text is the post (they have no title), and they join the social section.
         var groups = fetched.Where(g => g.Group != LinkedInGroup).ToArray();
         if (fetched.FirstOrDefault(g => g.Group == LinkedInGroup) is { Group: not null } linkedIn)
@@ -342,8 +368,143 @@ public sealed class ProfileActivityService
             ActivityCounts = activityCounts,
             SocialToJudge = shown.SocialPosts.Concat(counted.SocialPosts).DistinctBy(p => p.ActivityId ?? p.Url).ToList(),
             CountedSocialPosts = counted.SocialPosts,
+            PartialGroups = partialGroups,
         };
         return await ApplyJudgmentAsync(activity, cancellationToken);
+    }
+
+    /// <summary>
+    /// The profile's full activity (see <see cref="ProfileHistory"/>): <paramref name="profile"/> as <see cref="EnrichAsync"/>
+    /// returns it, choices not applied, with its older activity added when that is cached. Never fetches it here: when it
+    /// isn't cached, or is stale, a fill is queued (unless <paramref name="mayFill"/> is false, e.g. for a bot) and the
+    /// profile is returned with what it has (a stale copy is still used). Rejected sources are left out on every call.
+    /// </summary>
+    public async Task<ProfileFullActivity> GetFullActivityAsync(CommunityProfile profile, bool mayFill = true, CancellationToken cancellationToken = default)
+    {
+        var groups = ProfileHistory.GroupsToFill(profile);
+        if (groups.Count == 0)
+        {
+            return new ProfileFullActivity(profile, false);
+        }
+
+        var snapshot = _appCaches.RuntimeCache.Get(HistoryCacheKey(profile.Handle)) as ProfileHistorySnapshot;
+        var needsFill = snapshot == null || snapshot.FreshUntil <= DateTimeOffset.UtcNow || !groups.IsSubsetOf(snapshot.Groups);
+        if (needsFill && mayFill && _historyQueue != null)
+        {
+            _ = _historyQueue.Enqueue(profile.Handle, groups);
+        }
+
+        if (snapshot == null)
+        {
+            return new ProfileFullActivity(profile, _historyQueue?.IsPending(profile.Handle) == true);
+        }
+
+        var merged = WithoutRejectedSources(ProfileHistory.Merge(profile, snapshot), await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
+        return new ProfileFullActivity(merged, false);
+    }
+
+    /// <summary>
+    /// <see cref="GetFullActivityAsync"/>, but when the older activity isn't cached yet, waits up to <paramref name="wait"/>
+    /// for the queued fill (the member's own account page; the fill still goes through the queue and its limits).
+    /// </summary>
+    public async Task<ProfileFullActivity> WaitForFullActivityAsync(CommunityProfile profile, TimeSpan wait, CancellationToken cancellationToken = default)
+    {
+        var full = await GetFullActivityAsync(profile, cancellationToken: cancellationToken);
+        if (!full.IsFilling || _historyQueue == null)
+        {
+            return full;
+        }
+
+        var fill = _historyQueue.Enqueue(profile.Handle, ProfileHistory.GroupsToFill(profile));
+        await Task.WhenAny(fill, Task.Delay(wait, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        return await GetFullActivityAsync(profile, mayFill: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fetches the activity of <paramref name="handle"/> in <paramref name="groups"/> that is older than the profile's
+    /// 12-month window (overlapping it by <see cref="ProfileHistory.WindowOverlapDays"/>), following the platform's cursor
+    /// to the end, <see cref="ProfileHistory.PageLimit"/> items a request with <see cref="ProfileHistory.DelayBetweenRequests"/>
+    /// between them, and caches it (see <see cref="ProfileHistory"/>). Called by <see cref="ProfileHistoryFillService"/>
+    /// only. A fill that fails or runs out of time part-way keeps what it fetched, briefly; a stale copy that held more is
+    /// kept instead.
+    /// </summary>
+    public async Task FillHistoryAsync(string handle, IReadOnlySet<string> groups, CancellationToken cancellationToken)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ProfileHistory.FillTimeout);
+        var token = timeout.Token;
+
+        var to = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-12).AddDays(1 + ProfileHistory.WindowOverlapDays);
+        var fetched = groups.ToDictionary(g => g, _ => new List<PlatformActivity>(), StringComparer.Ordinal);
+        var requests = 0;
+        var complete = true;
+        PlatformProfile? platformProfile = null;
+        try
+        {
+            platformProfile = await _syncClient.FindProfileAsync(handle, token);
+            foreach (var group in platformProfile != null ? ProfileHistory.FillableGroups.Where(groups.Contains) : [])
+            {
+                string? cursor = null;
+                while (true)
+                {
+                    if (requests > 0)
+                    {
+                        await Task.Delay(ProfileHistory.DelayBetweenRequests, token);
+                    }
+
+                    var page = await _syncClient.GetActivitiesPageAsync(platformProfile!.Id, group, to, ProfileHistory.PageLimit, cursor, token);
+                    requests++;
+                    fetched[group].AddRange(page.Items);
+
+                    // A cursor that doesn't move on would never end.
+                    if (!page.HasMore || page.Items.Count == 0 || string.IsNullOrEmpty(page.NextCursor) || page.NextCursor == cursor)
+                    {
+                        break;
+                    }
+
+                    cursor = page.NextCursor;
+                }
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not fetch all older activity of {Handle} from the content platform; using what was fetched", handle);
+            complete = false;
+        }
+
+        IReadOnlyList<PlatformActivity> Items(string group) =>
+            fetched.TryGetValue(group, out var items) ? Usable(group, items.DistinctBy(a => a.Id).ToList(), int.MaxValue) : [];
+
+        var releaseKinds = groups.Contains(PlatformActivityGroups.Packages)
+            ? await FindReleaseKindsAsync(Items(PlatformActivityGroups.Packages), cancellationToken)
+            : new ReleaseKinds([], []);
+        var built = BuildActivity(platformProfile ?? new PlatformProfile(string.Empty, []), Items, releaseKinds);
+        var freshFor = complete ? ProfileHistory.FreshFor : TimeSpan.FromMinutes(Math.Max(1, _options.CurrentValue.FailureCacheMinutes));
+        var snapshot = new ProfileHistorySnapshot(groups, DateTimeOffset.UtcNow + freshFor, complete)
+        {
+            BlogPosts = built.BlogPosts,
+            Videos = built.Videos,
+            ForumPosts = built.ForumPosts,
+            Packages = built.Packages,
+            Meetups = built.Meetups,
+            Codegarden = built.Codegarden,
+            PullRequests = built.PullRequests,
+            Issues = built.Issues,
+        };
+
+        var key = HistoryCacheKey(handle);
+        if (!complete && _appCaches.RuntimeCache.Get(key) is ProfileHistorySnapshot previous && previous.Count > snapshot.Count && groups.IsSubsetOf(previous.Groups))
+        {
+            // The stale copy has more than this cut-off fill: keep using it, and try again soon.
+            snapshot = previous with { FreshUntil = snapshot.FreshUntil };
+        }
+
+        _appCaches.RuntimeCache.Insert(key, () => snapshot, ProfileHistory.KeptFor);
+        _logger.LogInformation(
+            "Fetched a member's older activity: {Requests} requests, {Items} items, {Groups} groups in {Milliseconds} ms (complete: {Complete})",
+            requests, snapshot.Count, groups.Count, started.ElapsedMilliseconds, complete);
     }
 
     /// <summary>
@@ -693,6 +854,9 @@ public sealed class ProfileActivityService
         public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
 
         public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+
+        /// <summary>See <see cref="CommunityProfile.PartialGroups"/>.</summary>
+        public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();
 
         public IReadOnlyDictionary<string, int>? ActivityCounts { get; init; }
 

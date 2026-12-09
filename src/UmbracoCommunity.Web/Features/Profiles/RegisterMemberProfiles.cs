@@ -91,6 +91,9 @@ public sealed class RegisterMemberProfiles : IComposer
             sp.GetRequiredService<ILogger<PausableProfileSyncClient>>()));
         builder.Services.Configure<ProfileActivityOptions>(builder.Config.GetSection(ProfileActivityOptions.SectionName));
         builder.Services.AddScoped<ProfileActivityService>();
+        // The full activity history for the timeline is fetched in the background, a few members at a time (see ProfileHistory).
+        builder.Services.AddSingleton<ProfileHistoryFillQueue>();
+        builder.Services.AddHostedService<ProfileHistoryFillService>();
         builder.Services.Configure<ProfileMatchingOptions>(builder.Config.GetSection(ProfileMatchingOptions.SectionName));
         builder.Services.AddScoped<ProfileLinkMatchingService>();
 

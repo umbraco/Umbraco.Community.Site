@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.IO;
@@ -91,7 +92,8 @@ public sealed class ProfileTimelineImageStore
     /// <summary>
     /// Our copy of <paramref name="sourceUrl"/>: the one already stored, otherwise a fresh download. Null when the
     /// picture can't be fetched or isn't an accepted image; that answer is kept for a while, so a failing picture
-    /// isn't fetched again on every render.
+    /// isn't fetched again on every render. Two renders asking for the same new picture at once share one download
+    /// and one write (see <see cref="InFlight"/>).
     /// </summary>
     public async Task<string?> GetOrStoreAsync(string sourceUrl, CancellationToken cancellationToken)
     {
@@ -105,21 +107,55 @@ public sealed class ProfileTimelineImageStore
             return null;
         }
 
-        var image = await DownloadAsync(sourceUrl, cancellationToken);
-        if (image == null)
-        {
-            _appCaches.RuntimeCache.Insert(FailedCacheKeyPrefix + sourceUrl, () => true, FailedCacheDuration);
-            return null;
-        }
+        // The shared download isn't tied to one caller's token (its own time limit still applies), so a render that
+        // gives up doesn't cancel it for the others; each caller only stops waiting.
+        var name = FileName(sourceUrl);
+        var inFlight = InFlight.GetValue(_fileSystem, _ => new ConcurrentDictionary<string, Task<string?>>(StringComparer.Ordinal));
+        var store = inFlight.GetOrAdd(name, _ => StoreAsync(sourceUrl, name, inFlight));
+        return await store.WaitAsync(cancellationToken);
+    }
 
-        var path = $"{Folder}/{FileName(sourceUrl)}{image.Value.Extension}";
-        using (var content = new MemoryStream(image.Value.Bytes, writable: false))
-        {
-            _fileSystem.AddFile(path, content, overrideIfExists: true);
-        }
+    /// <summary>
+    /// The downloads under way per media file system, by file name, shared by every instance (the store is scoped per
+    /// request). Without it, two requests rendering the same card wrote the same file at once and one failed with an
+    /// IOException.
+    /// </summary>
+    private static readonly ConditionalWeakTable<IFileSystem, ConcurrentDictionary<string, Task<string?>>> InFlight = new();
 
-        Index()[FileName(sourceUrl)] = path;
-        return _fileSystem.GetUrl(path);
+    private async Task<string?> StoreAsync(string sourceUrl, string name, ConcurrentDictionary<string, Task<string?>> inFlight)
+    {
+        try
+        {
+            var image = await DownloadAsync(sourceUrl, CancellationToken.None);
+            if (image == null)
+            {
+                _appCaches.RuntimeCache.Insert(FailedCacheKeyPrefix + sourceUrl, () => true, FailedCacheDuration);
+                return null;
+            }
+
+            var path = $"{Folder}/{name}{image.Value.Extension}";
+            try
+            {
+                using var content = new MemoryStream(image.Value.Bytes, writable: false);
+                _fileSystem.AddFile(path, content, overrideIfExists: true);
+            }
+            catch (IOException ex)
+            {
+                // Another server (or process) is writing the same picture: its copy is as good as ours.
+                if (!_fileSystem.FileExists(path))
+                {
+                    _logger.LogWarning(ex, "Could not store the timeline picture {Path}", path);
+                    return null;
+                }
+            }
+
+            Index()[name] = path;
+            return _fileSystem.GetUrl(path);
+        }
+        finally
+        {
+            inFlight.TryRemove(name, out _);
+        }
     }
 
     /// <summary>The file name (without extension) for a picture's address: a hash, so nothing from the address reaches the path.</summary>

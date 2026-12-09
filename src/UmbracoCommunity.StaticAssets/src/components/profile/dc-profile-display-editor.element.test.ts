@@ -241,8 +241,8 @@ describe("ProfileDisplayEditorElement", () => {
     expect(element.textContent).not.toContain("Highlights leave out routine package releases");
   });
 
-  it("shows a long history a page at a time", async () => {
-    const many: ProfileDisplayItem[] = Array.from({ length: TIMELINE_PAGE_SIZE + 5 }, (_, i) => ({
+  it("pages through a long history with the numbered pager", async () => {
+    const many: ProfileDisplayItem[] = Array.from({ length: TIMELINE_PAGE_SIZE * 2 + 5 }, (_, i) => ({
       id: `b${i}`,
       title: `Post ${i}`,
       date: "2026-11-01T12:00:00Z",
@@ -251,16 +251,52 @@ describe("ProfileDisplayEditorElement", () => {
       order: i,
     }));
     const element = await mount({ sections: [{ key: "blog", label: "Blog posts", items: many }], choices: display().choices });
+    const pager = () => element.querySelector<HTMLElement>('nav.community-profile__pager[aria-label="Timeline pages"]');
+    const pageButton = (page: number) => pager()!.querySelector<HTMLButtonElement>(`button[data-page="${page}"]`);
 
-    expect(itemIds(element)).toHaveLength(TIMELINE_PAGE_SIZE);
-    expect(element.textContent).toContain(`Showing ${TIMELINE_PAGE_SIZE} of ${TIMELINE_PAGE_SIZE + 5}`);
+    expect(itemIds(element)).toEqual(many.slice(0, TIMELINE_PAGE_SIZE).map((i) => i.id));
+    expect(pager()!.querySelector('[aria-current="page"]')!.textContent).toBe("1");
+    expect(pager()!.textContent).not.toContain("Previous");
+    expect(element.textContent).not.toContain("Show more");
 
-    button(element, "more").click();
+    pageButton(3)!.click();
     await settle(element);
 
-    expect(itemIds(element)).toHaveLength(TIMELINE_PAGE_SIZE + 5);
-    expect(button(element, "more")).toBeNull();
-    expect(document.activeElement).toBe(button(item(element, `b${TIMELINE_PAGE_SIZE}`), "hide"));
+    expect(itemIds(element)).toEqual(many.slice(TIMELINE_PAGE_SIZE * 2).map((i) => i.id));
+    expect(pager()!.querySelector('[aria-current="page"]')!.textContent).toBe("3");
+    expect(pager()!.textContent).not.toContain("Next");
+    expect(document.activeElement).toBe(element.querySelector("[data-timeline-heading]"));
+    expect(element.querySelector('[role="status"]')!.textContent).toBe("Page 3 of 3.");
+
+    pager()!.querySelector<HTMLButtonElement>("button")!.click(); // Previous
+    await settle(element);
+    expect(pager()!.querySelector('[aria-current="page"]')!.textContent).toBe("2");
+  });
+
+  it("starts on the first page again when the type changes", async () => {
+    const many: ProfileDisplayItem[] = Array.from({ length: TIMELINE_PAGE_SIZE + 5 }, (_, i) => ({
+      id: `b${i}`,
+      title: `Post ${i}`,
+      date: "2026-11-01T12:00:00Z",
+      order: i,
+    }));
+    const base = display();
+    const element = await mount({ ...base, sections: [{ key: "blog", label: "Blog posts", items: many }, ...base.sections.slice(1)] });
+
+    element.querySelector<HTMLButtonElement>('nav.community-profile__pager button[data-page="2"]')!.click();
+    await settle(element);
+    const select = element.querySelector<HTMLSelectElement>("[data-timeline-type]")!;
+    select.value = "blog";
+    select.dispatchEvent(new Event("change"));
+    await settle(element);
+
+    expect(element.querySelector('nav.community-profile__pager [aria-current="page"]')!.textContent).toBe("1");
+  });
+
+  it("says when the older activity is still being loaded", async () => {
+    const element = await mount({ ...display(), isLoadingOlderActivity: true });
+
+    expect(element.querySelector("[data-older-loading]")!.textContent).toContain("still being loaded");
   });
 
   it("switches a section off and on again", async () => {

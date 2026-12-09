@@ -122,6 +122,8 @@ export interface ProfileDisplay {
   choices: ProfileDisplayChoices;
   /** Missing from an older response; treat as the default. */
   highlights?: ProfileHighlights | null;
+  /** True while the member's older activity is still being fetched: the sections then hold only the usual items. */
+  isLoadingOlderActivity?: boolean;
 }
 
 /**

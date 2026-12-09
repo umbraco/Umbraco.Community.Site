@@ -54,6 +54,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         [PlatformActivityGroups.Packages] = [At("p1", "A package")],
     };
 
+    // Everything the platform has of a group for the paged history, newest first, per group.
+    private readonly Dictionary<string, IReadOnlyList<PlatformActivity>> _older = new();
+
+    // The activity caches, shared by the activity services a test makes once it fetched a full history, as on a server.
+    private AppCaches? _sharedActivityCaches;
+
     public ProfileDisplayApiControllerTests()
     {
         _store = new MemberProfileStore(_database);
@@ -121,6 +127,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         syncClient
             .Setup(c => c.GetActivitiesAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string _, string group, int _, CancellationToken _) => Items(group));
+        syncClient
+            .Setup(c => c.GetActivitiesPageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string group, DateOnly to, int _, string? _, CancellationToken _) => new PlatformActivityPage(
+                (_older.GetValueOrDefault(group) ?? []).Where(a => DateOnly.FromDateTime(a.OccurredAt.UtcDateTime) <= to).ToList(), null, false));
 
         return new ProfileActivityService(
             syncClient.Object,
@@ -132,7 +142,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
                 NullLogger<ProfileActivityEntryService>.Instance),
             new ProfileMatchStore(_database),
             Mock.Of<IMvpDataService>(m => m.GetAll() == Array.Empty<MvpYear>()),
-            new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
+            _sharedActivityCaches ?? new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
             Mock.Of<IOptionsMonitor<ProfileActivityOptions>>(o => o.CurrentValue == new ProfileActivityOptions()),
             NullLogger<ProfileActivityService>.Instance);
     }
@@ -424,6 +434,55 @@ public class ProfileDisplayApiControllerTests : IDisposable
         Assert.Equal(new[] { PlatformActivityGroups.Videos }, response.Choices.HiddenSections);
         Assert.Equal(new[] { "b1" }, response.Choices.HiddenItemIds);
         Assert.Equal(new[] { new ProfilePinResponse("p1", "Proud", "A package") }, response.Choices.Pins);
+    }
+
+    /// <summary>
+    /// Ten videos (as many as the profile asks for, so it may not hold them all), long before the 12-month window, and
+    /// three older ones on the platform, already fetched into the full history.
+    /// </summary>
+    private async Task VideosWithOlderOnesAsync()
+    {
+        var newest = new DateTimeOffset(2024, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var videos = Enumerable.Range(0, 10).Select(i => At($"v{i}", $"Video {i}") with { OccurredAt = newest.AddDays(-i) }).ToList();
+        _activity[PlatformActivityGroups.Videos] = videos;
+        _older[PlatformActivityGroups.Videos] =
+        [
+            .. videos,
+            At("o1", "Old video 1") with { OccurredAt = newest.AddYears(-2) },
+            At("o2", "Old video 2") with { OccurredAt = newest.AddYears(-3) },
+        ];
+        _sharedActivityCaches = new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance));
+        await CreateActivityService().FillHistoryAsync(Handle, new HashSet<string> { PlatformActivityGroups.Videos }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Older_items_from_the_full_history_are_listed_and_can_be_hidden_and_pinned()
+    {
+        await CreateProfileAsync();
+        await VideosWithOlderOnesAsync();
+        var controller = CreateController();
+
+        var read = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await controller.Get(default)).Value);
+        var videos = read.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items;
+        Assert.Equal(12, videos.Count);
+        Assert.Equal(new[] { "o1", "o2" }, videos.TakeLast(2).Select(i => i.Id));
+        Assert.False(read.IsLoadingOlderActivity);
+
+        var saved = Saved(await controller.Update(Choices(hiddenItemIds: ["o1"], pins: [new UpdateProfilePinRequest("o2", "My first talk")]), default));
+
+        Assert.Equal(new[] { "o1" }, saved.HiddenItemIds);
+        Assert.Equal(new[] { new ProfilePinResponse("o2", "My first talk", "Old video 2") }, saved.Pins);
+    }
+
+    [Fact]
+    public async Task Pinning_an_item_that_is_in_no_part_of_the_history_is_rejected()
+    {
+        await CreateProfileAsync();
+        await VideosWithOlderOnesAsync();
+
+        var result = await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("not-mine", null)]), default);
+
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]

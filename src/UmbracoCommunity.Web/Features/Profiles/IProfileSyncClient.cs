@@ -31,6 +31,14 @@ public interface IProfileSyncClient
     Task<IReadOnlyList<PlatformActivity>> GetActivitiesSinceAsync(string platformProfileId, string group, DateOnly from, int maxItems, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// One page of a group's activity on or before <paramref name="to"/>, newest first. Pass the
+    /// <see cref="PlatformActivityPage.NextCursor"/> of the page before (asked for with the same <paramref name="to"/>)
+    /// as <paramref name="cursor"/> for the next one, or null for the first. Used to show a member's older activity.
+    /// Throws when the platform cannot be reached or errors.
+    /// </summary>
+    Task<PlatformActivityPage> GetActivitiesPageAsync(string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The exact forum counts for a platform profile over the last <paramref name="months"/> months (1 to 24), or null
     /// when the platform is not configured. Throws when the platform cannot be reached or errors.
     /// </summary>

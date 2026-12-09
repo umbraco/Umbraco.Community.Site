@@ -1119,19 +1119,6 @@ main:has(.account-page) {
   color: var(--color-white);
 }
 
-.dc-profile-display-editor__more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--unit-sm);
-  margin: var(--unit) 0 0;
-}
-
-.dc-profile-display-editor__more-count {
-  font-size: var(--font-size-sm);
-  color: var(--color-dark-grey);
-}
-
 /* Save messages stay in view at the bottom of the screen while the long timeline is scrolled. */
 .dc-profile-display-editor__status:not(:empty) {
   position: sticky;

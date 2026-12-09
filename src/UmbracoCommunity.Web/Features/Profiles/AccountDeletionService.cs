@@ -157,7 +157,7 @@ public sealed class AccountDeletionService
             }
         }
 
-        _appCaches.RuntimeCache.Clear(ProfileActivityService.CacheKey(gitHubHandle));
+        ProfileActivityService.ClearCaches(_appCaches.RuntimeCache, gitHubHandle);
         _appCaches.RuntimeCache.Clear(ProfileActivityEntryService.CacheKey(gitHubHandle));
 
         _logger.LogInformation("Member {Handle} ({MemberKey}) deleted their account", gitHubHandle, memberKey);

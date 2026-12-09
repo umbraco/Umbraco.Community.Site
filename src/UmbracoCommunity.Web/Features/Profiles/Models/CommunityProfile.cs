@@ -78,6 +78,12 @@ public sealed record CommunityProfile(
     public IReadOnlyDictionary<string, string> ActivityImages { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
+    /// The platform groups whose activity the profile may not hold all of (the platform gave as many items as asked for),
+    /// so they may have older items. The timeline adds those from the cached full history (see <see cref="ProfileHistory"/>).
+    /// </summary>
+    public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();
+
+    /// <summary>
     /// The member's pinned activities, in their order. Empty until <see cref="ProfileDisplay.Apply"/> has run,
     /// and when nothing pinned can be shown.
     /// </summary>
