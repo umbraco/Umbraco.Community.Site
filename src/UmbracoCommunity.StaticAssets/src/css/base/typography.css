@@ -266,6 +266,14 @@ ol.step-list {
   stroke: currentColor;
 }
 
+/* Dark blocks: icons with no colour, or a dark one, follow the text colour so they stay visible; light colours are kept. */
+.bg-dark .rte-icon:not(.has-colour, p.callout > *) svg,
+.bg-dark .rte-icon:not(.has-colour, p.callout > *) svg *,
+.bg-dark .rte-icon.is-dark-colour:not(p.callout > *) svg,
+.bg-dark .rte-icon.is-dark-colour:not(p.callout > *) svg * {
+  stroke: var(--color-white);
+}
+
 p.callout {
   position: relative;
   padding: var(--unit-sm) var(--unit);
