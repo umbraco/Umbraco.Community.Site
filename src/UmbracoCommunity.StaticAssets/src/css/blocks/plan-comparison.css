@@ -629,11 +629,18 @@
   }
 }
 
+/* Fewer than four columns share the full width; --narrow keeps them compact and centred */
+.plan-comparison__columns--count-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (--sm) {
   .plan-comparison__columns--count-1 {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 28rem;
-    margin-inline: auto;
+  }
+
+  .plan-comparison__columns--count-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .plan-comparison__columns--count-3 {
@@ -647,6 +654,11 @@
       grid-column: 2 / span 2;
     }
   }
+
+  .plan-comparison__columns--narrow.plan-comparison__columns--count-1 {
+    max-width: 28rem;
+    margin-inline: auto;
+  }
 }
 
 @media (--md) {
@@ -659,24 +671,22 @@
     }
   }
 
-  .plan-comparison__columns--count-2 {
-    grid-template-columns: repeat(2, 1fr);
+  .plan-comparison__columns--narrow.plan-comparison__columns--count-2 {
     max-width: calc((100% - 2rem) / 3 * 2 + 1rem);
     margin-inline: auto;
   }
 }
 
 @media (--lg) {
-  .plan-comparison__columns--count-1 {
+  .plan-comparison__columns--narrow.plan-comparison__columns--count-1 {
     max-width: calc((100% - 3rem) / 4);
   }
 
-  .plan-comparison__columns--count-2 {
+  .plan-comparison__columns--narrow.plan-comparison__columns--count-2 {
     max-width: calc((100% - 3rem) / 2 + 1rem);
   }
 
-  .plan-comparison__columns--count-3 {
-    grid-template-columns: repeat(3, 1fr);
+  .plan-comparison__columns--narrow.plan-comparison__columns--count-3 {
     max-width: calc((100% - 3rem) / 4 * 3 + 2rem);
     margin-inline: auto;
   }

@@ -959,15 +959,24 @@ ol.no-margin p {
 .plan-comparison__columns {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    align-items: start;
 }
 
 .plan-comparison__columns--count-1 {
-    grid-template-columns: minmax(0, 28rem);
-    justify-content: center;
+    grid-template-columns: minmax(0, 1fr);
 }
 
 .plan-comparison__columns--count-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plan-comparison__columns--narrow.plan-comparison__columns--count-1 {
+    grid-template-columns: minmax(0, 28rem);
+    justify-content: center;
+}
+
+.plan-comparison__columns--narrow.plan-comparison__columns--count-2 {
     max-width: 66%;
     margin-inline: auto;
 }
@@ -977,7 +986,84 @@ ol.no-margin p {
 }
 
 .plan-column {
-    padding: 0 20px;
+    position: relative;
+    overflow: hidden;
+    min-width: 0;
+    padding: 16px 20px 20px;
+    background-color: #ffffff;
+    border-radius: 15px;
+    color: #283a97;
+}
+
+.plan-column::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 16px;
+    background-color: var(--column-colour, transparent);
+}
+
+.plan-comparison__most-popular {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 2px 8px;
+    border-radius: 100px;
+    background-color: var(--column-colour, transparent);
+    font-size: 14px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.plan-column.bg-dark .plan-comparison__most-popular {
+    color: #ffffff;
+}
+
+.plan-comparison__title {
+    margin: 40px 0 0;
+    font-size: 24px;
+    font-weight: 400;
+    text-align: center;
+}
+
+.plan-comparison__text {
+    font-size: 16px;
+    text-align: center;
+}
+
+.plan-comparison__price-wrapper {
+    margin-top: 12px;
+    text-align: center;
+}
+
+.plan-comparison__price {
+    font-size: 32px;
+}
+
+.plan-comparison__price-subtitle {
+    font-size: 16px;
+}
+
+.plan-column__includes {
+    margin-top: 24px;
+}
+
+.plan-column__includes > p.header {
+    margin: 0;
+    font-size: 14px;
+    text-transform: uppercase;
+    opacity: 0.5;
+}
+
+.plan-column__includes > ul {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+/* Inline text links follow the text colour on dark blocks, as on the front end */
+:where(.bg-dark) a:not(.btn) {
+    color: inherit;
 }
 
 /* Sessionize blocks */
