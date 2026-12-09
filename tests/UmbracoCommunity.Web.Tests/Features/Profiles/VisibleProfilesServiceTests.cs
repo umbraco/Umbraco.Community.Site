@@ -71,10 +71,13 @@ public class VisibleProfilesServiceTests : IDisposable
     }
 
     private Task SyncFeedAsync(Guid member, params (string Id, double HoursAgo, string Group)[] items) =>
+        SyncFeedAsync(member, [.. items.Select(i => (i.Id, i.HoursAgo, i.Group, true))]);
+
+    private Task SyncFeedAsync(Guid member, params (string Id, double HoursAgo, string Group, bool InFeed)[] items) =>
         new ProfileFeedStore(_database).SyncMemberAsync(
             member,
             [.. items.Select(i => new ProfileFeedItem(
-                member, i.Id, i.Group, ProfileTimeline.IconKey(i.Group), "Title " + i.Id, $"https://{i.Id}.example/post", null, null, Now.AddHours(-i.HoursAgo).UtcDateTime))],
+                member, i.Id, i.Group, ProfileTimeline.IconKey(i.Group), "Title " + i.Id, $"https://{i.Id}.example/post", null, null, Now.AddHours(-i.HoursAgo).UtcDateTime, i.InFeed))],
             removeMissing: true,
             Now.UtcDateTime);
 
@@ -289,6 +292,19 @@ public class VisibleProfilesServiceTests : IDisposable
         await SyncFeedAsync(dee, ("dee-mid", 24, PlatformActivityGroups.Packages));
 
         Assert.Equal(new[] { "Bo", "Dee", "Ada", "Abe", "Cy" }, await DirectoryNamesAsync());
+    }
+
+    [Fact]
+    public async Task Activity_outside_the_feed_moves_a_profile_up_too()
+    {
+        var ada = await AddProfileAsync("ada", "Ada");
+        var bo = await AddProfileAsync("bo", "Bo");
+        var cy = await AddProfileAsync("cy", "Cy");
+        await SyncFeedAsync(ada, ("ada-pr", 24, PlatformActivityGroups.PullRequests, true));
+        await SyncFeedAsync(bo, ("bo-patch", 1, PlatformActivityGroups.Packages, false), ("bo-pr", 48, PlatformActivityGroups.PullRequests, true));
+        await SyncFeedAsync(cy, ("cy-issue", 2, PlatformActivityGroups.Issues, false));
+
+        Assert.Equal(new[] { "Bo", "Cy", "Ada" }, await DirectoryNamesAsync());
     }
 
     [Fact]

@@ -45,8 +45,8 @@
 }
 
 .profile-directory__label {
-  font-weight: var(--font-weight-bold, 700);
   color: var(--color-dark);
+  text-align: center;
 }
 
 .profile-directory__search input[type="search"] {
