@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
@@ -21,6 +22,7 @@ public sealed class ProfileFeedJob(
     IRuntimeState runtimeState,
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
+    IMemoryCache cache,
     ILogger<ProfileFeedJob> logger) : RecurringBackgroundJobBase(RunPeriod)
 {
     /// <summary>How often the feed is filled, and so about how long new activity takes to show in it.</summary>
@@ -64,6 +66,9 @@ public sealed class ProfileFeedJob(
                     logger.LogWarning(ex, "Could not update the activity feed items of {Handle}", profile.Handle);
                 }
             }
+
+            // The directory's order on this server follows straight away; other servers' copies expire on their own.
+            ProfileRecencyService.ClearCache(cache);
 
             logger.LogInformation(
                 "Updated the community activity feed from {Count} profiles: {Added} new items, {Failed} profiles failed.",

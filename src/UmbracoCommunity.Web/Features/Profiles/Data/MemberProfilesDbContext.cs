@@ -142,6 +142,7 @@ public class MemberProfilesDbContext : DbContext
 
             entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
             entity.HasIndex(e => new { e.DateUtc, e.Id });
+            entity.HasIndex(e => new { e.MemberKey, e.Group, e.DateUtc });
         });
 
         modelBuilder.Entity<MemberFeedEntity>(entity =>
