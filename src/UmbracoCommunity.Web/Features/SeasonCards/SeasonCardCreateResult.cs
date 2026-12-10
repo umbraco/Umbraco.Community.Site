@@ -13,8 +13,6 @@ public sealed record SeasonCardCreateResult(SeasonCardEntity? Card, string? Erro
     public const string HiddenProfileError =
         "Your card is drawn from your public profile, and yours is hidden at the moment. Show your profile, then come back for your card.";
 
-    public const string TooSoonError = "You've just made a card. Try again in a bit.";
-
     public const string TryAgainLaterError = "We couldn't draw your card just now. Please try again later.";
 
     /// <summary>How many more cards the member can make this season, after this one. 0 on a failure.</summary>
