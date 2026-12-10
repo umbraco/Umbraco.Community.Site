@@ -1,0 +1,41 @@
+name: Deploy staged artifact to Live
+
+# Deploys an artifact that "Deploy to Cloud (v2 API)" already uploaded (and deployed to stage) to another environment,
+# so Live gets exactly what staging runs, without building again. Use it when the Cloud portal offers no button to move
+# staging to Live. The artifact id is in the stage run's "Prepare Artifact to cloud" log ("Artifact Id: …").
+#
+#   gh workflow run promote-to-live.yml -f artifactId=<id>
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifactId:
+        description: 'Artifact id from the stage deploy run (Prepare Artifact to cloud step)'
+        required: true
+        type: string
+      targetEnvironmentAlias:
+        description: 'Environment alias to deploy to'
+        required: true
+        type: string
+        default: live
+
+permissions:
+  contents: read
+
+# Same group as the push deploy: Umbraco Cloud allows one deployment at a time.
+concurrency:
+  group: deploy-to-umbraco-cloud
+  cancel-in-progress: false
+
+jobs:
+  cloud-deployment:
+    name: "Deploy to Cloud"
+    uses: ./.github/workflows/cloud-deployment.yml
+    with:
+      artifactId: ${{ inputs.artifactId }}
+      targetEnvironmentAlias: ${{ inputs.targetEnvironmentAlias }}
+      noBuildAndRestore: 0
+      skipVersionCheck: 0
+    secrets:
+      projectId: ${{ secrets.PROJECT_ID }}
+      umbracoCloudApiKey: ${{ secrets.UMBRACO_CLOUD_API_KEY }}
