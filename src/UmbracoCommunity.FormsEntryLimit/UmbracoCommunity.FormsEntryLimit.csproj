@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>UmbracoCommunity.FormsEntryLimit</PackageId>
+    <Product>UmbracoCommunity.FormsEntryLimit</Product>
+    <Title>UmbracoCommunity.FormsEntryLimit</Title>
+    <Description>An Umbraco Forms field type that closes a form once it has a set number of entries.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Umbraco.Cms.Web.Website" />
+    <PackageReference Include="Umbraco.Forms.Core" />
+    <PackageReference Include="Umbraco.Forms.Core.Providers" />
+    <PackageReference Include="Umbraco.Forms.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="UmbracoCommunity.FormsEntryLimit.Tests" />
+  </ItemGroup>
+</Project>
