@@ -730,3 +730,16 @@ body:not(.mobile) .nav-header .member-avatar__signout:hover {
   border-radius: 10px;
   opacity: 1;
 }
+/* Flat, solid header on the program page so the sticky filter bar sits right under it */
+body.scroll:not(.mobile):has(dc-sessionize-program) .nav-header .header {
+  padding: 0.5rem 0;
+  background: var(--color-page-surface);
+}
+
+body.scroll:not(.mobile):has(dc-sessionize-program) .nav-header .nav {
+  margin: 0;
+  height: 64px;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+}

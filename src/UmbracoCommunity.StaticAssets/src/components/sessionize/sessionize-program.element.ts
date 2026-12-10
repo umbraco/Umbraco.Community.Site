@@ -13,6 +13,9 @@ import {
 } from "../../services/sessionize.service.js";
 import { DcDialogHandler } from "../dialog/dialog.handler.js";
 import { SessionizeSessionDialogElement } from "./sessionize-session-dialog.element.js";
+import "./program-dropdown.element.js";
+import type { ProgramDropdownChangeDetail } from "./program-dropdown.element.js";
+import { iconCalendar, iconClock } from "../../svg/index.js";
 
 interface CategoryDropdown {
   id: number;
@@ -36,18 +39,18 @@ const DEFAULT_TIMEZONE = "Europe/Copenhagen";
 
 // Available timezones for the dropdown with UTC offsets (ordered low to high)
 const TIMEZONE_OPTIONS = [
-  { value: "America/Los_Angeles", label: "Los Angeles (UTC-7)" },
-  { value: "America/Denver", label: "Denver (UTC-6)" },
-  { value: "America/Chicago", label: "Chicago (UTC-5)" },
-  { value: "America/New_York", label: "New York (UTC-4)" },
-  { value: "UTC", label: "UTC" },
-  { value: "Europe/London", label: "London (UTC+1)" },
-  { value: "Europe/Copenhagen", label: "Copenhagen (UTC+2)" },
-  { value: "Europe/Paris", label: "Paris (UTC+2)" },
-  { value: "Europe/Berlin", label: "Berlin (UTC+2)" },
-  { value: "Asia/Singapore", label: "Singapore (UTC+8)" },
-  { value: "Asia/Tokyo", label: "Tokyo (UTC+9)" },
-  { value: "Australia/Sydney", label: "Sydney (UTC+10)" },
+  { value: "America/Los_Angeles", code: "LAX", city: "Los Angeles", offset: "UTC-7" },
+  { value: "America/Denver", code: "DEN", city: "Denver", offset: "UTC-6" },
+  { value: "America/Chicago", code: "CHI", city: "Chicago", offset: "UTC-5" },
+  { value: "America/New_York", code: "NYC", city: "New York", offset: "UTC-4" },
+  { value: "UTC", code: "UTC", city: "UTC", offset: "UTC" },
+  { value: "Europe/London", code: "LON", city: "London", offset: "UTC+1" },
+  { value: "Europe/Copenhagen", code: "CPH", city: "Copenhagen", offset: "UTC+2" },
+  { value: "Europe/Paris", code: "PAR", city: "Paris", offset: "UTC+2" },
+  { value: "Europe/Berlin", code: "BER", city: "Berlin", offset: "UTC+2" },
+  { value: "Asia/Singapore", code: "SIN", city: "Singapore", offset: "UTC+8" },
+  { value: "Asia/Tokyo", code: "TYO", city: "Tokyo", offset: "UTC+9" },
+  { value: "Australia/Sydney", code: "SYD", city: "Sydney", offset: "UTC+10" },
 ];
 
 @customElement(elementName)
@@ -82,24 +85,32 @@ export class SessionizeProgramElement extends LitElement {
   @state()
   private _statusMessage = "";
 
+  @state()
+  private _sheetOpen = false;
+
   // Cached/computed values - updated in willUpdate when dependencies change
   #filteredSessionsByRoom = new Map<number, SessionizeSession[]>();
   #filteredSessionIds = new Set<string>();
+  #daySessionTotal = 0;
   #activeRooms: SessionizeRoom[] = [];
 
   #dialogHandler = new DcDialogHandler();
 
-  // Sticky bar visibility
-  @state()
-  private _showStickyBar = false;
+  #stuckFrame = 0;
 
-  @state()
-  private _isProgramInView = true;
-
-  #controlsObserver?: IntersectionObserver;
-  #programEndObserver?: IntersectionObserver;
-  #controlsRef?: HTMLElement;
-  #programContainerRef?: HTMLElement;
+  #updateStuck = () => {
+    cancelAnimationFrame(this.#stuckFrame);
+    this.#stuckFrame = requestAnimationFrame(() => {
+      const bar = this.renderRoot.querySelector<HTMLElement>(".filter-bar");
+      if (!bar) return;
+      const header = document.querySelector<HTMLElement>("header.header");
+      const barTop = (header ? header.getBoundingClientRect().bottom : 0) + 8;
+      this.style.setProperty("--program-bar-top", `${Math.max(0, barTop)}px`);
+      this.style.setProperty("--program-rooms-top", `${Math.max(0, barTop) + bar.offsetHeight + 8}px`);
+      const top = parseFloat(getComputedStyle(bar).top) || 0;
+      bar.classList.toggle("is-stuck", bar.getBoundingClientRect().top <= top + 1 && window.scrollY > 0);
+    });
+  };
 
   connectedCallback() {
     super.connectedCallback();
@@ -107,13 +118,16 @@ export class SessionizeProgramElement extends LitElement {
 
     // Listen for browser back/forward navigation
     window.addEventListener("popstate", this.#onPopState);
+    window.addEventListener("scroll", this.#updateStuck, { passive: true });
+    window.addEventListener("resize", this.#updateStuck, { passive: true });
   }
 
   disconnectedCallback() {
     super.disconnectedCallback();
-    this.#controlsObserver?.disconnect();
-    this.#programEndObserver?.disconnect();
     window.removeEventListener("popstate", this.#onPopState);
+    window.removeEventListener("scroll", this.#updateStuck);
+    window.removeEventListener("resize", this.#updateStuck);
+    cancelAnimationFrame(this.#stuckFrame);
   }
 
   #onPopState = () => {
@@ -127,34 +141,8 @@ export class SessionizeProgramElement extends LitElement {
     }
   };
 
-  #setupControlsObserver() {
-    // Don't set up twice
-    if (this.#controlsObserver) return;
-
-    this.#controlsRef = this.renderRoot.querySelector('.program-controls') as HTMLElement;
-    this.#programContainerRef = this.renderRoot.querySelector('.program-container') as HTMLElement;
-
-    if (this.#controlsRef) {
-      this.#controlsObserver = new IntersectionObserver(
-        (entries) => {
-          // Show sticky bar when controls are not visible
-          this._showStickyBar = !entries[0].isIntersecting;
-        },
-        { threshold: 0, rootMargin: '-1px 0px 0px 0px' }
-      );
-      this.#controlsObserver.observe(this.#controlsRef);
-    }
-
-    // Observe when program container goes out of view (scrolled past)
-    if (this.#programContainerRef) {
-      this.#programEndObserver = new IntersectionObserver(
-        (entries) => {
-          this._isProgramInView = entries[0].isIntersecting;
-        },
-        { threshold: 0 }
-      );
-      this.#programEndObserver.observe(this.#programContainerRef);
-    }
+  protected updated(): void {
+    this.#updateStuck();
   }
 
   protected willUpdate(changedProperties: PropertyValues): void {
@@ -166,14 +154,6 @@ export class SessionizeProgramElement extends LitElement {
       changedProperties.has("_freeTicketOnly")
     ) {
       this.#updateFilteredSessions();
-    }
-  }
-
-  protected updated(changedProperties: PropertyValues): void {
-    // Set up observer after loading completes and controls are rendered
-    if (changedProperties.has("_loading") && !this._loading) {
-      // Wait for next frame to ensure DOM is fully rendered
-      requestAnimationFrame(() => this.#setupControlsObserver());
     }
   }
 
@@ -189,11 +169,13 @@ export class SessionizeProgramElement extends LitElement {
     // Build map of filtered sessions by room ID and set of filtered session IDs
     const newMap = new Map<number, SessionizeSession[]>();
     const newIds = new Set<string>();
+    let total = 0;
 
     for (const room of selectedDay.rooms) {
       const sessions: SessionizeSession[] = [];
       for (const slot of selectedDay.timeSlots) {
         const slotRoom = slot.rooms.find((r) => r.id === room.id);
+        if (slotRoom?.session) total++;
         if (slotRoom?.session && this.#sessionMatchesFilter(slotRoom.session)) {
           sessions.push(slotRoom.session);
           newIds.add(slotRoom.session.id);
@@ -201,6 +183,7 @@ export class SessionizeProgramElement extends LitElement {
       }
       newMap.set(room.id, sessions);
     }
+    this.#daySessionTotal = total;
 
     this.#filteredSessionsByRoom = newMap;
     this.#filteredSessionIds = newIds;
@@ -463,6 +446,24 @@ export class SessionizeProgramElement extends LitElement {
     return hasBusiness ? "Business" : "Technical";
   }
 
+  #getSessionTopics(session: SessionizeSession): string[] {
+    const topics = this._categories.find((c) => c.title.toLowerCase() === "tags");
+    if (!topics) return [];
+    const selected = new Set(this._selectedFilters.map((f) => f.id));
+    return topics.items.filter((i) => selected.has(i.id) && session.categoryItems.includes(i.id)).map((i) => i.name);
+  }
+
+  #renderBadges(session: SessionizeSession, audienceLabel: string | null, isFreeTicket: boolean) {
+    const topics = this.#getSessionTopics(session);
+    return html`
+      <div class="session-badges">
+        ${when(audienceLabel, () => html`<span class="audience-badge is-${audienceLabel!.toLowerCase()}">${audienceLabel!.toLowerCase()}</span>`)}
+        ${when(isFreeTicket, () => html`<span class="free-ticket-badge">streamed</span>`)}
+        ${topics.map((t) => html`<span class="topic-badge">${t}</span>`)}
+      </div>
+    `;
+  }
+
   #formatDate(dateString: string): string {
     try {
       const date = new Date(dateString);
@@ -532,28 +533,17 @@ export class SessionizeProgramElement extends LitElement {
     return diffDays;
   }
 
-  #getTimezoneOffsetFromCopenhagen(): number {
-    // Get current time to calculate timezone offsets
-    const now = new Date();
+  #getTimezoneOffsetFromCopenhagen(reference: Date = new Date()): number {
+    const wallClock = (timeZone: string) => {
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit",
+      }).formatToParts(reference);
+      const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+      return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+    };
 
-    // Get time strings in both timezones
-    const copenhagenTime = now.toLocaleString("en-US", { timeZone: DEFAULT_TIMEZONE, hour12: false });
-    const selectedTime = now.toLocaleString("en-US", { timeZone: this._selectedTimezone, hour12: false });
-
-    // Parse to get hours
-    const copenhagenDate = new Date(copenhagenTime);
-    const selectedDate = new Date(selectedTime);
-
-    // Calculate difference in hours
-    const diffMs = selectedDate.getTime() - copenhagenDate.getTime();
-    const diffHours = diffMs / (1000 * 60 * 60);
-
-    return diffHours;
-  }
-
-  #isDistantTimezone(): boolean {
-    const offset = this.#getTimezoneOffsetFromCopenhagen();
-    return Math.abs(offset) > 3;
+    return (wallClock(this._selectedTimezone) - wallClock(DEFAULT_TIMEZONE)) / 3600000;
   }
 
   #formatTime(timeString: string, dateString?: string): string {
@@ -592,196 +582,210 @@ export class SessionizeProgramElement extends LitElement {
     return { time, dayOffset };
   }
 
-  #onTimezoneChange(e: Event) {
-    const select = e.target as HTMLSelectElement;
-    this._selectedTimezone = select.value;
+  #timezoneOption() {
+    return TIMEZONE_OPTIONS.find((tz) => tz.value === this._selectedTimezone);
   }
 
-  #renderTimezoneSelector() {
-    return html`
-      <div class="timezone-selector">
-        <label for="timezone-select">Timezone:</label>
-        <select
-          id="timezone-select"
-          @change=${(e: Event) => {
-            const select = e.target as HTMLSelectElement;
-            this._selectedTimezone = select.value;
-          }}
-          .value=${this._selectedTimezone}
-        >
-          ${TIMEZONE_OPTIONS.map(
-            (tz) => html`
-              <option value=${tz.value} ?selected=${tz.value === this._selectedTimezone}>
-                ${tz.label}
-              </option>
-            `
-          )}
-        </select>
-      </div>
-    `;
+  #hasActiveFilters(): boolean {
+    return this._selectedFilters.length > 0 || this._freeTicketOnly;
   }
 
-  #onDropdownChange(e: Event, dropdown: CategoryDropdown) {
-    const select = e.target as HTMLSelectElement;
-    const itemId = parseInt(select.value, 10);
-
-    if (isNaN(itemId)) return;
-
-    const item = dropdown.items.find((i) => i.id === itemId);
-    if (item) {
-      this.#addFilter(dropdown.id, item.id, item.name, dropdown.title);
-    }
-
-    // Reset dropdown to placeholder
-    select.value = "";
+  #activeFilterCount(): number {
+    return this._selectedFilters.length + (this._freeTicketOnly ? 1 : 0);
   }
 
-  #hasActiveFiltersOrCustomTimezone(): boolean {
-    return this._selectedFilters.length > 0 || this._selectedTimezone !== DEFAULT_TIMEZONE || this._freeTicketOnly;
-  }
-
-  #getSelectedTimezoneLabel(): string {
-    const option = TIMEZONE_OPTIONS.find(tz => tz.value === this._selectedTimezone);
-    return option?.label || this._selectedTimezone;
-  }
-
-  #renderStickyBar() {
-    // Only show if:
-    // - Scrolled past controls AND
-    // - Program is still in view AND
-    // - Has active filters or custom timezone
-    if (!this._showStickyBar || !this._isProgramInView || !this.#hasActiveFiltersOrCustomTimezone()) {
-      return nothing;
-    }
-
-    return html`
-      <div class="sticky-filter-bar">
-        <div class="sticky-bar-content">
-          ${when(
-            this._selectedTimezone !== DEFAULT_TIMEZONE,
-            () => html`
-              <span class="sticky-timezone">
-                <span class="sticky-label">Timezone:</span>
-                ${this.#getSelectedTimezoneLabel()}
-              </span>
-            `
-          )}
-          ${when(
-            this._freeTicketOnly,
-            () => html`
-              <span class="sticky-free-ticket">
-                <span class="free-ticket-badge">Free ticket</span>
-                <button
-                  class="filter-pill-remove"
-                  @click=${() => this.#onFreeTicketToggle()}
-                  aria-label="Remove free ticket filter"
-                >
-                  &times;
-                </button>
-              </span>
-            `
-          )}
-          ${when(
-            this._selectedFilters.length > 0,
-            () => html`
-              <div class="sticky-filters">
-                <span class="sticky-label">Filters:</span>
-                ${this._selectedFilters.map(
-                  (filter) => html`
-                    <span class="filter-pill filter-pill-small">
-                      ${filter.name}
-                      <button
-                        class="filter-pill-remove"
-                        @click=${() => this.#removeFilter(filter.id)}
-                        aria-label="Remove ${filter.name} filter"
-                      >
-                        &times;
-                      </button>
-                    </span>
-                  `
-                )}
-                <button class="clear-filters-btn clear-filters-btn-small" @click=${() => this.#clearAllFilters()}>
-                  Clear all
-                </button>
-              </div>
-            `
-          )}
-        </div>
-      </div>
-    `;
-  }
-
-  #onFreeTicketToggle() {
-    this._freeTicketOnly = !this._freeTicketOnly;
-
+  #announceCount(prefix: string) {
     setTimeout(() => {
-      this._statusMessage = this._freeTicketOnly
-        ? `Showing free ticket sessions only. ${this.#filteredSessionIds.size} sessions shown.`
-        : `Showing all sessions. ${this.#filteredSessionIds.size} sessions shown.`;
+      this._statusMessage = `${prefix} ${this.#filteredSessionIds.size} sessions shown.`;
     }, 0);
   }
 
-  #renderFilters() {
-    if (this._categoryDropdowns.length === 0) return nothing;
+  #onCategoryChange(dropdown: CategoryDropdown, selected: string[]) {
+    const ids = selected.map(Number);
+    const dropdownItemIds = new Set(dropdown.items.map((i) => i.id));
+    const kept = this._selectedFilters.filter((f) => !dropdownItemIds.has(f.id));
+    const added = dropdown.items
+      .filter((i) => ids.includes(i.id))
+      .map((i) => ({ id: i.id, name: i.name, categoryTitle: dropdown.title }));
+    this._selectedFilters = [...kept, ...added];
+    this.#announceCount("Filters updated.");
+  }
 
+  #setStreamed(streamed: boolean) {
+    if (this._freeTicketOnly === streamed) return;
+    this._freeTicketOnly = streamed;
+    this.#announceCount(streamed ? "Showing streamed sessions only." : "Showing all sessions.");
+  }
+
+  #selectedIdsFor(dropdown: CategoryDropdown): string[] {
+    const ids = new Set(dropdown.items.map((i) => i.id));
+    return this._selectedFilters.filter((f) => ids.has(f.id)).map((f) => String(f.id));
+  }
+
+  #isSingleSelect(dropdown: CategoryDropdown): boolean {
+    return dropdown.title === "Audience";
+  }
+
+  #dropdownTriggerText(dropdown: CategoryDropdown): string {
+    const selected = this.#selectedIdsFor(dropdown);
+    if (this.#isSingleSelect(dropdown)) {
+      const item = dropdown.items.find((i) => String(i.id) === selected[0]);
+      return `${dropdown.title}: ${item?.name ?? "All"}`;
+    }
+    return dropdown.title === "Topic" ? "Topics" : dropdown.title;
+  }
+
+  #renderCategoryDropdown(dropdown: CategoryDropdown, inline = false) {
+    const single = this.#isSingleSelect(dropdown);
+    const heading = single ? dropdown.title : dropdown.title === "Topic" ? "Topics" : dropdown.title;
     return html`
-      <div class="session-filters">
-        <div class="filter-controls">
-          <span class="filter-label">Filter by:</span>
-          <div class="filter-dropdowns">
-            ${this._categoryDropdowns.map(
-              (dropdown) => html`
-                <select
-                  class="filter-dropdown"
-                  @change=${(e: Event) => this.#onDropdownChange(e, dropdown)}
-                  aria-label="Filter by ${dropdown.title}"
-                >
-                  <option value="">Select ${dropdown.title}...</option>
-                  ${dropdown.items
-                    .filter((item) => !this._selectedFilters.some((f) => f.id === item.id))
-                    .map(
-                      (item) => html`
-                        <option value=${item.id}>${item.name}</option>
-                      `
-                    )}
-                </select>
-              `
+      <dc-program-dropdown
+        heading=${heading}
+        trigger-text=${this.#dropdownTriggerText(dropdown)}
+        all-label=${single ? `All ${dropdown.title.toLowerCase()}s` : ""}
+        clear-label=${`Clear ${heading.toLowerCase()}`}
+        ?multiple=${!single}
+        ?inline=${inline}
+        .options=${dropdown.items.map((i) => ({ value: String(i.id), label: i.name }))}
+        .selected=${this.#selectedIdsFor(dropdown)}
+        @dropdown-change=${(e: CustomEvent<ProgramDropdownChangeDetail>) =>
+          this.#onCategoryChange(dropdown, e.detail.selected)}
+      ></dc-program-dropdown>
+    `;
+  }
+
+  #renderDayDropdown(inline = false) {
+    if (this._schedule.length <= 1) return nothing;
+    const day = this._schedule[this._selectedDayIndex];
+    return html`
+      <dc-program-dropdown
+        heading="Day"
+        trigger-text=${day ? this.#formatDate(day.date) : "Day"}
+        ?inline=${inline}
+        active
+        .options=${this._schedule.map((d, i) => ({ value: String(i), label: this.#formatDate(d.date) }))}
+        .selected=${[String(this._selectedDayIndex)]}
+        @dropdown-change=${(e: CustomEvent<ProgramDropdownChangeDetail>) => {
+          const next = e.detail.selected[0];
+          if (next !== undefined) this.#selectDay(Number(next));
+        }}
+      >
+        <span slot="icon" class="ico">${iconCalendar}</span>
+      </dc-program-dropdown>
+    `;
+  }
+
+  #renderTimezoneDropdown(inline = false) {
+    const tz = this.#timezoneOption();
+    return html`
+      <dc-program-dropdown
+        heading="Timezone"
+        align="end"
+        trigger-text=${tz ? `${tz.code} · ${tz.offset}` : this._selectedTimezone}
+        ?inline=${inline}
+        .options=${TIMEZONE_OPTIONS.map((o) => ({
+          value: o.value,
+          label: o.city,
+          prefix: o.code,
+          suffix: o.offset,
+        }))}
+        .selected=${[this._selectedTimezone]}
+        @dropdown-change=${(e: CustomEvent<ProgramDropdownChangeDetail>) => {
+          const next = e.detail.selected[0];
+          if (next) this._selectedTimezone = next;
+        }}
+      >
+        <span slot="icon" class="ico">${iconClock}</span>
+      </dc-program-dropdown>
+    `;
+  }
+
+  #renderStreamedToggle() {
+    return html`
+      <div class="segmented" role="group" aria-label="Attendance">
+        <button
+          type="button"
+          class=${this._freeTicketOnly ? "" : "is-on"}
+          aria-pressed=${!this._freeTicketOnly}
+          @click=${() => this.#setStreamed(false)}
+        >In person</button>
+        <button
+          type="button"
+          class=${this._freeTicketOnly ? "is-on" : ""}
+          aria-pressed=${this._freeTicketOnly}
+          @click=${() => this.#setStreamed(true)}
+        >Streamed</button>
+      </div>
+    `;
+  }
+
+  #renderCounter() {
+    return html`<span class="session-count">${this.#filteredSessionIds.size} of ${this.#daySessionTotal} sessions</span>`;
+  }
+
+  #renderFilterBar() {
+    const active = this.#hasActiveFilters();
+    const activeCount = this.#activeFilterCount();
+    return html`
+      <div class="filter-bar" role="group" aria-label="Program filters">
+        <div class="bar-row">
+          ${this.#renderDayDropdown()}
+          <span class="bar-desktop">
+            ${this.#renderStreamedToggle()}
+            <span class="bar-label">Filter:</span>
+            ${this._categoryDropdowns.map((d) => this.#renderCategoryDropdown(d))}
+            ${when(
+              active,
+              () => html`<button type="button" class="clear-link" @click=${() => this.#clearAllFilters()}>Clear filters</button>`
             )}
-          </div>
-          <label class="free-ticket-toggle">
-            <input
-              type="checkbox"
-              .checked=${this._freeTicketOnly}
-              @change=${() => this.#onFreeTicketToggle()}
-            />
-            <span class="free-ticket-label">Free ticket sessions only</span>
-          </label>
+          </span>
+          <button
+            type="button"
+            class="filters-button"
+            aria-haspopup="dialog"
+            @click=${() => (this._sheetOpen = true)}
+          >
+            Filters${activeCount > 0 ? html` <span class="badge">${activeCount}</span>` : nothing}
+          </button>
+          <span class="bar-end">
+            ${this.#renderCounter()}
+            <span class="bar-desktop">${this.#renderTimezoneDropdown()}</span>
+          </span>
         </div>
-        ${when(
-          this._selectedFilters.length > 0,
-          () => html`
-            <div class="selected-filters">
-              <span class="active-filters-label">Active filters:</span>
-              ${this._selectedFilters.map(
-                (filter) => html`
-                  <span class="filter-pill">
-                    ${filter.name}
-                    <button
-                      class="filter-pill-remove"
-                      @click=${() => this.#removeFilter(filter.id)}
-                      aria-label="Remove ${filter.name} filter"
-                    >
-                      &times;
-                    </button>
-                  </span>
-                `
-              )}
-              <button class="clear-filters-btn" @click=${() => this.#clearAllFilters()}>
-                Clear all
-              </button>
-            </div>
-          `
-        )}
+      </div>
+      ${this._sheetOpen ? this.#renderFilterSheet() : nothing}
+    `;
+  }
+
+  #onSheetKeydown(e: KeyboardEvent) {
+    if (e.key === "Escape") this._sheetOpen = false;
+  }
+
+  #renderFilterSheet() {
+    return html`
+      <div class="sheet-backdrop" @click=${() => (this._sheetOpen = false)}></div>
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Filter the program"
+        @keydown=${(e: KeyboardEvent) => this.#onSheetKeydown(e)}
+      >
+        <div class="sheet-head">
+          <h2>Filters</h2>
+          <button type="button" class="sheet-close" aria-label="Close filters" @click=${() => (this._sheetOpen = false)}>&times;</button>
+        </div>
+        <div class="sheet-body">
+          ${this.#renderStreamedToggle()}
+          ${this._categoryDropdowns.map((d) => this.#renderCategoryDropdown(d, true))}
+          ${this.#renderTimezoneDropdown(true)}
+        </div>
+        <div class="sheet-foot">
+          <button type="button" class="clear-link" ?disabled=${!this.#hasActiveFilters()} @click=${() => this.#clearAllFilters()}>Clear all</button>
+          <button type="button" class="sheet-done" @click=${() => (this._sheetOpen = false)}>
+            Show ${this.#filteredSessionIds.size} sessions
+          </button>
+        </div>
       </div>
     `;
   }
@@ -928,7 +932,9 @@ export class SessionizeProgramElement extends LitElement {
       if (session.endsAt) {
         const date = this.#parseDateTime(session.endsAt);
         if (date) {
-          const hours = this.#getHoursInTimezone(date);
+          let hours = this.#getHoursInTimezone(date);
+          const start = session.startsAt ? this.#parseDateTime(session.startsAt) : null;
+          if (start && hours <= this.#getHoursInTimezone(start)) hours += 24;
           maxTime = Math.max(maxTime, hours);
         }
       }
@@ -970,7 +976,8 @@ export class SessionizeProgramElement extends LitElement {
     }
 
     const sessionStartHours = this.#getHoursInTimezone(startDate);
-    const sessionEndHours = this.#getHoursInTimezone(endDate);
+    let sessionEndHours = this.#getHoursInTimezone(endDate);
+    if (sessionEndHours <= sessionStartHours) sessionEndHours += 24;
 
     // Calculate pixel position by summing up heights for each hour
     let topPixels = 0;
@@ -1033,19 +1040,19 @@ export class SessionizeProgramElement extends LitElement {
     }
 
     const { startHour, endHour } = this.#getTimeRange(selectedDay);
-    const isDistant = this.#isDistantTimezone();
-
-    // Use uniform height for distant timezones, variable for local
     const hourHeight = 260; // pixels per hour
-    const earlyHourHeight = isDistant ? hourHeight : 90; // half-height for hours before 9am (Copenhagen time only)
-    const earlyHourCutoff = 9;
+    const earlyHourHeight = 110;
+    const offset = Math.floor(this.#getTimezoneOffsetFromCopenhagen(new Date(`${selectedDay.date.split("T")[0]}T12:00:00Z`)));
+    const earlyHourCutoff = 9 + offset;
+    const lateHourCutoff = 18 + offset;
+    const isQuietHour = (h: number) => (((h - earlyHourCutoff) % 24) + 24) % 24 >= lateHourCutoff - earlyHourCutoff;
 
     // Generate hour markers with their heights
     const hours: { hour: number; height: number }[] = [];
     let totalHeight = 0;
 
     for (let h = startHour; h <= endHour; h++) {
-      const height = (h < earlyHourCutoff && !isDistant) ? earlyHourHeight : hourHeight;
+      const height = isQuietHour(h) ? earlyHourHeight : hourHeight;
       hours.push({ hour: h, height });
       totalHeight += height;
     }
@@ -1066,7 +1073,7 @@ export class SessionizeProgramElement extends LitElement {
               ({ hour, height }) => {
                 const displayHour = hour >= 24 ? hour - 24 : (hour < 0 ? hour + 24 : hour);
                 return html`
-                  <div class="timeline-hour ${(hour < earlyHourCutoff && !isDistant) ? "early-hour" : ""}" style="height: ${height}px;">
+                  <div class="timeline-hour ${isQuietHour(hour) ? "early-hour" : ""}" style="height: ${height}px;">
                     <span class="timeline-hour-label">${displayHour.toString().padStart(2, "0")}:00</span>
                   </div>
                 `;
@@ -1092,7 +1099,7 @@ export class SessionizeProgramElement extends LitElement {
 
     return html`
       <div class="timeline-room-column">
-        ${sessions.map((session) => {
+        ${sessions.map((session, index) => {
           const position = this.#getSessionPositionVariable(session, startHour, hours, totalHeight);
           if (!position) return nothing;
 
@@ -1115,10 +1122,33 @@ export class SessionizeProgramElement extends LitElement {
           const audienceLabel = isBreakOrActivity ? null : this.#getSessionAudienceLabel(session);
           const isFreeTicket = !isBreakOrActivity && this.#isAvailableWithFreeTicket(session);
 
+          let top = position.top;
+          let height = position.height;
+          const isShort = (s: SessionizeSession | undefined) => {
+            const a = s?.startsAt ? this.#parseDateTime(s.startsAt) : null;
+            const b = s?.endsAt ? this.#parseDateTime(s.endsAt) : null;
+            return !!a && !!b && b.getTime() - a.getTime() <= 30 * 60 * 1000;
+          };
+          const previous = sessions[index - 1];
+          const next = sessions[index + 1];
+          if (isShortSession && previous && isShort(previous)) {
+            const p = this.#getSessionPositionVariable(previous, startHour, hours, totalHeight);
+            const gap = p ? position.top - (p.top + p.height) : 0;
+            if (gap > 0 && gap < position.height * 0.35) {
+              top -= gap * 0.2;
+              height += gap * 0.2;
+            }
+          }
+          if (isShortSession && next && isShort(next)) {
+            const n = this.#getSessionPositionVariable(next, startHour, hours, totalHeight);
+            const gap = n ? n.top - (position.top + position.height) : 0;
+            if (gap > 0 && gap < position.height * 0.35) height += gap * 0.2;
+          }
+
           return html`
             <div
               class="timeline-session ${isBreakOrActivity ? "service-session" : ""} ${isShortBreak ? "short-break" : ""} ${isShortSession ? "short-session" : ""} ${isFreeTicket ? "free-ticket" : ""}"
-              style="top: ${position.top}%; height: ${position.height}%;"
+              style="top: ${top}%; height: ${height}%;"
               @click=${() => this.#openSessionDialog(session)}
               role="button"
               tabindex="0"
@@ -1132,23 +1162,15 @@ export class SessionizeProgramElement extends LitElement {
               ${isShortBreak
                 ? html`<span class="session-title-inline" title=${session.title}>${session.title}</span><span class="session-time-inline">${startTime} - ${endTime}</span>`
                 : html`
+                    ${when(isBreakOrActivity, () => html`<span class="session-kind">Activity</span>`)}
                     <h4 class="session-title" title=${session.title}>${session.title}</h4>
                     ${when(
                       speakerNames,
                       () => html`<p class="session-speakers" title=${speakerNames}>${speakerNames}</p>`
                     )}
                     <div class="session-footer">
-                      <p class="session-time">${startTime} - ${endTime}</p>
-                      <div class="session-badges">
-                        ${when(
-                          isFreeTicket,
-                          () => html`<span class="free-ticket-badge">free ticket</span>`
-                        )}
-                        ${when(
-                          audienceLabel,
-                          () => html`<span class="audience-badge">${audienceLabel!.toLowerCase()}</span>`
-                        )}
-                      </div>
+                      <p class="session-time">${durationMinutes ? `${durationMinutes} min` : `${startTime} - ${endTime}`}</p>
+                      ${this.#renderBadges(session, audienceLabel, isFreeTicket)}
                     </div>
                   `
               }
@@ -1214,16 +1236,7 @@ export class SessionizeProgramElement extends LitElement {
                               </p>
                             `
                           )}
-                          <div class="session-badges">
-                            ${when(
-                              isFreeTicket,
-                              () => html`<span class="free-ticket-badge">free ticket</span>`
-                            )}
-                            ${when(
-                              audienceLabel,
-                              () => html`<span class="audience-badge">${audienceLabel!.toLowerCase()}</span>`
-                            )}
-                          </div>
+                          ${this.#renderBadges(room.session!, audienceLabel, isFreeTicket)}
                         </div>
                       </div>
                     `;
@@ -1257,12 +1270,8 @@ export class SessionizeProgramElement extends LitElement {
           : !this._schedule.length
             ? html`<div class="empty-state">No program available.</div>`
             : html`
-                ${this.#renderStickyBar()}
                 <div class="program-container">
-                  <div class="program-controls">
-                    ${this.#renderFilters()}
-                    ${this.#renderTimezoneSelector()}
-                  </div>
+                  ${this.#renderFilterBar()}
                   ${this.#renderTabs()}
                   <div class="schedule-desktop">${this.#renderScheduleGrid()}</div>
                   <div class="schedule-mobile-view">${this.#renderMobileSchedule()}</div>
@@ -1293,458 +1302,286 @@ export class SessionizeProgramElement extends LitElement {
       margin-top: var(--unit-md, 2rem);
     }
 
-    /* Sticky filter bar - matches header's centering and sizing behavior */
-    .sticky-filter-bar {
-      position: fixed;
-      top: 125px; /* Below the main header */
-      left: 86px; /* Match header's 86px margin */
-      right: 86px;
-      margin-left: auto;
-      margin-right: auto;
-      max-width: 1360px; /* Match the actual header nav bar width */
-      z-index: 50; /* Below header (z-index 2) but above content */
-      background: linear-gradient(to right, var(--color-blue, #3544b1), var(--color-blue-dark, #2a3690));
-      color: var(--color-white, #fff);
-      box-shadow: 0 4px 12px rgba(53, 68, 177, 0.3);
-      padding: var(--unit-xs, 0.5rem) var(--unit, 1rem);
-      border-radius: var(--border-radius-xl);
-      animation: slideDown 0.25s ease-out forwards;
-    }
-
-    @keyframes slideDown {
-      from {
-        transform: translateY(-20px);
-        opacity: 0;
-      }
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
-    .sticky-bar-content {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--unit-sm, 0.75rem);
-      max-width: 1400px;
-      margin: 0 auto;
-    }
-
-    .sticky-bar-content::before {
-      content: "Program";
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      opacity: 0.8;
-      padding-right: var(--unit-xs, 0.5rem);
-      border-right: 1px solid rgba(255, 255, 255, 0.3);
-      margin-right: var(--unit-xs, 0.5rem);
-    }
-
-    .sticky-timezone {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      font-size: 0.85rem;
-      color: var(--color-white, #fff);
-      padding: 0.25rem 0.5rem;
-      background: rgba(255, 255, 255, 0.15);
-      border-radius: var(--border-radius, 6px);
-    }
-
-    .sticky-filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--unit-xs, 0.5rem);
-    }
-
-    .sticky-label {
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.85);
-    }
-
-    .sticky-filter-bar .filter-pill {
-      background: rgba(255, 255, 255, 0.2);
-      color: var(--color-white, #fff);
-    }
-
-    .sticky-filter-bar .filter-pill-remove {
-      background: rgba(255, 255, 255, 0.2);
-    }
-
-    .sticky-filter-bar .filter-pill-remove:hover {
-      background: rgba(255, 255, 255, 0.4);
-    }
-
-    .filter-pill-small {
-      padding: 0.25rem 0.4rem 0.25rem 0.6rem;
-      font-size: 0.8rem;
-    }
-
-    .filter-pill-small .filter-pill-remove {
-      width: 1.1rem;
-      height: 1.1rem;
-      font-size: 0.9rem;
-    }
-
-    .sticky-filter-bar .clear-filters-btn {
-      background: transparent;
-      border-color: rgba(255, 255, 255, 0.5);
-      color: var(--color-white, #fff);
-    }
-
-    .sticky-filter-bar .clear-filters-btn:hover {
-      background: rgba(255, 255, 255, 0.15);
-      border-color: var(--color-white, #fff);
-      color: var(--color-white, #fff);
-    }
-
-    .clear-filters-btn-small {
-      padding: 0.25rem 0.5rem;
-      font-size: 0.8rem;
-    }
-
-    /* --xl breakpoint (1408px+): match underlying content width */
-    @media (min-width: 1408px) {
-      .sticky-filter-bar {
-        left: 0;
-        right: 0;
-        max-width: 1322px;
-        margin-left: auto;
-        margin-right: auto;
-      }
-    }
-
-    /* --lg breakpoint (1216px - 1407px): match header's margin behavior */
-    @media (min-width: 1216px) and (max-width: 1407px) {
-      .sticky-filter-bar {
-        left: 2rem;
-        right: 2rem;
-      }
-    }
-
-    /* --md breakpoint (1024px - 1215px): tablet screens */
-    @media (min-width: 1024px) and (max-width: 1215px) {
-      .sticky-filter-bar {
-        top: 115px;
-        left: 2rem;
-        right: 2rem;
-      }
-    }
-
-    /* --sm breakpoint (768px - 1023px): small tablets */
-    @media (min-width: 768px) and (max-width: 1023px) {
-      .sticky-filter-bar {
-        top: 65px;
-        left: 2rem;
-        right: 2rem;
-      }
-    }
-
-    /* Below --sm (< 768px): mobile screens */
-    @media (max-width: 767px) {
-      .sticky-filter-bar {
-        top: 80px;
-        left: 1rem;
-        right: 1rem;
-        padding: var(--unit-xs, 0.5rem) var(--unit, 1rem);
-      }
-
-      .sticky-bar-content {
-        gap: var(--unit-xs, 0.5rem);
-      }
-
-      .sticky-bar-content::before {
-        font-size: 0.65rem;
-        padding-right: 0.35rem;
-        margin-right: 0.35rem;
-      }
-
-      .sticky-timezone {
-        font-size: 0.75rem;
-        padding: 0.2rem 0.4rem;
-      }
-
-      .sticky-label {
-        font-size: 0.7rem;
-      }
-
-      .filter-pill-small {
-        padding: 0.2rem 0.35rem 0.2rem 0.5rem;
-        font-size: 0.75rem;
-      }
-
-      .filter-pill-small .filter-pill-remove {
-        width: 1rem;
-        height: 1rem;
-        font-size: 0.8rem;
-      }
-
-      .clear-filters-btn-small {
-        padding: 0.2rem 0.4rem;
-        font-size: 0.75rem;
-      }
-    }
-
-    /* Controls container (filters + timezone) */
-    .program-controls {
-      display: flex;
-      flex-direction: column;
-      gap: var(--unit, 1rem);
-      margin-bottom: var(--unit, 1rem);
-    }
-
-    @media (min-width: 768px) {
-      .program-controls {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--unit-md, 1.5rem);
-      }
-    }
-
-    /* Session filters */
-    .session-filters {
-      display: flex;
-      flex-direction: column;
-      gap: var(--unit-sm, 0.75rem);
-    }
-
-    .filter-controls {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--unit-xs, 0.5rem);
-    }
-
-    .filter-label {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--color-dark, #1b264f);
-      white-space: nowrap;
-    }
-
-    .filter-dropdowns {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--unit-xs, 0.5rem);
-    }
-
-    .filter-dropdown {
-      padding: var(--unit-xs, 0.5rem) var(--unit-sm, 0.75rem);
-      font-size: 0.9rem;
-      border: 1px solid var(--color-grey, #d1d5db);
-      border-radius: var(--border-radius, 6px);
-      background: var(--color-white, #fff);
-      color: var(--color-dark, #1b264f);
-      cursor: pointer;
-      min-width: 140px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .filter-dropdown:hover {
-      border-color: var(--color-blue, #3544b1);
-    }
-
-    .filter-dropdown:focus {
-      outline: none;
-      border-color: var(--color-blue, #3544b1);
-      box-shadow: 0 0 0 3px rgba(53, 68, 177, 0.15);
-    }
-
-    .free-ticket-toggle {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      cursor: pointer;
-      padding: var(--unit-xs, 0.5rem) var(--unit-sm, 0.75rem);
-      border: 1px solid var(--color-grey, #d1d5db);
-      border-radius: var(--border-radius, 6px);
-      background: var(--color-white, #fff);
-      font-size: 0.9rem;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-      white-space: nowrap;
-    }
-
-    .free-ticket-toggle:hover {
-      border-color: var(--color-green, #2bc47a);
-    }
-
-    .free-ticket-toggle:has(input:checked) {
-      border-color: var(--color-green, #2bc47a);
-      background: color-mix(in srgb, var(--color-green, #2bc47a) 8%, var(--color-white, #fff));
-    }
-
-    .free-ticket-toggle input {
-      accent-color: var(--color-green, #2bc47a);
-      cursor: pointer;
-      margin: 0;
-    }
-
-    .free-ticket-label {
-      color: var(--color-dark, #1b264f);
-      font-weight: 500;
-    }
-
-    .sticky-free-ticket {
-      display: flex;
-      align-items: center;
-      gap: 0.25rem;
-      background: var(--color-green, #2bc47a);
-      border-radius: var(--border-radius-xl, 22px);
-      padding: 0.15rem 0.4rem 0.15rem 0.5rem;
-    }
-
-    .sticky-free-ticket .free-ticket-badge {
-      font-size: 0.75rem;
-      padding: 0;
-      background: none;
-    }
-
-    .sticky-free-ticket .filter-pill-remove {
-      color: var(--color-white, #fff);
-      opacity: 0.8;
-    }
-
-    .sticky-free-ticket .filter-pill-remove:hover {
-      opacity: 1;
-    }
-
-    .selected-filters {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--unit-xs, 0.5rem);
-    }
-
-    .active-filters-label {
-      font-size: 0.85rem;
-      font-weight: 500;
-      color: var(--color-grey-dark, #6b7280);
-      white-space: nowrap;
-    }
-
-    .filter-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35rem;
-      padding: 0.35rem 0.5rem 0.35rem 0.75rem;
-      background: var(--color-blue, #3544b1);
-      color: var(--color-white, #fff);
-      border-radius: var(--border-radius-lg, 20px);
-      font-size: 0.85rem;
-      font-weight: 500;
-    }
-
-    .filter-pill-remove {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 1.25rem;
-      height: 1.25rem;
-      padding: 0;
-      background: rgba(255, 255, 255, 0.2);
-      border: none;
-      border-radius: 50%;
-      color: var(--color-white, #fff);
-      font-size: 1rem;
-      line-height: 1;
-      cursor: pointer;
-      transition: background-color 0.2s ease;
-    }
-
-    .filter-pill-remove:hover {
-      background: rgba(255, 255, 255, 0.35);
-    }
-
-    .clear-filters-btn {
-      padding: 0.35rem 0.75rem;
-      font-size: 0.85rem;
-      font-weight: 500;
-      border: 1px solid var(--color-grey, #d1d5db);
-      border-radius: var(--border-radius, 6px);
-      background: var(--color-white, #fff);
-      color: var(--color-grey-dark, #6b7280);
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .clear-filters-btn:hover {
-      border-color: var(--color-red, #dc2626);
-      color: var(--color-red, #dc2626);
-    }
-
-    /* Timezone selector */
-    .timezone-selector {
-      display: flex;
-      align-items: center;
-      gap: var(--unit-xs, 0.5rem);
-      flex-shrink: 0;
-    }
-
-    .timezone-selector label {
-      font-size: 0.9rem;
-      font-weight: 500;
-      color: var(--color-dark, #1b264f);
-      white-space: nowrap;
-    }
-
-    .timezone-selector select {
-      padding: var(--unit-xs, 0.5rem) var(--unit-sm, 0.75rem);
-      font-size: 0.9rem;
-      border: 1px solid var(--color-grey, #d1d5db);
-      border-radius: var(--border-radius, 6px);
-      background: var(--color-white, #fff);
-      color: var(--color-dark, #1b264f);
-      cursor: pointer;
-      min-width: 180px;
-      transition: border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-
-    .timezone-selector select:hover {
-      border-color: var(--color-blue, #3544b1);
-    }
-
-    .timezone-selector select:focus {
-      outline: none;
-      border-color: var(--color-blue, #3544b1);
-      box-shadow: 0 0 0 3px rgba(53, 68, 177, 0.15);
-    }
-
-    /* Tabs */
+    /* Tabs (scroll away) */
     .program-tabs {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
       gap: var(--unit-xs, 0.5rem);
-      padding-bottom: var(--unit-xs, 0.5rem);
+      justify-content: center;
       margin-bottom: var(--unit-md, 1.5rem);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .program-tabs::-webkit-scrollbar {
+      display: none;
     }
 
     .program-tab {
-      padding: var(--unit-sm, 0.75rem) var(--unit-md, 1.5rem);
-      background: var(--color-grey-light, #f5f5f5);
-      border: none;
-      border-radius: var(--border-radius-lg, 8px);
+      flex: 0 0 auto;
+      padding: 0.6rem 1.75rem;
+      background: rgba(40, 58, 151, 0.08);
+      border: 0;
+      border-radius: var(--radius-pill, 999px);
       cursor: pointer;
-      font-size: 1rem;
+      font: inherit;
+      font-size: 1.05rem;
       font-weight: 500;
       white-space: nowrap;
-      transition: background-color 0.2s ease, color 0.2s ease;
       color: var(--color-dark, #1b264f);
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
 
     .program-tab:hover {
-      background: var(--color-grey, #e5e7eb);
+      background: rgba(40, 58, 151, 0.16);
     }
 
     .program-tab.active {
-      background: var(--color-blue, #3544b1);
+      font-weight: 600;
+      background: var(--color-blue, #283a97);
       color: var(--color-white, #fff);
+    }
+
+    .program-tab:focus-visible {
+      outline: 2px solid var(--color-pink, #f5c1bc);
+      outline-offset: 2px;
+    }
+
+    /* Sticky filter bar */
+    .filter-bar {
+      position: sticky;
+      top: var(--program-bar-top, 5rem);
+      z-index: 40;
+      margin-bottom: var(--unit-md, 1.5rem);
+      padding: 0.6rem 1rem;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill, 999px);
+      --bar-fg: var(--color-white, #fff);
+      --bar-bg: var(--program-bar-bg, var(--color-blue, #3544b1));
+      background: var(--bar-bg);
+      color: var(--bar-fg);
+      transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .filter-bar.is-stuck {
+      border-color: transparent;
+      box-shadow: 0 6px 20px rgba(10, 20, 60, 0.25);
+    }
+
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .bar-desktop {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .bar-end {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-left: auto;
+    }
+
+    .bar-label {
+      font-size: 0.9rem;
+      opacity: 0.8;
+    }
+
+    .session-count {
+      font-size: 0.85rem;
+      white-space: nowrap;
+      opacity: 0.9;
+    }
+
+    .ico svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      display: block;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 0.2rem;
+      border: 1px solid color-mix(in srgb, var(--bar-fg, currentColor) 35%, transparent);
+      border-radius: var(--radius-pill, 999px);
+    }
+
+    .segmented button {
+      padding: 0.35rem 0.9rem;
+      border: 0;
+      border-radius: var(--radius-pill, 999px);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .segmented button.is-on {
+      background: var(--bar-fg, var(--color-white, #fff));
+      color: var(--bar-bg, var(--color-dark, #1b264f));
+    }
+
+    .segmented button:focus-visible,
+    .clear-link:focus-visible,
+    .filters-button:focus-visible,
+    .sheet-close:focus-visible,
+    .sheet-done:focus-visible {
+      outline: 2px solid var(--color-pink, #f5c1bc);
+      outline-offset: 2px;
+    }
+
+    .clear-link {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .clear-link:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .filters-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      min-height: 2.5rem;
+      padding: 0.4rem 0.9rem;
+      border: 1px solid color-mix(in srgb, var(--bar-fg, currentColor) 35%, transparent);
+      border-radius: var(--radius-pill, 999px);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      padding: 0 0.3rem;
+      border-radius: var(--radius-pill, 999px);
+      background: var(--color-pink, #f5c1bc);
+      color: var(--color-blue, #283a97);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    /* Mobile filter sheet */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(10, 20, 60, 0.5);
+    }
+
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 91;
+      display: flex;
+      flex-direction: column;
+      max-height: 85dvh;
+      border-radius: var(--radius-card, 20px) var(--radius-card, 20px) 0 0;
+      background: var(--color-white, #fff);
+      color: var(--color-dark, #1b264f);
+    }
+
+    .sheet-head,
+    .sheet-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+    }
+
+    .sheet-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+
+    .sheet-close {
+      width: 2.5rem;
+      height: 2.5rem;
+      border: 0;
+      background: none;
+      color: inherit;
+      font-size: 1.75rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .sheet-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding: 0 1.25rem 1rem;
+      overflow-y: auto;
+    }
+
+    .sheet-body .segmented {
+      align-self: flex-start;
+      border-color: rgba(27, 38, 79, 0.25);
+    }
+
+    .sheet-body .segmented button.is-on {
+      background: var(--color-dark, #1b264f);
+      color: var(--color-white, #fff);
+    }
+
+    .sheet-foot {
+      border-top: 1px solid rgba(27, 38, 79, 0.12);
+    }
+
+    .sheet-done {
+      padding: 0.7rem 1.4rem;
+      border: 0;
+      border-radius: var(--radius-pill, 999px);
+      background: var(--color-dark, #1b264f);
+      color: var(--color-white, #fff);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @media (min-width: 1024px) {
+      .bar-desktop {
+        display: inline-flex;
+      }
+
+      .filters-button {
+        display: none;
+      }
+    }
+
+    @media (max-width: 1023px) {
+      .filter-bar {
+        top: var(--program-bar-top-mobile, 4rem);
+        border-radius: var(--radius-card, 20px);
+      }
+
+      .program-tab {
+        font-size: 1rem;
+        padding: var(--unit-xs, 0.5rem) var(--unit-sm, 1rem);
+      }
     }
 
     /* Desktop Grid */
@@ -1766,7 +1603,7 @@ export class SessionizeProgramElement extends LitElement {
     .schedule-timeline {
       border: 1px solid var(--color-grey-light, #e5e7eb);
       border-radius: var(--border-radius-lg, 8px);
-      overflow: hidden;
+      overflow: clip;
       background: var(--color-white, #fff);
     }
 
@@ -1775,7 +1612,7 @@ export class SessionizeProgramElement extends LitElement {
       background: var(--color-blue, #3544b1);
       color: var(--color-white, #fff);
       position: sticky;
-      top: 0;
+      top: var(--program-rooms-top, 0);
       z-index: 10;
     }
 
@@ -1861,10 +1698,9 @@ export class SessionizeProgramElement extends LitElement {
       right: 4px;
       min-height: 100px;
       padding: 0.5rem;
-      background: var(--color-white, #fff);
-      border: 1px solid var(--color-blue, #3544b1);
-      border-left: 4px solid var(--color-blue, #3544b1);
-      border-radius: var(--border-radius, 6px);
+      background: var(--program-card-bg, #f7bdbb);
+      border: 1px solid transparent;
+      border-radius: 12px;
       cursor: pointer;
       overflow: hidden;
       transition: box-shadow 0.2s ease, transform 0.1s ease;
@@ -1880,14 +1716,23 @@ export class SessionizeProgramElement extends LitElement {
     }
 
     .timeline-session.service-session {
-      background: var(--color-grey-light, #f9f9f9);
-      border-color: var(--color-grey, #d1d5db);
-      border-left-color: var(--color-grey, #d1d5db);
+      background: var(--program-activity-bg, #fdeceb);
+      border-color: #f7bdbb;
+    }
+
+    .session-kind {
+      display: block;
+      margin-bottom: 0.15rem;
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--color-dark, #1b264f);
     }
 
     .timeline-session.short-session {
-      min-height: 95px;
-      padding: 0.25rem 0.5rem;
+      min-height: 0;
+      padding: 0.25rem 0.5rem 0.2rem;
     }
 
     .timeline-session.short-session .session-title {
@@ -1895,9 +1740,45 @@ export class SessionizeProgramElement extends LitElement {
       margin-bottom: 0;
     }
 
+    .timeline-session.short-session {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-content: space-between;
+      align-items: baseline;
+      column-gap: 0.35rem;
+    }
+
+    .timeline-session.short-session .session-title {
+      flex: 0 0 100%;
+      margin-bottom: 0.15rem;
+      overflow: visible;
+      mask-image: none;
+      -webkit-mask-image: none;
+    }
+
     .timeline-session.short-session .session-speakers {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
       font-size: 0.65rem;
       margin-bottom: 0;
+    }
+
+    .timeline-session.short-session .session-speakers::after {
+      content: "·";
+      margin-left: 0.35rem;
+      color: var(--color-dark-grey, #707070);
+    }
+
+    .timeline-session.short-session .session-footer {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-top: 0;
+      display: flex;
+      flex-direction: row;
+      align-items: baseline;
     }
 
     .timeline-session.short-session .session-time {
@@ -2073,16 +1954,21 @@ export class SessionizeProgramElement extends LitElement {
     }
 
     /* Session footer (time + audience badge) */
+
     .session-footer {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
+      align-items: flex-start;
       margin-top: auto;
       gap: 0.25rem;
     }
 
     .session-footer > .session-time {
       margin: 0;
+    }
+
+    .timeline-session:not(.short-session):not(.short-break):is(:not(.service-session), :has(.session-speakers)) .session-footer {
+      min-height: 2.75rem;
     }
 
     .session-badges {
@@ -2092,33 +1978,50 @@ export class SessionizeProgramElement extends LitElement {
       flex-wrap: wrap;
     }
 
-    .audience-badge {
-      padding: 0.1rem 0.4rem;
-      border-radius: var(--border-radius-xl, 22px);
-      font-size: 0.6rem;
-      font-weight: 500;
-      line-height: 1;
-      white-space: nowrap;
-      border: 1px solid var(--color-grey, #d9d9d9);
-      color: var(--color-dark-grey, #707070);
-      text-transform: lowercase;
-    }
-
-    .free-ticket-badge {
-      padding: 0.1rem 0.4rem;
-      border-radius: var(--border-radius-xl, 22px);
-      font-size: 0.6rem;
+    .audience-badge,
+    .free-ticket-badge,
+    .topic-badge {
+      padding: 0.1rem 0.5rem 0.2rem;
+      border-radius: var(--radius-pill, 999px);
+      font-size: 0.65rem;
       font-weight: 600;
       line-height: 1;
       white-space: nowrap;
-      background-color: var(--color-green, #2bc47a);
-      color: var(--color-white, #fff);
       text-transform: lowercase;
     }
 
-    .timeline-session.free-ticket {
-      border-left: 3px solid var(--color-green, #2bc47a);
+    .audience-badge {
+      background: var(--color-blue, #283a97);
+      color: var(--color-white, #fff);
     }
+
+    .audience-badge.is-technical {
+      background: var(--color-dark, #1b264f);
+    }
+
+    .free-ticket-badge,
+    .topic-badge {
+      border: 1px solid var(--color-dark-grey, #707070);
+      color: var(--color-dark, #1b264f);
+      background: var(--color-white, #fff);
+    }
+
+    .topic-badge {
+      background: transparent;
+    }
+
+    .timeline-session.short-session .session-badges {
+      display: flex;
+      flex-wrap: nowrap;
+      overflow: hidden;
+      margin: 0 0 0 0.35rem;
+    }
+
+    .timeline-session.short-session .session-badges .audience-badge,
+    .timeline-session.short-session .session-badges .free-ticket-badge {
+      display: none;
+    }
+
 
     .mobile-session-card.free-ticket {
       border-left: 3px solid var(--color-green, #2bc47a);
@@ -2127,7 +2030,7 @@ export class SessionizeProgramElement extends LitElement {
     .timeline-session.short-session .audience-badge,
     .timeline-session.short-session .free-ticket-badge {
       font-size: 0.55rem;
-      padding: 0.1rem 0.3rem;
+      padding: 0.07rem 0.3rem 0.13rem;
     }
 
     .mobile-session-card .session-title {
@@ -2209,83 +2112,6 @@ export class SessionizeProgramElement extends LitElement {
     @media (max-width: 600px) {
       .program-container {
         margin-top: var(--unit, 1rem);
-      }
-
-      .program-controls {
-        gap: var(--unit-sm, 0.75rem);
-        margin-bottom: var(--unit-sm, 0.75rem);
-      }
-
-      .filter-label,
-      .active-filters-label {
-        font-size: 0.8rem;
-      }
-
-      .filter-dropdown {
-        padding: var(--unit-xs, 0.5rem);
-        font-size: 0.85rem;
-        min-width: 120px;
-      }
-
-      .filter-pill {
-        padding: 0.25rem 0.4rem 0.25rem 0.6rem;
-        font-size: 0.8rem;
-      }
-
-      .timezone-selector label {
-        font-size: 0.8rem;
-      }
-
-      .timezone-selector select {
-        padding: var(--unit-xs, 0.5rem);
-        font-size: 0.85rem;
-        min-width: 150px;
-      }
-
-      /* Day tabs - stack vertically on mobile */
-      .program-tabs {
-        flex-direction: column;
-        gap: 0.35rem;
-        margin-bottom: var(--unit, 1rem);
-        padding: 0.25rem;
-        background: var(--color-grey-light, #f5f5f5);
-        border-radius: var(--border-radius-lg, 8px);
-      }
-
-      .program-tab {
-        width: 100%;
-        padding: var(--unit-sm, 0.75rem);
-        font-size: 0.9rem;
-        text-align: center;
-        border-radius: var(--border-radius, 6px);
-      }
-
-      /* Filter controls - stack on mobile */
-      .filter-controls {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .filter-dropdowns {
-        flex-direction: column;
-      }
-
-      .filter-dropdown {
-        width: 100%;
-        min-width: unset;
-      }
-
-      .selected-filters {
-        flex-direction: column;
-        align-items: stretch;
-      }
-
-      .filter-pill {
-        justify-content: space-between;
-      }
-
-      .clear-filters-btn {
-        align-self: flex-start;
       }
 
       /* Mobile schedule */
