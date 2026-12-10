@@ -119,7 +119,11 @@ public static class ProfileTimeline
             null,
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
-            null)));
+            null)
+        {
+            IsTalk = m.Spoke,
+            IsHosting = m.Hosted,
+        }));
 
         // A Codegarden attended is an event, in the Events section with the meet-ups, with a ticket for its icon. No link:
         // it has no page of the member's own, so it is drawn as a plain card.
@@ -146,7 +150,10 @@ public static class ProfileTimeline
             PlatformActivityGroups.Social, p.ActivityId, p.Text, p.Url, null, p.PostedAt, p.Platform, null)), profile.SamePosts));
 
         entries.AddRange(profile.OtherActivities.Select(a => new ProfileTimelineEntry(
-            PlatformActivityGroups.Other, a.ActivityId, a.Title, a.Url, a.Description, a.Date, a.Kind, null)));
+            PlatformActivityGroups.Other, a.ActivityId, a.Title, a.Url, a.Description, a.Date, a.Kind, null)
+        {
+            IsTalk = a.IsTalk,
+        }));
 
         // Stable order for items on the same date: the order of the sections above.
         return entries
@@ -323,6 +330,12 @@ public sealed record ProfileTimelineEntry(
 
     /// <summary>True for the release that is a package's very first (a brand-new package), which is a highlight.</summary>
     public bool IsNewPackage { get; init; }
+
+    /// <summary>True for a talk the member gave: speaking at an event, or a talk they added by hand.</summary>
+    public bool IsTalk { get; init; }
+
+    /// <summary>True for an event the member hosted (whether or not they also spoke at it).</summary>
+    public bool IsHosting { get; init; }
 
     /// <summary>
     /// True for a package's major release (e.g. 4.x to 5.0.0; pre-releases never are, see

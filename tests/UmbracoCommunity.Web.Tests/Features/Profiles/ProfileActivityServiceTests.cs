@@ -292,6 +292,38 @@ public partial class ProfileActivityServiceTests
     }
 
     [Fact]
+    public async Task An_event_remembers_every_role_the_member_had_there()
+    {
+        var client = new FakeSyncClient
+        {
+            Profile = new PlatformProfile("p1", []),
+            Activities =
+            {
+                [PlatformActivityGroups.Meetups] =
+                [
+                    Activity("Festival", "https://meetup.example/1", DateTimeOffset.UtcNow, "meetup:event:hosted"),
+                    Activity("Festival", "https://meetup.example/1", DateTimeOffset.UtcNow, "meetup:event:spoke"),
+                    Activity("Talk night", "https://meetup.example/2", DateTimeOffset.UtcNow.AddDays(-1), "meetup:event:spoke"),
+                    Activity("Hack night", "https://meetup.example/3", DateTimeOffset.UtcNow.AddDays(-2), "meetup:event:hosted"),
+                    Activity("Social", "https://meetup.example/4", DateTimeOffset.UtcNow.AddDays(-3), "meetup:event:attended"),
+                ],
+            },
+        };
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Equal(new[]
+        {
+            ("Festival", "Spoke at", true, true),
+            ("Talk night", "Spoke at", true, false),
+            ("Hack night", "Hosted", false, true),
+            ("Social", "Signed up", false, false),
+        }, result.Meetups.Select(m => (m.EventName, m.Action, m.Spoke, m.Hosted)));
+        var entries = ProfileTimeline.Entries(result).Where(e => e.Group == PlatformActivityGroups.Meetups).ToList();
+        Assert.Equal(new[] { (true, true), (true, false), (false, true), (false, false) }, entries.Select(e => (e.IsTalk, e.IsHosting)));
+    }
+
+    [Fact]
     public async Task Items_without_a_title_or_a_web_address_are_dropped()
     {
         var client = new FakeSyncClient

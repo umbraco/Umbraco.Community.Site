@@ -49,12 +49,19 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
         _forumBadges = forumBadges;
     }
 
+    /// <summary>
+    /// True when a visitor (not the owner) sees this profile: set up and shown. The rule <see cref="GetProfileAsync"/>
+    /// applies without <c>includeHidden</c>, for callers that only need the answer, not the profile.
+    /// </summary>
+    public static bool IsShownToVisitors(MemberProfileEntity entity) =>
+        entity.OnboardingStatus == OnboardingStatus.Completed && entity.IsProfileVisible;
+
     public async Task<CommunityProfile?> GetProfileAsync(string handle, bool includeHidden = false, CancellationToken cancellationToken = default)
     {
         var entity = await _store.GetByHandleAsync(handle, cancellationToken);
         if (entity == null
             || entity.OnboardingStatus != OnboardingStatus.Completed
-            || (!entity.IsProfileVisible && !includeHidden)
+            || (!IsShownToVisitors(entity) && !includeHidden)
             || (_memberAreaAccess != null && !await _memberAreaAccess.IsOpenForMemberAsync(entity.GitHubHandle)))
         {
             return null;

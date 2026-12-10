@@ -15,6 +15,7 @@ using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Models.Pages;
 using UmbracoCommunity.Web.Models.PublishedModels;
 
@@ -31,6 +32,7 @@ public class AccountPageController : RenderController
     private readonly ProfileAccessService _profileAccessService;
     private readonly MvpBadgeService _mvpBadgeService;
     private readonly AccountProfileIdentityService _profileIdentityService;
+    private readonly SeasonCardPanelService _seasonCardPanel;
     private readonly MemberAreaAccess _memberAreaAccess;
 
     public AccountPageController(
@@ -46,6 +48,7 @@ public class AccountPageController : RenderController
         ProfileAccessService profileAccessService,
         MvpBadgeService mvpBadgeService,
         AccountProfileIdentityService profileIdentityService,
+        SeasonCardPanelService seasonCardPanel,
         MemberAreaAccess memberAreaAccess)
         : base(logger, compositeViewEngine, umbracoContextAccessor)
     {
@@ -58,6 +61,7 @@ public class AccountPageController : RenderController
         _profileAccessService = profileAccessService;
         _mvpBadgeService = mvpBadgeService;
         _profileIdentityService = profileIdentityService;
+        _seasonCardPanel = seasonCardPanel;
         _memberAreaAccess = memberAreaAccess;
     }
 
@@ -159,6 +163,12 @@ public class AccountPageController : RenderController
                 OpenBadgesRoutes.MvpImagePath(year),
                 IsCurrent: year == currentMvpYear))
             .ToList();
+
+        // Only offered to a member with a finished profile, since the card is drawn from it.
+        if (onboardingCompleted)
+        {
+            viewModel.SeasonCardPanel = await _seasonCardPanel.ForCurrentMemberAsync(currentPage, new Uri($"{Request.Scheme}://{Request.Host}/"), cancellationToken);
+        }
 
         return CurrentTemplate(viewModel);
     }

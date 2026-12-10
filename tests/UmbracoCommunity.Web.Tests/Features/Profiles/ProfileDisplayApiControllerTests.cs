@@ -386,24 +386,24 @@ public class ProfileDisplayApiControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_save_choices()
+    public async Task Members_outside_early_access_can_save_choices_too()
     {
         await CreateProfileAsync();
 
         var result = await CreateController(inEarlyAccess: false).Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
-        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds);
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.Equal(["b1"], (await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds);
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_read_choices()
+    public async Task Members_outside_early_access_can_read_choices_too()
     {
         await CreateProfileAsync();
 
         var result = await CreateController(inEarlyAccess: false).Get(default);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
     }
 
     [Fact]
@@ -723,13 +723,13 @@ public class ProfileDisplayApiControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_choose_their_highlights()
+    public async Task Members_outside_early_access_can_choose_their_highlights_too()
     {
         await CreateProfileAsync();
 
         var result = await CreateHighlightsController(inEarlyAccess: false).Update(new UpdateProfileHighlightsRequest([], []), default);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(result).StatusCode);
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
     }
 
     [Fact]

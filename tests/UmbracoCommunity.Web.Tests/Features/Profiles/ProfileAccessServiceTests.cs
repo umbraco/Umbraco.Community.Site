@@ -157,6 +157,19 @@ public class ProfileAccessServiceTests
         Assert.False(isInEarlyAccess);
     }
 
+    [Theory]
+    [InlineData(Handle, true)]
+    [InlineData(null, false)]
+    public async Task Every_signed_in_member_gets_the_profile_tools_not_only_early_access(string? signedInHandle, bool expected)
+    {
+        // MemberManagerFor gives the member no groups at all, so this is a member outside Early access.
+        var (service, _) = CreateService(signedInHandle);
+
+        Assert.Equal(expected, await service.CanChooseProfileDisplayAsync());
+        Assert.Equal(expected, await service.CanAddActivityAsync());
+        Assert.Equal(expected, await service.CanMatchLinksAsync());
+    }
+
     [Fact]
     public async Task A_DevRel_member_gets_nothing_for_someone_elses_hidden_profile()
     {

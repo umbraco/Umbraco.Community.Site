@@ -1,6 +1,7 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Models.ViewModels.Components;
 
 namespace UmbracoCommunity.Web.Models.Pages;
 

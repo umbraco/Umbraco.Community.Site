@@ -10,6 +10,8 @@ using UmbracoCommunity.SearchTracker.Recording;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.SeasonCards;
+using UmbracoCommunity.Web.Features.SeasonCards.Svg;
 using UmbracoCommunity.Web.Models.Pages;
 using UmbracoCommunity.Web.Models.PublishedModels;
 using UmbracoCommunity.Web.Routing;
@@ -22,6 +24,8 @@ public class CommunityProfilePageController : RenderController
     private readonly ProfileActivityService _profileActivityService;
     private readonly ProfileTimelinePreviewService _timelinePreviewService;
     private readonly IPublishedUrlProvider _publishedUrlProvider;
+    private readonly SeasonCardTenant _seasonCardTenant;
+    private readonly SeasonCardService _seasonCards;
 
     public CommunityProfilePageController(
         ILogger<CommunityProfilePageController> logger,
@@ -30,13 +34,17 @@ public class CommunityProfilePageController : RenderController
         ProfileAccessService profileAccessService,
         ProfileActivityService profileActivityService,
         ProfileTimelinePreviewService timelinePreviewService,
-        IPublishedUrlProvider publishedUrlProvider)
+        IPublishedUrlProvider publishedUrlProvider,
+        SeasonCardTenant seasonCardTenant,
+        SeasonCardService seasonCards)
         : base(logger, compositeViewEngine, umbracoContextAccessor)
     {
         _profileAccessService = profileAccessService;
         _profileActivityService = profileActivityService;
         _timelinePreviewService = timelinePreviewService;
         _publishedUrlProvider = publishedUrlProvider;
+        _seasonCardTenant = seasonCardTenant;
+        _seasonCards = seasonCards;
     }
 
     [NonAction]
@@ -45,6 +53,23 @@ public class CommunityProfilePageController : RenderController
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
         var currentPage = CurrentPage ?? throw new InvalidOperationException($"Cannot build view model as {nameof(CurrentPage)} is null.");
+
+        // A season card's share page is routed to this page too (see SeasonCardContentFinder), for the tenant's layout.
+        if (HttpContext.Items[SeasonCardContentFinder.ShareItemKey] is SeasonCardShare share)
+        {
+            return View("~/Views/SeasonCard.cshtml", new SeasonCardPageViewModel(currentPage)
+            {
+                DisplayName = share.DisplayName,
+                SeasonYear = share.SeasonYear,
+                AnimalName = share.AnimalName,
+                Reason = share.Reason,
+                Story = share.Story,
+                AvatarUrl = share.AvatarUrl,
+                Svg = SeasonCardSvgSanitizer.ForDisplay(share.Svg, share.AnimalName),
+                ProfileUrl = _seasonCardTenant.ProfileUrl(currentPage, share.Handle),
+                Stats = await _seasonCards.GetYearStatsAsync(share, SeasonCardTenant.SectionsOpenToAll(currentPage), cancellationToken),
+            });
+        }
 
         // The bare page URL (no handle segment) is only ever reached via Umbraco's built-in
         // content finder, not CommunityProfileContentFinder (which requires a trailing

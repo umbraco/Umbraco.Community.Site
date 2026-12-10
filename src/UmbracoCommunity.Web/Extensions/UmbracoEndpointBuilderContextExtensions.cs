@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Builder;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using UmbracoCommunity.Web.Features.OpenBadges;
+using UmbracoCommunity.Web.Features.SeasonCards;
 
 namespace UmbracoCommunity.Web.Extensions
 {
@@ -50,6 +51,16 @@ namespace UmbracoCommunity.Web.Extensions
             MapOpenBadgesRoute(builder, OpenBadgesRoutes.Names.MvpImage, OpenBadgesRoutes.MvpImagePattern, "MvpImage");
             MapOpenBadgesRoute(builder, OpenBadgesRoutes.Names.Assertion, OpenBadgesRoutes.AssertionPattern, "Assertion");
             MapOpenBadgesRoute(builder, OpenBadgesRoutes.Names.MvpDownload, OpenBadgesRoutes.MvpDownloadPattern, "MvpDownload");
+
+            // Register route for a season card's share image (its share page is found by SeasonCardContentFinder)
+            builder.EndpointRouteBuilder.MapControllerRoute(
+              SeasonCardRoutes.ImageRouteName,
+              SeasonCardRoutes.ImagePattern,
+              new
+              {
+                  controller = SeasonCardRoutes.ImageController,
+                  action = SeasonCardRoutes.ImageAction
+              });
 
             // Register route for the aggregated community blogs RSS feed
             builder.EndpointRouteBuilder.MapControllerRoute(

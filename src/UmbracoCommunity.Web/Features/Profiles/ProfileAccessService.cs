@@ -14,8 +14,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// <item>The enriched sections: shown to everyone when the tenant's Settings node has
 /// <c>showEnrichedProfileSections</c> switched on, otherwise only to a signed-in member of the
 /// <see cref="EarlyAccessGroupName"/> member group viewing their own profile.</item>
-/// <item>The display choices (see <see cref="ProfileDisplay"/>): offered to a signed-in member of the
-/// <see cref="EarlyAccessGroupName"/> member group, for their own profile.</item>
+/// <item>The display choices (see <see cref="ProfileDisplay"/>): offered to every signed-in member, for their own
+/// profile. Whether the member area is open to them at all is <c>MemberAreaAccess</c>'s job.</item>
 /// </list>
 /// Any failure resolves to the most restrictive answer.
 /// </summary>
@@ -131,28 +131,29 @@ public sealed class ProfileAccessService
     }
 
     /// <summary>
-    /// True when the signed-in member may choose what the enriched sections of their own profile show,
-    /// which is when they are in the <see cref="EarlyAccessGroupName"/> member group.
+    /// True when the signed-in member may choose what the enriched sections of their own profile show: every
+    /// signed-in member. While sign-in is off, <c>MemberAreaAccess</c> (and <c>[RequireMemberArea]</c> on the APIs)
+    /// still keeps members outside the <see cref="EarlyAccessGroupName"/> group out of the member area.
     /// </summary>
     public async Task<bool> CanChooseProfileDisplayAsync()
     {
         try
         {
-            return await IsCurrentMemberInEarlyAccessAsync();
+            return await _memberManager.GetCurrentMemberAsync() != null;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not resolve the signed-in member's groups; not offering the profile display choices.");
+            _logger.LogWarning(ex, "Could not resolve the signed-in member; not offering the profile display choices.");
             return false;
         }
     }
 
-    /// <summary>True when the signed-in member may add activity to their own profile by hand: the same group as the display choices.</summary>
+    /// <summary>True when the signed-in member may add activity to their own profile by hand: the same members as the display choices.</summary>
     public Task<bool> CanAddActivityAsync() => CanChooseProfileDisplayAsync();
 
     /// <summary>
     /// True when the signed-in member's links are checked against the external content platform, they are offered
-    /// links found for them, and they can say a source is not theirs: the same group as the display choices.
+    /// links found for them, and they can say a source is not theirs: the same members as the display choices.
     /// </summary>
     public Task<bool> CanMatchLinksAsync() => CanChooseProfileDisplayAsync();
 

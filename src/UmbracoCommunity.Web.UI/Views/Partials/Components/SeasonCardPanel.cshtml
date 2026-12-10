@@ -1,0 +1,48 @@
+@using UmbracoCommunity.Web.Features.SeasonCards
+@model SeasonCardPanelViewModel
+
+@* The season card section's working part, on the account page. Only the member sees
+   it. dc-season-card (StaticAssets components/season-card) makes the next card, puts it at the top of the list and
+   shares each card's own link. A member can make Model.MaxCards cards per season (shown to them as Umbraco Wrapped, "this year"), then they are done. *@
+<dc-season-card max-cards="@Model.MaxCards">
+    @if (Model.Cards.Count == 0)
+    {
+        <p class="dc-season-card__invite" data-season-card-invite>
+            For your Umbraco Wrapped we pick an animal that suits you, based on what your public profile shows, and draw it on a card for you. @(Model.MaxCards == 1 ? "Then it's yours to share." : $"You can make up to {Model.MaxCards} cards this year, and each one is yours to share.")
+        </p>
+    }
+    <div class="dc-season-card__actions" data-season-card-make>
+        @if (Model.IsDrawing)
+        {
+            @* A card is being drawn (the member left or reloaded the page while it was): no button, so they don't make another. *@
+            <p class="dc-season-card__drawing" data-season-card-drawing>@SeasonCardPanelViewModel.DrawingMessage</p>
+        }
+        else if (Model.CardsLeft == 0)
+        {
+            <p class="dc-season-card__done" data-season-card-done>@SeasonCardCreateResult.AllMadeError(Model.MaxCards)</p>
+        }
+        else if (Model.Cards.Count == 0)
+        {
+            <button type="button" class="btn is-blue" data-season-card-create>Create my card</button>
+        }
+        else
+        {
+            <button type="button" class="btn is-blue" data-season-card-create>Make another card — @Model.CardsLeft left</button>
+        }
+    </div>
+    <p class="dc-season-card__status" role="status" aria-live="polite" data-season-card-status></p>
+    <ul class="dc-season-card__list" aria-label="Your Umbraco Wrapped cards" data-season-card-list hidden="@(Model.Cards.Count == 0)">
+        @foreach (var card in Model.Cards)
+        {
+            <li class="dc-season-card__item" data-season-card-item data-share-url="@card.ShareUrl">
+                <partial name="~/Views/Partials/Components/SeasonCard.cshtml" model="card" />
+                @if (!string.IsNullOrEmpty(card.ShareUrl))
+                {
+                    <div class="dc-season-card__actions">
+                        <button type="button" class="btn is-blue" data-season-card-share>Share<span class="sr-only"> your @card.AnimalName card</span></button>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+</dc-season-card>
