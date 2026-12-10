@@ -77,6 +77,11 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<AccountProfileIdentityService>();
         builder.Services.AddScoped<VisibleProfilesService>();
         builder.Services.AddScoped<ProfileDirectory.ProfileDirectoryService>();
+        // Profile links in rich text: RichTextLinks.RichTextProfileLinkValueConverter is found by type scanning.
+        builder.Services.AddScoped<RichTextLinks.RichTextProfileLinkResolver>();
+        builder.Services.AddScoped<RichTextLinks.RichTextProfilePickerService>();
+        builder.Services.AddScoped<RichTextLinks.RichTextProfileLinkCheck>();
+        builder.AddNotificationAsyncHandler<ContentSavingNotification, RichTextLinks.RichTextProfileLinkSaveWarningHandler>();
         builder.Services.AddExamineLuceneIndex(Search.CommunityProfilesIndex.IndexName);
         builder.Services.ConfigureOptions<Search.ConfigureCommunityProfilesIndexOptions>();
         builder.Services.AddScoped<Search.CommunityProfilesIndexer>();

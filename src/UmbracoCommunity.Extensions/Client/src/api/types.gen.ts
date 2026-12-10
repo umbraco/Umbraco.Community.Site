@@ -55,6 +55,18 @@ export type ProblemDetails = {
     instance?: null | string;
 };
 
+export type RichTextProfilePickerProfile = {
+    memberKey: string;
+    name: string;
+    headline: null | string;
+    avatarUrl: string;
+};
+
+export type RichTextProfilePickerResults = {
+    listsProfiles: boolean;
+    profiles: Array<RichTextProfilePickerProfile>;
+};
+
 export type SeedExportStatus = {
     isRunning: boolean;
     lastSuccessAt: null | string;
@@ -152,6 +164,65 @@ export type IsBlogNodeResponses = {
 };
 
 export type IsBlogNodeResponse = IsBlogNodeResponses[keyof IsBlogNodeResponses];
+
+export type GetCommunityProfileData = {
+    body?: never;
+    path: {
+        memberKey: string;
+    };
+    query?: {
+        contentKey?: string;
+    };
+    url: '/umbraco/umbracocommunityextensions/api/v1/community-profiles/{memberKey}';
+};
+
+export type GetCommunityProfileErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetCommunityProfileError = GetCommunityProfileErrors[keyof GetCommunityProfileErrors];
+
+export type GetCommunityProfileResponses = {
+    /**
+     * OK
+     */
+    200: RichTextProfilePickerProfile;
+};
+
+export type GetCommunityProfileResponse = GetCommunityProfileResponses[keyof GetCommunityProfileResponses];
+
+export type SearchCommunityProfilesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        contentKey?: string;
+        query?: string;
+    };
+    url: '/umbraco/umbracocommunityextensions/api/v1/community-profiles/search';
+};
+
+export type SearchCommunityProfilesErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type SearchCommunityProfilesResponses = {
+    /**
+     * OK
+     */
+    200: RichTextProfilePickerResults;
+};
+
+export type SearchCommunityProfilesResponse = SearchCommunityProfilesResponses[keyof SearchCommunityProfilesResponses];
 
 export type GetExternalMemberGroupsData = {
     body?: never;
