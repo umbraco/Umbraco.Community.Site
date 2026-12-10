@@ -27,6 +27,9 @@ public sealed partial class SeasonCardService
     private const string ModelDownCacheKey = "SeasonCard:modelDown";
     private static readonly TimeSpan ModelDownDuration = TimeSpan.FromMinutes(2);
 
+    /// <summary>How long whether a member has made a card this season is remembered (see <see cref="HasCardAsync"/>).</summary>
+    internal static readonly TimeSpan HasCardCacheDuration = TimeSpan.FromMinutes(2);
+
     // Requests for the same member wait for each other; different members rarely share a lock.
     private static readonly SemaphoreSlim[] MemberLocks = [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
 
@@ -79,6 +82,27 @@ public sealed partial class SeasonCardService
     /// <summary>The member's cards for the season, newest first (empty before they have made one).</summary>
     public Task<List<SeasonCardEntity>> ListAsync(Guid memberKey, int seasonYear, CancellationToken cancellationToken = default) =>
         _store.ListAsync(memberKey, seasonYear, cancellationToken);
+
+    /// <summary>
+    /// True when the member has made at least one card for the season. Asked on every page a signed-in member views (the
+    /// header's "new" marker), so the answer is kept in the runtime cache for <see cref="HasCardCacheDuration"/>, per
+    /// member and season; a card made on this server sets it straight away, on another server the marker goes when the
+    /// cached answer expires. Throws when the store can't be read: the caller decides how to fail.
+    /// </summary>
+    public async Task<bool> HasCardAsync(Guid memberKey, int seasonYear, CancellationToken cancellationToken = default)
+    {
+        var key = HasCardCacheKey(memberKey, seasonYear);
+        if (_appCaches.RuntimeCache.Get(key) is bool cached)
+        {
+            return cached;
+        }
+
+        var hasCard = await _store.AnyAsync(memberKey, seasonYear, cancellationToken);
+        _appCaches.RuntimeCache.Insert(key, () => hasCard, HasCardCacheDuration);
+        return hasCard;
+    }
+
+    internal static string HasCardCacheKey(Guid memberKey, int seasonYear) => $"SeasonCard:hasCard:{memberKey:N}:{seasonYear}";
 
     /// <summary>
     /// Makes the member's next card for the season. Refused (with a message, and their cards unchanged) when they have
@@ -194,6 +218,7 @@ public sealed partial class SeasonCardService
             },
             cancellationToken);
         _logger.LogInformation("Season card {SeasonYear} number {Number} stored for member {MemberKey}", seasonYear, number, memberKey);
+        _appCaches.RuntimeCache.Insert(HasCardCacheKey(memberKey, seasonYear), () => true, HasCardCacheDuration);
         return SeasonCardCreateResult.Success(stored, Math.Max(0, maxCards - (existing.Count + 1)));
     }
 
