@@ -43,7 +43,7 @@ public class SeasonCardServiceTests : IDisposable
     private readonly FixedAnimalGroupPicker _animalGroups = new();
     private readonly Guid _memberKey = Guid.NewGuid();
     private readonly FixedTimeProvider _clock = new(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero));
-    private readonly SeasonCardOptions _options = new() { Enabled = true, NewCardIntervalMinutes = 0 };
+    private readonly SeasonCardOptions _options = new() { Enabled = true };
 
     public void Dispose() => _database.Dispose();
 
@@ -297,23 +297,17 @@ public class SeasonCardServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_card_too_soon_after_the_last_is_refused_without_asking_the_model()
+    public async Task A_member_can_make_their_next_card_straight_after_the_last()
     {
-        _options.NewCardIntervalMinutes = 10;
         var service = await ServiceAsync();
         await service.CreateNextAsync(_memberKey, Season, true);
-        _clock.Now = _clock.Now.AddMinutes(5);
+        _clock.Now = _clock.Now.AddSeconds(5);
 
         var result = await service.CreateNextAsync(_memberKey, Season, true);
 
-        Assert.Equal(SeasonCardCreateResult.TooSoonError, result.Error);
-        Assert.False(result.LimitReached);
-        Assert.Equal(1, _generator.Calls);
-
-        // Once the interval has passed it works again, and the interval starts over from the new card.
-        _clock.Now = _clock.Now.AddMinutes(6);
-        Assert.NotNull((await service.CreateNextAsync(_memberKey, Season, true)).Card);
-        Assert.Equal(SeasonCardCreateResult.TooSoonError, (await service.CreateNextAsync(_memberKey, Season, true)).Error);
+        Assert.NotNull(result.Card);
+        Assert.Equal(2, result.Card!.Number);
+        Assert.Equal(2, _generator.Calls);
     }
 
     [Fact]

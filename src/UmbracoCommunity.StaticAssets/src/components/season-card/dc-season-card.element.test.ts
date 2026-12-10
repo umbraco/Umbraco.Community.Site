@@ -160,7 +160,7 @@ describe("SeasonCardElement", () => {
   });
 
   it("keeps the cards and the button and shows the server's message when a card can't be made", async () => {
-    vi.spyOn(SeasonCardService, "create").mockRejectedValue(new Error("You've just made a card. Try again in a bit."));
+    vi.spyOn(SeasonCardService, "create").mockRejectedValue(new Error("We couldn't draw your card just now. Please try again later."));
     mount(cardMarkup);
 
     document.querySelector<HTMLButtonElement>("[data-season-card-create]")!.click();
@@ -170,7 +170,7 @@ describe("SeasonCardElement", () => {
     expect(button?.hasAttribute("aria-disabled")).toBe(false);
     expect(button?.textContent).toBe("Make another card — 2 left");
     expect(animals()).toEqual(["Red fox"]);
-    expect(status()).toBe("You've just made a card. Try again in a bit.");
+    expect(status()).toBe("We couldn't draw your card just now. Please try again later.");
   });
 
   it("keeps the invitation when the first card can't be made", async () => {

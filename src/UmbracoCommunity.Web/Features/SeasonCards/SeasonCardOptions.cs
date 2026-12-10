@@ -47,12 +47,6 @@ public sealed class SeasonCardOptions
     public int MaxCardsPerSeason { get; set; } = DefaultMaxCardsPerSeason;
 
     /// <summary>
-    /// The shortest time, in minutes, between two cards of the same member (default 10), so a double click or a quick
-    /// succession of requests doesn't use up their cards or the model. 0 switches the limit off.
-    /// </summary>
-    public int NewCardIntervalMinutes { get; set; } = 10;
-
-    /// <summary>
     /// How long, in seconds, one model call may take before it is given up and tried once more (default 100). Calls
     /// measured at up to about a minute (Opus 5.5 around 45 to 55 seconds), and two attempts must fit inside the ~230
     /// second request limit of Azure's front end.

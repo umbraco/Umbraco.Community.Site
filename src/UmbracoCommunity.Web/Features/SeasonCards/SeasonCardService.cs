@@ -15,8 +15,7 @@ namespace UmbracoCommunity.Web.Features.SeasonCards;
 
 /// <summary>
 /// Makes, keeps and looks up season cards. A member can make up to <see cref="SeasonCardOptions.MaxCardsPerSeason"/>
-/// cards per season, each with its own share id, at least <see cref="SeasonCardOptions.NewCardIntervalMinutes"/> apart;
-/// then they are done for the season (cards are never replaced or removed). Requests for one member run one at a time
+/// cards per season, each with its own share id, one after another if they like; then they are done for the season (cards are never replaced or removed). Requests for one member run one at a time
 /// (a lock per member here, and the unique index on the card's place across servers), and nothing is stored unless the
 /// model's answer passes every check (<see cref="SeasonCardSvgSanitizer"/> for the drawing). Each model call is given
 /// up after <see cref="SeasonCardOptions.GenerationTimeoutSeconds"/> and tried once more. The model is told only what
@@ -83,9 +82,8 @@ public sealed partial class SeasonCardService
 
     /// <summary>
     /// Makes the member's next card for the season. Refused (with a message, and their cards unchanged) when they have
-    /// made all <see cref="MaxCardsPerSeason"/> already (<see cref="SeasonCardCreateResult.LimitReached"/>), when their
-    /// last card is less than <see cref="SeasonCardOptions.NewCardIntervalMinutes"/> old, when they have no finished
-    /// profile or their profile is hidden, and when the model fails twice.
+    /// made all <see cref="MaxCardsPerSeason"/> already (<see cref="SeasonCardCreateResult.LimitReached"/>), when they
+    /// have no finished profile or their profile is hidden, and when the model fails twice.
     /// <para>
     /// A request that has to wait because another request for the member is already making a card (a member who came
     /// back and pressed the button again) gets that card back, if one was stored while it waited, instead of making
@@ -132,14 +130,6 @@ public sealed partial class SeasonCardService
             if (existing.Count >= maxCards)
             {
                 return SeasonCardCreateResult.AllMade(maxCards);
-            }
-
-            var minInterval = TimeSpan.FromMinutes(Math.Max(0, options.NewCardIntervalMinutes));
-            if (existing.Count > 0
-                && minInterval > TimeSpan.Zero
-                && _timeProvider.GetUtcNow().UtcDateTime - existing.Max(c => c.CreatedUtc) < minInterval)
-            {
-                return SeasonCardCreateResult.Failure(SeasonCardCreateResult.TooSoonError);
             }
 
             var (input, error) = await PrepareAsync(memberKey, sectionsOpenToAll, cancellationToken);
