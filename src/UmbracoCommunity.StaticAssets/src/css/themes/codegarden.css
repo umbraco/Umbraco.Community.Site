@@ -15,6 +15,12 @@
     --icon-card-justify: flex-start;
     --icon-card-align: stretch;
 
+    --form-field-radius: var(--radius-control);
+    --form-field-padding-inline: var(--unit);
+    --form-field-border-color: var(--color-pink);
+    --form-field-border-color-hover: var(--color-blue);
+    --form-select-appearance: base-select;
+
     @media (--sm) {
         --font-size-h1: 3.5rem;
         --font-size-h2: 34px;

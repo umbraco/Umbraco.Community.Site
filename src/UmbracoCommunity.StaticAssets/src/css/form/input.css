@@ -5,17 +5,21 @@
   select {
     display: block;
     width: 100%;
-    padding: 0 10px;
+    padding: 0 var(--form-field-padding-inline);
     background-color: var(--color-white);
-    border: 2px solid var(--color-light-grey);
-    border-radius: var(--border-radius);
+    border: 2px solid var(--form-field-border-color);
+    border-radius: var(--form-field-radius);
     font-size: var(--unit);
     transition: all ease-in-out 0.1s;
     margin: 0;
 
+    &:hover {
+      border-color: var(--form-field-border-color-hover);
+    }
+
     &:focus-visible {
       outline: var(--focus-outline);
-      outline-offset: var(--focus-outline-offset);
+      outline-offset: calc(var(--focus-outline-width) * -1);
       border-color: var(--color-blue);
     }
 
@@ -63,6 +67,60 @@
   input:not([type="file"]),
   select {
     height: 44px;
+  }
+
+  select {
+    padding-right: 2.75rem;
+    background: var(--color-white) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b264f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e") no-repeat right var(--unit) center / 16px;
+    appearance: var(--form-select-appearance);
+    align-content: center;
+    cursor: pointer;
+
+    &:open {
+      border-color: var(--color-blue);
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b264f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,15 12,9 18,15'%3e%3c/polyline%3e%3c/svg%3e");
+    }
+
+    &::picker-icon {
+      display: none;
+    }
+
+    &::picker(select) {
+      appearance: var(--form-select-appearance);
+      margin-block: 0.5rem;
+      padding: 0.5rem;
+      border: 0;
+      border-radius: var(--radius-card);
+      background: var(--color-white);
+      color: var(--color-dark);
+      box-shadow: 0 12px 32px rgba(10, 20, 60, 0.28);
+      max-block-size: 20rem;
+      position-try-order: normal;
+    }
+
+    option {
+      gap: 0.6rem;
+      padding: 0.55rem 0.5rem;
+      border-radius: 8px;
+
+      &:hover,
+      &:focus-visible {
+        background: var(--color-page-surface);
+      }
+
+      &:focus-visible {
+        outline: var(--focus-outline);
+        outline-offset: calc(var(--focus-outline-width) * -1);
+      }
+
+      &:checked {
+        font-weight: 600;
+      }
+
+      &::checkmark {
+        color: var(--color-blue);
+      }
+    }
   }
 
   input[type="file"] {
