@@ -6,8 +6,6 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Umbraco. CMS 19.0.0 needs Umbraco.AI rc.2 or later (rc.1 fails to type-load on it), which is
-         MyGet-only for now: see NuGet.config. -->
     <PackageVersion Include="Umbraco.Cms" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Cms.Core" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="19.0.0" />
@@ -16,37 +14,37 @@
     <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0" />
     <!-- Umbraco Cloud & Deploy -->
-    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0" />
-    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0" />
     <!-- Umbraco Forms -->
-    <PackageVersion Include="Umbraco.Forms" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Core" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Core.Providers" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Web" Version="19.0.0-rc1" />
+    <PackageVersion Include="Umbraco.Forms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Core" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Core.Providers" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Web" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Forms.Deploy" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0-rc.1" />
+    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0" />
     <!-- Umbraco AI -->
-    <PackageVersion Include="Umbraco.AI" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Agent" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Agent.Copilot.Workspace" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Amazon" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Anthropic" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Google" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.MicrosoftFoundry" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.OpenAI" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Prompt" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Search" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.TypeSafe" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Search.Db.Sqlite" Version="19.0.0-rc.2" />
-    <PackageVersion Include="Umbraco.AI.Search.Db.SqlServer" Version="19.0.0-rc.2" />
+    <PackageVersion Include="Umbraco.AI" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent.Copilot.Workspace" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Amazon" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Anthropic" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Google" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.MicrosoftFoundry" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.OpenAI" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Prompt" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.TypeSafe" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search.Db.Sqlite" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search.Db.SqlServer" Version="19.0.0" />
     <!-- Umbraco Automate -->
-    <PackageVersion Include="Umbraco.Automate" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Automate.Core" Version="19.0.0-rc1" />
+    <PackageVersion Include="Umbraco.Automate" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Automate.Core" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Deploy.Automate" Version="19.0.0-rc1" />
     <!-- Umbraco Community Packages -->
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="7.0.0-rc1" />
