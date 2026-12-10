@@ -3308,10 +3308,12 @@ p.callout > .rte-icon:first-child {
     white-space: nowrap;
 }
 
-.dc-profile-link__avatar {
+.dc-profile-link > img.dc-profile-link__avatar {
     display: inline-block;
     width: 1.2em;
+    max-width: none;
     height: 1.2em;
+    aspect-ratio: 1;
     margin-inline: 0.15em 0.2em;
     border-radius: 50%;
     object-fit: cover;

@@ -10,13 +10,20 @@
   white-space: nowrap;
 }
 
-.dc-profile-link__avatar {
+/* Blocks style every image inside them (`.dc-boxes-row img` makes it full
+   width with card corners, `.dc-big-cta-block img` darkens it), so this
+   selector is weighted to beat those and resets what they set. */
+.dc-profile-link > img.dc-profile-link__avatar {
   display: inline-block;
   width: 1.2em;
+  max-width: none;
   height: 1.2em;
+  aspect-ratio: 1;
+  margin-block: 0;
   margin-inline: 0.15em 0.2em;
   border-radius: 50%;
   object-fit: cover;
+  filter: none;
   vertical-align: -0.25em;
 }
 
