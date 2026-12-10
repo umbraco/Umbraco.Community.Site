@@ -156,7 +156,7 @@ public sealed partial class SeasonCardService
                 return SeasonCardCreateResult.AllMade(maxCards);
             }
 
-            var (input, error) = await PrepareAsync(memberKey, sectionsOpenToAll, cancellationToken);
+            var (input, error) = await PrepareAsync(memberKey, sectionsOpenToAll, seasonYear, cancellationToken);
             if (input == null)
             {
                 return SeasonCardCreateResult.Failure(error!);
@@ -352,7 +352,7 @@ public sealed partial class SeasonCardService
     private static SemaphoreSlim LockFor(Guid memberKey) => MemberLocks[(memberKey.GetHashCode() & int.MaxValue) % MemberLocks.Length];
 
     // What the model may be told, or why there is no card to make.
-    private async Task<(SeasonCardPromptInput? Input, string? Error)> PrepareAsync(Guid memberKey, bool sectionsOpenToAll, CancellationToken cancellationToken)
+    private async Task<(SeasonCardPromptInput? Input, string? Error)> PrepareAsync(Guid memberKey, bool sectionsOpenToAll, int seasonYear, CancellationToken cancellationToken)
     {
         var member = await _profileStore.GetByMemberKeyAsync(memberKey, cancellationToken);
         if (member is not { OnboardingStatus: OnboardingStatus.Completed })
@@ -360,7 +360,7 @@ public sealed partial class SeasonCardService
             return (null, SeasonCardCreateResult.NoProfileError);
         }
 
-        var input = await _profileSource.GetPromptInputAsync(member.GitHubHandle, sectionsOpenToAll, cancellationToken);
+        var input = await _profileSource.GetPromptInputAsync(member.GitHubHandle, sectionsOpenToAll, seasonYear, cancellationToken);
         if (input == null)
         {
             return (null, SeasonCardCreateResult.HiddenProfileError);
