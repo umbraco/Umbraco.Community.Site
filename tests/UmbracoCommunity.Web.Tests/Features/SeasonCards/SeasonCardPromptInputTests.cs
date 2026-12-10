@@ -67,7 +67,7 @@ public class SeasonCardPromptInputTests
         Assert.DoesNotContain("@", message);
         Assert.DoesNotContain("https://", message);
         Assert.Equivalent(
-            new[] { "DisplayName", "Headline", "Bio", "MvpYears", "Pinned", "RecentActivity", "Involvement", "ExistingAnimals", "AnimalGroup" },
+            new[] { "DisplayName", "Headline", "Bio", "MvpYears", "Pinned", "RecentActivity", "Involvement", "SeasonYear", "EarlierActivity", "ExistingAnimals", "AnimalGroup" },
             typeof(SeasonCardPromptInput).GetProperties().Select(p => p.Name),
             strict: true);
     }
@@ -195,7 +195,7 @@ public class SeasonCardPromptInputTests
         // The activity service isn't reached for a hidden profile.
         var source = new SeasonCardProfileSource(provider.Object, null!);
 
-        Assert.Null(await source.GetPromptInputAsync("octocat", sectionsOpenToAll: true, CancellationToken.None));
+        Assert.Null(await source.GetPromptInputAsync("octocat", sectionsOpenToAll: true, seasonYear: 2026, CancellationToken.None));
         Assert.Null(await source.GetVisibleProfileAsync("octocat", CancellationToken.None));
         provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -210,7 +210,7 @@ public class SeasonCardPromptInputTests
         // Activity isn't loaded when the tenant doesn't show the sections to everyone.
         var source = new SeasonCardProfileSource(provider.Object, null!);
 
-        var input = await source.GetPromptInputAsync("octocat", sectionsOpenToAll: false, CancellationToken.None);
+        var input = await source.GetPromptInputAsync("octocat", sectionsOpenToAll: false, seasonYear: 2026, CancellationToken.None);
 
         Assert.Equal("The Octocat", input!.DisplayName);
         Assert.Empty(input.RecentActivity);
@@ -248,5 +248,66 @@ public class SeasonCardPromptInputTests
         Assert.True(message.IndexOf(line, StringComparison.Ordinal) > message.IndexOf("</profile>", StringComparison.Ordinal));
         Assert.DoesNotContain("To keep cards varied", SeasonCardPrompt.UserMessage(input with { AnimalGroup = null }));
         Assert.Contains("meerkat, owl, fox", SeasonCardPrompt.Instructions);
+    }
+
+    // Two blog posts this year and three from years ago.
+    private static CommunityProfile ProfileAcrossYears(int postsThisYear) =>
+        SeasonCardTestProfiles.Profile() with
+        {
+            BlogPosts =
+            [
+                .. Enumerable.Range(0, postsThisYear).Select(i => new ProfileBlogPost($"This year {i}", $"https://blog.example/n{i}", Now.AddDays(-10 - i), "Blog", ActivityId: $"n{i}")),
+                new ProfileBlogPost("Old post A", "https://blog.example/a", new DateTimeOffset(2021, 5, 1, 0, 0, 0, TimeSpan.Zero), "Blog", ActivityId: "a"),
+                new ProfileBlogPost("Old post B", "https://blog.example/b", new DateTimeOffset(2020, 5, 1, 0, 0, 0, TimeSpan.Zero), "Blog", ActivityId: "b"),
+            ],
+            Meetups = [new ProfileMeetup("Spoke at", "Codegarden 2019", null, new DateTimeOffset(2019, 6, 1, 0, 0, 0, TimeSpan.Zero)) { Spoke = true }],
+        };
+
+    [Fact]
+    public void Only_the_year_being_wrapped_is_the_activity_and_a_quiet_year_gets_a_little_earlier_background()
+    {
+        var profile = ProfileAcrossYears(postsThisYear: 2);
+
+        var input = SeasonCardPromptInput.From(profile, ProfileTimeline.Entries(profile), seasonYear: 2026);
+        var message = SeasonCardPrompt.UserMessage(input);
+
+        Assert.Equal(new[] { "Blog posts: This year 0", "Blog posts: This year 1" }, input.RecentActivity);
+        Assert.Contains("Blog posts: Old post A", input.EarlierActivity);
+        Assert.DoesNotContain(input.RecentActivity, l => l.Contains("Old post") || l.Contains("Codegarden"));
+        Assert.DoesNotContain("gave talks", input.Involvement);
+        Assert.Contains("The year being wrapped: 2026.", message);
+        Assert.Contains("Their activity in 2026", message);
+        Assert.True(message.IndexOf("Earlier, before 2026 (background only", StringComparison.Ordinal) > message.IndexOf("This year 1", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_busy_year_gets_no_earlier_background()
+    {
+        var profile = ProfileAcrossYears(postsThisYear: SeasonCardPromptInput.DefaultPerSection);
+        profile = profile with
+        {
+            Packages = [.. Enumerable.Range(0, 3).Select(i => new ProfilePackage($"Package {i}", $"https://nuget.example/{i}", ["1.0.0"], ActivityId: $"p{i}", Date: Now.AddDays(-5 - i), IsNew: true))],
+        };
+
+        var input = SeasonCardPromptInput.From(profile, ProfileTimeline.Entries(profile), seasonYear: 2026);
+
+        Assert.True(input.RecentActivity.Count >= SeasonCardPromptInput.EarlierActivityBelow);
+        Assert.Empty(input.EarlierActivity);
+        Assert.DoesNotContain("Earlier, before", SeasonCardPrompt.UserMessage(input));
+    }
+
+    [Fact]
+    public void A_year_with_nothing_dated_says_so_and_the_instructions_keep_the_card_on_that_year()
+    {
+        var profile = ProfileAcrossYears(postsThisYear: 0);
+
+        var input = SeasonCardPromptInput.From(profile, ProfileTimeline.Entries(profile), seasonYear: 2026);
+        var message = SeasonCardPrompt.UserMessage(input);
+
+        Assert.Empty(input.RecentActivity);
+        Assert.Contains("Their profile shows no activity dated 2026.", message);
+        Assert.True(input.EarlierActivity.Count <= SeasonCardPromptInput.MaxEarlierActivity);
+        Assert.Contains("never present them as this year's", SeasonCardPrompt.Instructions);
+        Assert.Contains("don't dig into the past", SeasonCardPrompt.Instructions);
     }
 }

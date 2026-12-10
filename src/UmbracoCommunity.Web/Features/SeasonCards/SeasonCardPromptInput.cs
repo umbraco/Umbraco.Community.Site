@@ -16,7 +16,8 @@ namespace UmbracoCommunity.Web.Features.SeasonCards;
 /// <param name="RecentActivity">
 /// A sample of the timeline: the newest few entries of each section (see <see cref="PerSection"/>), so pull requests,
 /// issues and events reach the model alongside the busier sections, with the repository of a pull request or issue
-/// and the member's role at an event. Kind and title, never a link.
+/// and the member's role at an event. Kind and title, never a link. With a <see cref="SeasonYear"/>, only entries
+/// dated in that year or later: what the card is about.
 /// </param>
 /// <remarks>
 /// <see cref="ExistingAnimals"/> and <see cref="AnimalGroup"/> are not profile data: the animals of the cards the member
@@ -43,6 +44,24 @@ public sealed record SeasonCardPromptInput(
     /// <summary>The ways the member took part, as phrases without any numbers (see <see cref="Involvement"/>).</summary>
     public IReadOnlyList<string> Involvement { get; init; } = [];
 
+    /// <summary>
+    /// The year being wrapped, when the input was built for one: <see cref="RecentActivity"/> then only holds activity
+    /// from that year on, and older activity is at most a little background in <see cref="EarlierActivity"/>.
+    /// </summary>
+    public int? SeasonYear { get; init; }
+
+    /// <summary>
+    /// A few items from before <see cref="SeasonYear"/>, only when that year shows little (fewer than
+    /// <see cref="EarlierActivityBelow"/> items), so a quiet year still has some context; never what the card is about.
+    /// </summary>
+    public IReadOnlyList<string> EarlierActivity { get; init; } = [];
+
+    /// <summary>Below this many items from the season year, a few earlier ones are added as background.</summary>
+    public const int EarlierActivityBelow = 6;
+
+    /// <summary>The most earlier items added as background.</summary>
+    public const int MaxEarlierActivity = 5;
+
     /// <summary>The animals on the member's earlier cards this season, oldest first. Empty for their first card.</summary>
     public IReadOnlyList<string> ExistingAnimals { get; init; } = [];
 
@@ -64,12 +83,21 @@ public sealed record SeasonCardPromptInput(
     /// Builds the input from a profile as a visitor sees it and the timeline entries the profile page shows for it.
     /// <paramref name="activityCounts"/> are the profile's 12-month counts (with switched-off sections already left
     /// out); only whether each is above 0 is used, for <see cref="Involvement"/>, never the number itself.
+    /// With <paramref name="seasonYear"/>, the activity and involvement only come from entries dated in that year or
+    /// later (the counts already cover just the last 12 months); a quiet year gets a few earlier items as background.
     /// </summary>
     public static SeasonCardPromptInput From(
         CommunityProfile profile,
         IReadOnlyList<ProfileTimelineEntry> timeline,
-        IReadOnlyDictionary<string, int>? activityCounts = null)
+        IReadOnlyDictionary<string, int>? activityCounts = null,
+        int? seasonYear = null)
     {
+        var current = seasonYear is { } year ? timeline.Where(e => e.Date.UtcDateTime.Year >= year).ToList() : timeline;
+        var recent = Sample(current);
+        var earlier = seasonYear is { } y && recent.Count < EarlierActivityBelow
+            ? Sample(timeline.Where(e => e.Date.UtcDateTime.Year < y).ToList()).Take(MaxEarlierActivity).ToList()
+            : [];
+
         var identity = profile.Identity;
         return new SeasonCardPromptInput(
             Cut(identity.DisplayName, MaxNameLength) ?? profile.Handle,
@@ -80,9 +108,11 @@ public sealed record SeasonCardPromptInput(
                 .Take(MaxPinned)
                 .Select(i => Line(i.Group, i.Title) + (Cut(i.Reason, MaxTitleLength) is { } reason ? $" (their note: {reason})" : string.Empty))
                 .ToList(),
-            Sample(timeline))
+            recent)
         {
-            Involvement = InvolvementOf(timeline, activityCounts, profile.ForumStats),
+            Involvement = InvolvementOf(current, activityCounts, profile.ForumStats),
+            SeasonYear = seasonYear,
+            EarlierActivity = earlier,
         };
     }
 

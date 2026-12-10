@@ -1006,7 +1006,7 @@ public class SeasonCardServiceTests : IDisposable
             return Task.FromResult<CommunityProfile?>(profile with { Identity = profile.Identity with { AvatarUrl = AvatarUrl } });
         }
 
-        public Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, CancellationToken cancellationToken)
+        public Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, int seasonYear, CancellationToken cancellationToken)
         {
             Requests.Add((handle, sectionsOpenToAll));
             return Task.FromResult(Hidden ? null : Input);

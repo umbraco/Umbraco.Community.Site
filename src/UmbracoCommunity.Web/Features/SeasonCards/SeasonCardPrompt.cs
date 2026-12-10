@@ -67,18 +67,18 @@ public static class SeasonCardPrompt
             }
         }
 
-        if (input.Involvement.Count > 0)
+        if (input.SeasonYear is { } year)
         {
-            text.AppendLine($"Ways they have taken part in the community: {string.Join("; ", input.Involvement)}.");
+            AppendYear(text, input, year);
         }
-
-        if (input.RecentActivity.Count > 0)
+        else
         {
-            text.AppendLine("Recent activity, a few of the newest items from each part of their profile:");
-            foreach (var line in input.RecentActivity)
+            if (input.Involvement.Count > 0)
             {
-                text.AppendLine($"- {line}");
+                text.AppendLine($"Ways they have taken part in the community: {string.Join("; ", input.Involvement)}.");
             }
+
+            AppendList(text, "Recent activity, a few of the newest items from each part of their profile:", input.RecentActivity);
         }
 
         text.AppendLine("</profile>");
@@ -96,12 +96,54 @@ public static class SeasonCardPrompt
         return text.ToString();
     }
 
+    // The year being wrapped first and clearly marked, then (for a quiet year only) a little earlier background.
+    private static void AppendYear(StringBuilder text, SeasonCardPromptInput input, int year)
+    {
+        text.AppendLine($"The year being wrapped: {year}.");
+        if (input.Involvement.Count > 0)
+        {
+            text.AppendLine($"Ways they took part in the last 12 months: {string.Join("; ", input.Involvement)}.");
+        }
+
+        if (input.RecentActivity.Count > 0)
+        {
+            AppendList(text, $"Their activity in {year}, a few of the newest items from each part of their profile:", input.RecentActivity);
+        }
+        else
+        {
+            text.AppendLine($"Their profile shows no activity dated {year}.");
+        }
+
+        AppendList(text, $"Earlier, before {year} (background only, not part of this year):", input.EarlierActivity);
+    }
+
+    private static void AppendList(StringBuilder text, string heading, IReadOnlyList<string> lines)
+    {
+        if (lines.Count == 0)
+        {
+            return;
+        }
+
+        text.AppendLine(heading);
+        foreach (var line in lines)
+        {
+            text.AppendLine($"- {line}");
+        }
+    }
+
     private static string BuildInstructions() =>
         $"""
         You make a personal "Umbraco Wrapped" card for a member of the Umbraco open source community, a light-hearted
         look back at their year in the community. Use only what their profile shows: don't invent anything about their
         year. The card is a friendly animal that fits
         the person their public profile describes, drawn as a detailed flat illustration.
+
+        The card is about the year being wrapped, which the message names. Build the animal, the reason and the story
+        on what they did that year and on who they are now (their headline, bio and pinned items). Items marked as
+        earlier are background only: never present them as this year's, and never build the card around them; at most
+        a light nod to someone who has been around a while. If the year shows little, don't dig into the past to fill
+        the card: keep the story short and warm, celebrate the ways they take part and who they are, and don't mention
+        that the year was quiet.
 
         Reply with JSON with exactly these fields, written in this order:
         - animalName: the animal, one to three words (for example "Red fox"), at most {MaxAnimalNameLength} characters.
@@ -118,8 +160,8 @@ public static class SeasonCardPrompt
           second person, carrying the animal idea further. Make it clearly personal: weave in two or three concrete
           things the profile actually shows (a package or talk by its title, an event they spoke at or hosted, a
           repository or theme their pull requests and issues share, a topic they write about, something from their bio
-          or a pinned note), named specifically rather than generically. Look across all of their activity for the
-          themes and topics that run through it (what they build, fix, review, talk and write about) rather than only
+          or a pinned note), named specifically rather than generically. Look across all of their activity from the
+          year being wrapped for the themes and topics that run through it (what they build, fix, review, talk and write about) rather than only
           the first items, and reflect the ways they took part, without saying how often or how many. Warm, with the same
           light, affectionate humour as the reason. Never sarcasm or a joke at their expense; nothing about their
           appearance, age, gender, nationality or other personal traits; nothing that isn't in the profile (no invented
