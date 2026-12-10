@@ -305,13 +305,15 @@ public class ProfileActivityLinkLookupTests : IDisposable
     }
 
     [Fact]
-    public async Task Members_who_cannot_add_activity_cannot_look_links_up()
+    public async Task Members_outside_early_access_can_look_links_up_too()
     {
         var (service, handler) = Create(_ => Html(FullPage));
         var controller = await ControllerAsync(inEarlyAccess: false, service);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Preview(new LookUpActivityLinkRequest(Host + "/x"))).StatusCode);
-        Assert.Empty(handler.Requests);
+        var result = await controller.Preview(new LookUpActivityLinkRequest(Host + "/x"));
+
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.NotEmpty(handler.Requests);
     }
 
     private sealed class SettableTime(DateTimeOffset now) : TimeProvider

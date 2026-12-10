@@ -80,7 +80,7 @@ public class MemberFeedsMatchStatusTests : IDisposable
         Assert.IsType<MemberFeedResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
-    public async Task An_added_link_is_checked_and_returned_with_its_status_for_early_access_members()
+    public async Task An_added_link_is_checked_and_returned_with_its_status()
     {
         var profile = await CreateProfileAsync();
 
@@ -91,15 +91,14 @@ public class MemberFeedsMatchStatusTests : IDisposable
     }
 
     [Fact]
-    public async Task An_added_link_is_not_checked_for_other_members()
+    public async Task An_added_link_is_checked_for_members_outside_early_access_too()
     {
         var profile = await CreateProfileAsync();
 
         var added = Response(await CreateController(inEarlyAccess: false).Add(new AddFeedRequest("Mastodon", Mastodon), default));
 
-        Assert.Null(added.MatchStatus);
-        Assert.Empty(await _matchStore.GetForProfileAsync(profile.Id));
-        _syncClient.Verify(c => c.VerifyLinksAsync(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal("Held", added.MatchStatus);
+        Assert.Equal(ProfileMatchState.Held, (await _matchStore.GetForProfileAsync(profile.Id))[Mastodon].State);
     }
 
     [Fact]
@@ -192,20 +191,19 @@ public class MemberFeedsMatchStatusTests : IDisposable
     }
 
     [Fact]
-    public async Task The_list_carries_match_statuses_only_for_early_access_members()
+    public async Task The_list_carries_match_statuses_for_every_member()
     {
         var profile = await CreateProfileAsync();
         await _profileStore.AddFeedAsync(_memberKey, "Mastodon", Mastodon);
         await _profileStore.AddFeedAsync(_memberKey, "Blog", "https://octo.example");
         await _matchStore.RecordMemberRejectionAsync(profile.Id, Mastodon, []);
 
-        var early = Assert.IsAssignableFrom<IEnumerable<MemberFeedResponse>>(
-            Assert.IsType<OkObjectResult>(await CreateController(inEarlyAccess: true).List(default)).Value).ToList();
-        var others = Assert.IsAssignableFrom<IEnumerable<MemberFeedResponse>>(
-            Assert.IsType<OkObjectResult>(await CreateController(inEarlyAccess: false).List(default)).Value).ToList();
+        foreach (var inEarlyAccess in new[] { true, false })
+        {
+            var feeds = Assert.IsAssignableFrom<IEnumerable<MemberFeedResponse>>(
+                Assert.IsType<OkObjectResult>(await CreateController(inEarlyAccess).List(default)).Value).ToList();
 
-        Assert.Equivalent(new[] { (Mastodon, (string?)"Rejected"), ("https://octo.example", (string?)null) }, early.Select(f => (f.Url, f.MatchStatus)), strict: true);
-        Assert.NotEmpty(others);
-        Assert.All(others, f => Assert.Null(f.MatchStatus));
+            Assert.Equivalent(new[] { (Mastodon, (string?)"Rejected"), ("https://octo.example", (string?)null) }, feeds.Select(f => (f.Url, f.MatchStatus)), strict: true);
+        }
     }
 }

@@ -6,7 +6,8 @@ namespace UmbracoCommunity.Web.Features.OpenBadges.Infrastructure;
 /// <summary>
 /// Bakes Open Badges data into a PNG, per the Open Badges 2.0 Baking Specification: one uncompressed <c>iTXt</c>
 /// chunk with the keyword <c>openbadges</c>. It goes straight before the first <c>IDAT</c> chunk; any
-/// <c>openbadges</c> chunk already in the image is dropped, since only one may be present.
+/// <c>openbadges</c> chunk already in the image is dropped, since only one may be present. <see cref="AddTextChunk"/>
+/// does the same for any keyword (the season card images carry an XMP packet this way).
 /// </summary>
 public static class PngBadgeBaker
 {
@@ -17,7 +18,13 @@ public static class PngBadgeBaker
 
     public static bool IsPng(ReadOnlySpan<byte> data) => data.Length >= Signature.Length && data[..Signature.Length].SequenceEqual(Signature);
 
-    public static byte[] Bake(byte[] png, string text)
+    public static byte[] Bake(byte[] png, string text) => AddTextChunk(png, Keyword, text);
+
+    /// <summary>
+    /// Adds one uncompressed <c>iTXt</c> chunk with <paramref name="keyword"/> and <paramref name="text"/> straight
+    /// before the first <c>IDAT</c> chunk, dropping any <c>iTXt</c> chunk with the same keyword already in the image.
+    /// </summary>
+    public static byte[] AddTextChunk(byte[] png, string keyword, string text)
     {
         if (!IsPng(png))
         {
@@ -32,11 +39,11 @@ public static class PngBadgeBaker
         {
             if (!inserted && chunk.Type == "IDAT")
             {
-                WriteChunk(output, "iTXt", BuildITxtData(Keyword, text));
+                WriteChunk(output, "iTXt", BuildITxtData(keyword, text));
                 inserted = true;
             }
 
-            if (chunk.Type == "iTXt" && IsOpenBadgesChunk(png.AsSpan(chunk.DataOffset, chunk.Length)))
+            if (chunk.Type == "iTXt" && HasKeyword(png.AsSpan(chunk.DataOffset, chunk.Length), keyword))
             {
                 continue;
             }
@@ -99,9 +106,9 @@ public static class PngBadgeBaker
         return crc ^ 0xFFFFFFFFu;
     }
 
-    private static bool IsOpenBadgesChunk(ReadOnlySpan<byte> data)
+    private static bool HasKeyword(ReadOnlySpan<byte> data, string keywordText)
     {
-        var keyword = Encoding.Latin1.GetBytes(Keyword);
+        var keyword = Encoding.Latin1.GetBytes(keywordText);
         return data.Length > keyword.Length && data[..keyword.Length].SequenceEqual(keyword) && data[keyword.Length] == 0;
     }
 

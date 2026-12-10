@@ -500,20 +500,31 @@ public class MemberProfileStore
 
     /// <summary>
     /// Deletes the member's profile row and everything stored with it: links, pinned items, activity they added by hand,
-    /// link matches and their items in the community activity feed. Each is deleted explicitly rather than left to the database's cascades, and all of it in one
-    /// <c>SaveChanges</c>, so one transaction: either everything goes or nothing does. Returns what the caller still has
-    /// to clean up outside the database (the uploaded avatar and the pictures attached to activity), or null when the
-    /// member has no profile row.
+    /// link matches, their items in the community activity feed and their season cards (kept by member key, so deleted
+    /// even when there is no profile row). Each is deleted explicitly rather than left to the database's cascades, and
+    /// all of it in one <c>SaveChanges</c>, so one transaction: either everything goes or nothing does. Returns what the
+    /// caller still has to clean up outside the database (the uploaded avatar, the pictures attached to activity and the
+    /// cached share images of the season cards), or null when there was nothing to delete.
     /// </summary>
     public async Task<DeletedProfileFiles?> DeleteAsync(Guid memberKey, CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var seasonCards = await context.SeasonCards.Where(c => c.MemberKey == memberKey).ToListAsync(ct);
+        context.SeasonCards.RemoveRange(seasonCards);
+        List<string> seasonCardShareIds = [.. seasonCards.Select(c => c.ShareId)];
+
         var entity = await context.MemberProfiles
             .Include(p => p.Feeds)
             .Include(p => p.PinnedItems)
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
-        if (entity == null) return null;
+        if (entity == null)
+        {
+            if (seasonCards.Count == 0) return null;
+
+            await context.SaveChangesAsync(ct);
+            return new DeletedProfileFiles(null, [], seasonCardShareIds);
+        }
 
         var activityEntries = await context.MemberActivityEntries.Where(e => e.MemberProfileId == entity.Id).ToListAsync(ct);
         var matches = await context.ProfileMatches.Where(m => m.MemberProfileId == entity.Id).ToListAsync(ct);
@@ -529,7 +540,8 @@ public class MemberProfileStore
 
         return new DeletedProfileFiles(
             entity.AvatarMediaKey,
-            [.. activityEntries.Select(e => e.ImagePath).OfType<string>()]);
+            [.. activityEntries.Select(e => e.ImagePath).OfType<string>()],
+            seasonCardShareIds);
     }
 
     public async Task<List<MemberFeedEntity>> GetActiveFeedsAsync(Guid memberKey, CancellationToken ct = default)
@@ -699,7 +711,8 @@ public class MemberProfileStore
 }
 
 /// <summary>
-/// What a deleted profile left outside the database: the uploaded avatar's media item, if any, and the paths of the
-/// pictures attached to activity the member added (see <see cref="ProfileActivityImageStore"/>).
+/// What a deleted profile left outside the database: the uploaded avatar's media item, if any, the paths of the
+/// pictures attached to activity the member added (see <see cref="ProfileActivityImageStore"/>) and the share ids of
+/// the deleted season cards, whose share images may still be in the output cache.
 /// </summary>
-public sealed record DeletedProfileFiles(Guid? AvatarMediaKey, IReadOnlyList<string> ActivityImagePaths);
+public sealed record DeletedProfileFiles(Guid? AvatarMediaKey, IReadOnlyList<string> ActivityImagePaths, IReadOnlyList<string> SeasonCardShareIds);

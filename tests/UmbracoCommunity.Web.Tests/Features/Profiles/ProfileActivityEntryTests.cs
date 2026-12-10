@@ -213,14 +213,13 @@ public class ProfileActivityEntryTests : IDisposable
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_add_edit_or_see_activity()
+    public async Task Members_outside_early_access_can_add_and_see_activity_too()
     {
         await CreateProfileAsync();
         var controller = CreateController(inEarlyAccess: false);
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Add(Form(Entry()))).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Get()).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(await controller.Update(1, EditForm(Entry()))).StatusCode);
+        Assert.False(await controller.Add(Form(Entry())) is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.False(await controller.Get() is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
     }
 
     [Fact]

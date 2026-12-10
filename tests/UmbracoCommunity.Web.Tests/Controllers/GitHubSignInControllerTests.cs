@@ -29,7 +29,9 @@ public class GitHubSignInControllerTests
 {
     private const string PagePath = "/onboarding/";
     private const string PolicyVersion = "2026-11-01T09:30:00Z";
-    private static readonly DateTimeOffset Now = new(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+    // The real time, not a fixed date: the consent cookie's data protector checks its expiry against the system clock,
+    // so a cookie protected at a fixed moment reads back as expired once that moment is more than 15 minutes ago.
+    private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
     private readonly Guid _pageKey = Guid.NewGuid();
     private readonly EphemeralDataProtectionProvider _dataProtection = new();

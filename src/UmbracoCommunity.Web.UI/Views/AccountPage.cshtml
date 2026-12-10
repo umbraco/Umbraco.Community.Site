@@ -15,6 +15,7 @@
     var showFeeds = isOpen;
     var showBadges = isOpen && Model.OnboardingCompleted;
     var showMvpBadge = isOpen && Model.MvpBadges.Count > 0;
+    var showSeasonCard = isOpen && Model.SeasonCardPanel is not null;
 
     var panels = new List<(string Id, string Label)> { ("profile", "Profile") };
     if (showTimeline) { panels.Add(("timeline", "Timeline")); }
@@ -22,6 +23,7 @@
     if (showFeeds) { panels.Add(("feeds", "Feeds & links")); }
     if (showBadges) { panels.Add(("badges", "Forum badges")); }
     if (showMvpBadge) { panels.Add(("mvp-badge", Model.MvpBadges.Count > 1 ? "MVP badges" : "MVP badge")); }
+    if (showSeasonCard) { panels.Add(("season-card", "Umbraco Wrapped")); }
 }
 
 @{
@@ -246,6 +248,14 @@
                                 </li>
                             }
                         </ul>
+                    </section>
+                }
+
+                @if (showSeasonCard)
+                {
+                    <section id="season-card" class="account-page__panel" data-account-panel aria-labelledby="account-panel-season-card-title">
+                        <h2 id="account-panel-season-card-title" class="account-page__panel-title" tabindex="-1">Your Umbraco Wrapped</h2>
+                        <partial name="~/Views/Partials/Components/SeasonCardPanel.cshtml" model="Model.SeasonCardPanel" />
                     </section>
                 }
             </div>

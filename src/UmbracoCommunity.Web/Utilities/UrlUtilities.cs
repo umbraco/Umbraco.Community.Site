@@ -32,8 +32,11 @@ internal class UrlUtilities
 
     /// <summary>
     /// Converts a relative URL to an absolute URL using the current request's scheme and host.
-    /// Returns the URL unchanged if it's already absolute.
-    /// Returns null if the URL is empty or there's no HTTP context.
+    /// Returns the URL unchanged if it's already an absolute http or https URL. A path starting with "/" is always
+    /// relative to the site (on Linux and macOS .NET would otherwise read "/path" as an absolute file:// URI), and a
+    /// protocol-relative "//host/path" gets the request's scheme.
+    /// Returns null if the URL is empty, there's no HTTP context, or it is an absolute URL of another kind
+    /// (file:, data:, javascript: ...), which can't be made into a web address.
     /// </summary>
     public string? MakeAbsoluteUrl(string? relativeUrl)
     {
@@ -42,18 +45,18 @@ internal class UrlUtilities
             return null;
         }
 
-        if (Uri.TryCreate(relativeUrl, UriKind.Absolute, out _))
+        if (!relativeUrl.StartsWith('/') && Uri.TryCreate(relativeUrl, UriKind.Absolute, out var absolute))
         {
-            return relativeUrl;
+            return absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps ? relativeUrl : null;
         }
 
         var baseUri = GetCurrentBaseUri();
-        if (baseUri is null)
+        if (baseUri is null || !Uri.TryCreate(relativeUrl, UriKind.Relative, out var relative))
         {
             return null;
         }
 
-        return new Uri(baseUri, relativeUrl).ToString();
+        return new Uri(baseUri, relative).ToString();
     }
 
     /// <summary>

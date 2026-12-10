@@ -425,6 +425,48 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.ToTable("SocialPostJudgments", (string)null);
                 });
 
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.SeasonCards.Data.SeasonCardEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<string>("AnimalName")
+                        .IsRequired()
+                        .HasMaxLength(60);
+
+                    b.Property<DateTime>("CreatedUtc");
+
+                    b.Property<Guid>("MemberKey");
+
+                    b.Property<int>("Number");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200);
+
+                    b.Property<int>("SeasonYear");
+
+                    b.Property<string>("ShareId")
+                        .IsRequired()
+                        .HasMaxLength(32);
+
+                    b.Property<string>("Story")
+                        .HasMaxLength(600);
+
+                    b.Property<string>("Svg")
+                        .IsRequired();
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShareId")
+                        .IsUnique();
+
+                    b.HasIndex("MemberKey", "SeasonYear", "Number")
+                        .IsUnique();
+
+                    b.ToTable("SeasonCards", (string)null);
+                });
+
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
                 {
                     b.HasOne("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberProfileEntity", "MemberProfile")

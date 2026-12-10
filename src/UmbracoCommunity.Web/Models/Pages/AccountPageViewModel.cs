@@ -1,5 +1,6 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Models.ViewModels.Components;
 
 namespace UmbracoCommunity.Web.Models.Pages;
 
@@ -90,6 +91,9 @@ public class AccountPageViewModel(IPublishedContent currentPage) : PageViewModel
 
     /// <summary>The forum badges the member chose to show, as the header's badge row shows them. Empty for none.</summary>
     public IReadOnlyList<ProfileBadge> ProfileBadges { get; set; } = [];
+
+    /// <summary>The season card section, or null when the member isn't offered a season card now.</summary>
+    public SeasonCardPanelViewModel? SeasonCardPanel { get; set; }
 
     /// <summary>When the external platform last synced this member's profile data, if known.</summary>
     public DateTimeOffset? LastSyncedAt { get; set; }
