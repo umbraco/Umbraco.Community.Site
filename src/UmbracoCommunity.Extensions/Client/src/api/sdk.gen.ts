@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateBlogArticleData, CreateBlogArticleErrors, CreateBlogArticleResponses, GetExternalMemberGroupsData, GetExternalMemberGroupsErrors, GetExternalMemberGroupsResponses, GetPosterData, GetPosterErrors, GetPosterResponses, GetPreviewData, GetPreviewErrors, GetPreviewResponses, ImportPosterData, ImportPosterErrors, ImportPosterResponses, IsBlogNodeData, IsBlogNodeErrors, IsBlogNodeResponses, PlanData, PlanErrors, PlanResponses, PostRefreshSessionizeCacheData, PostRefreshSessionizeCacheErrors, PostRefreshSessionizeCacheResponses, RegenerateData, RegenerateErrors, RegenerateResponses, RunData, RunErrors, RunResponses, SetExternalMemberGroupsData, SetExternalMemberGroupsErrors, SetExternalMemberGroupsResponses, StatusData, StatusErrors, StatusResponses } from './types.gen';
+import type { CreateBlogArticleData, CreateBlogArticleErrors, CreateBlogArticleResponses, GetCommunityProfileData, GetCommunityProfileErrors, GetCommunityProfileResponses, GetExternalMemberGroupsData, GetExternalMemberGroupsErrors, GetExternalMemberGroupsResponses, GetPosterData, GetPosterErrors, GetPosterResponses, GetPreviewData, GetPreviewErrors, GetPreviewResponses, ImportPosterData, ImportPosterErrors, ImportPosterResponses, IsBlogNodeData, IsBlogNodeErrors, IsBlogNodeResponses, PlanData, PlanErrors, PlanResponses, PostRefreshSessionizeCacheData, PostRefreshSessionizeCacheErrors, PostRefreshSessionizeCacheResponses, RegenerateData, RegenerateErrors, RegenerateResponses, RunData, RunErrors, RunResponses, SearchCommunityProfilesData, SearchCommunityProfilesErrors, SearchCommunityProfilesResponses, SetExternalMemberGroupsData, SetExternalMemberGroupsErrors, SetExternalMemberGroupsResponses, StatusData, StatusErrors, StatusResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -27,6 +27,18 @@ export const createBlogArticle = <ThrowOnError extends boolean = true>(options: 
 export const isBlogNode = <ThrowOnError extends boolean = true>(options: Options<IsBlogNodeData, ThrowOnError>): RequestResult<IsBlogNodeResponses, IsBlogNodeErrors, ThrowOnError> => (options.client ?? client).get<IsBlogNodeResponses, IsBlogNodeErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/umbraco/umbracocommunityextensions/api/v1/blog/{nodeKey}/is-blog',
+    ...options
+});
+
+export const getCommunityProfile = <ThrowOnError extends boolean = true>(options: Options<GetCommunityProfileData, ThrowOnError>): RequestResult<GetCommunityProfileResponses, GetCommunityProfileErrors, ThrowOnError> => (options.client ?? client).get<GetCommunityProfileResponses, GetCommunityProfileErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/umbracocommunityextensions/api/v1/community-profiles/{memberKey}',
+    ...options
+});
+
+export const searchCommunityProfiles = <ThrowOnError extends boolean = true>(options?: Options<SearchCommunityProfilesData, ThrowOnError>): RequestResult<SearchCommunityProfilesResponses, SearchCommunityProfilesErrors, ThrowOnError> => (options?.client ?? client).get<SearchCommunityProfilesResponses, SearchCommunityProfilesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/umbracocommunityextensions/api/v1/community-profiles/search',
     ...options
 });
 
