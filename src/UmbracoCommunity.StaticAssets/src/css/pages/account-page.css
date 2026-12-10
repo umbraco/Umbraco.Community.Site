@@ -258,8 +258,9 @@ dc-account-profile-hero {
   }
 }
 
-/* Side menu and panels (<dc-account-nav>): a row of links above the panel on small screens, a menu beside it from
-   --md up. Without JavaScript every panel shows, one after the other, and the links jump to them. */
+/* Side menu and panels (<dc-account-nav>): a grid of tiles above the panel on small screens, every section in view
+   without scrolling sideways, and a menu beside the panel from --md up. Without JavaScript every panel shows, one
+   after the other, and the links jump to them. */
 .account-page__body {
   /* Clear of the site's fixed header once the page has scrolled. */
   --account-page-sticky-top: 6rem;
@@ -279,22 +280,15 @@ dc-account-profile-hero {
 
 .account-page__nav {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--unit-xs);
   min-width: 0;
-  overflow-x: auto;
-  /* Room for the focus ring of the links in the scrolling row. */
-  padding: var(--unit-xxs);
-  margin: calc(var(--unit-xxs) * -1);
+  padding-bottom: var(--unit-sm);
   border-bottom: 1px solid var(--color-light-grey);
-  scrollbar-width: thin;
 
   @media (--md) {
-    flex-direction: column;
     align-items: stretch;
-    overflow-x: visible;
     padding: 0;
-    margin: 0;
     border-bottom: none;
     /* Stays in view below the site header while a long panel scrolls. */
     position: sticky;
@@ -302,30 +296,53 @@ dc-account-profile-hero {
   }
 }
 
+/* Two columns of tiles (three from --sm), so even the longest menu stays a few rows short; an odd last tile takes the
+   whole row rather than leaving a gap. A single column of links from --md up. */
 .account-page__nav-list {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--unit-xxs);
   margin: 0;
   padding: 0;
   list-style: none;
 
+  @media (--sm-down) {
+    > li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (--sm) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
   @media (--md) {
+    display: flex;
     flex-direction: column;
   }
 }
 
-/* 44px tall: comfortably above the WCAG 2.5.8 minimum target size. */
+/* 44px tall: comfortably above the WCAG 2.5.8 minimum target size. On small screens a tile with a light fill, so it
+   reads as something to tap; a long label wraps inside its tile rather than widening it. */
 #main-content .account-page .account-page__nav-link {
   display: flex;
   align-items: center;
+  height: 100%;
   min-height: 44px;
-  padding: 0 var(--unit-sm);
+  padding: var(--unit-xxs) var(--unit-sm);
   border-radius: var(--border-radius-md);
   color: var(--color-identity-blue);
   font-weight: var(--font-weight-bold);
-  white-space: nowrap;
+  line-height: 1.25;
   text-decoration: none;
-  background: none;
+  background: var(--color-light);
+
+  @media (--md) {
+    height: auto;
+    padding-block: 0;
+    white-space: nowrap;
+    background: none;
+  }
 }
 
 #main-content .account-page .account-page__nav-link:hover {
@@ -345,14 +362,15 @@ dc-account-profile-hero {
   box-shadow: inset 4px 0 0 var(--color-pink);
 }
 
+/* Small and to the side under the tiles on small screens, so it doesn't compete with them; under a rule at the foot of
+   the menu from --md up. */
 .account-page__nav-logout {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding-inline: var(--unit-sm);
+  align-self: flex-end;
 
   @media (--md) {
+    align-self: stretch;
     margin: var(--unit-sm) 0 0;
-    padding-top: var(--unit-sm);
+    padding: var(--unit-sm) var(--unit-sm) 0;
     border-top: 1px solid var(--color-light-grey);
   }
 }

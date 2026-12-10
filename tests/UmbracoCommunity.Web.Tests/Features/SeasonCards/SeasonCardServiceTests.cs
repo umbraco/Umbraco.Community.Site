@@ -111,6 +111,44 @@ public class SeasonCardServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HasCard_is_false_before_the_first_card_and_true_once_it_is_made()
+    {
+        var service = await ServiceAsync();
+
+        Assert.False(await service.HasCardAsync(_memberKey, Season));
+
+        // The false answer is cached, but making a card on this server replaces it straight away.
+        await service.CreateNextAsync(_memberKey, Season, true);
+
+        Assert.True(await service.HasCardAsync(_memberKey, Season));
+        Assert.False(await service.HasCardAsync(_memberKey, Season - 1));
+    }
+
+    [Fact]
+    public async Task HasCard_is_cached_per_member_and_season()
+    {
+        var service = await ServiceAsync();
+        Assert.False(await service.HasCardAsync(_memberKey, Season));
+
+        // A card stored behind the service's back (as by another server) isn't seen until the cached answer expires.
+        await new SeasonCardStore(_database).AddOrGetExistingAsync(new SeasonCardEntity
+        {
+            MemberKey = _memberKey,
+            SeasonYear = Season,
+            Number = 1,
+            AnimalName = "Otter",
+            Reason = "Playful and helpful.",
+            Svg = GoodSvg,
+            ShareId = SeasonCardService.NewShareId(),
+            CreatedUtc = _clock.Now.UtcDateTime,
+        });
+
+        Assert.False(await service.HasCardAsync(_memberKey, Season));
+        Assert.True(await new SeasonCardStore(_database).AnyAsync(_memberKey, Season));
+        Assert.Equal(TimeSpan.FromMinutes(2), SeasonCardService.HasCardCacheDuration);
+    }
+
+    [Fact]
     public async Task An_empty_story_is_asked_for_again()
     {
         var service = await ServiceAsync();
