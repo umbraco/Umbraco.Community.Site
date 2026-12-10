@@ -1,0 +1,18 @@
+@using UmbracoCommunity.Web.Features.SeasonCards.Models
+@model SeasonCardDto
+
+@* The card itself. The SVG was rebuilt through SeasonCardSvgSanitizer before it was stored, and is labelled
+   (role="img", aria-label) by SeasonCardSvgSanitizer.ForDisplay. dc-season-card.element.ts draws the same markup
+   for a card made on the account page. *@
+<figure class="dc-season-card">
+    <div class="dc-season-card__art">@Html.Raw(Model.Svg)</div>
+    <figcaption class="dc-season-card__caption">
+        <p class="dc-season-card__animal">@Model.AnimalName</p>
+        <p class="dc-season-card__reason">@Model.Reason</p>
+        @if (!string.IsNullOrWhiteSpace(Model.Story))
+        {
+            @* Plain text, always encoded. *@
+            <p class="dc-season-card__story">@Model.Story</p>
+        }
+    </figcaption>
+</figure>

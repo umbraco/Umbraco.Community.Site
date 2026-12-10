@@ -9,6 +9,7 @@ import "../integrations/index.js";
 import { FAQsAccordion } from "../components/faqs-accordion.element";
 import { polyfillCountryFlagEmojis } from "country-flag-emoji-polyfill";
 import { listenForMemberAvatarChanges } from "../util/member-avatar-sync";
+import { initProfileLinkCards } from "../components/profile-link-card/profile-link-card";
 
 polyfillCountryFlagEmojis("Twemoji Country Flags", "/fonts/TwemojiCountryFlags.woff2");
 
@@ -25,6 +26,9 @@ window.localeResolver = new LocaleResolver();
 
 // Update the header avatar straight away when the member uploads or removes their avatar.
 listenForMemberAvatarChanges();
+
+// Hover cards for profile links in rich text.
+initProfileLinkCards();
 
 function getClickedWebComponentElement(e: Event): HTMLElement | undefined {
   const path = e.composedPath();

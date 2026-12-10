@@ -33,6 +33,15 @@ public sealed record ProfileActivityGraph(
         _ => countKey,
     };
 
+    /// <summary>The icon key of the forum replies figure.</summary>
+    public const string ReplyIconKey = "reply";
+
+    /// <summary>The icon key of the pull request reviews figure.</summary>
+    public const string ReviewIconKey = "review";
+
+    /// <summary>The icon key of the issue comments figure.</summary>
+    public const string IssueCommentIconKey = "comment";
+
     /// <summary>True when nothing happened in the window; the graph is not shown then.</summary>
     public bool IsEmpty => Weeks.All(w => w.Count == 0);
 
@@ -96,7 +105,7 @@ public sealed record ProfileActivityGraph(
             {
                 if (replies > 0)
                 {
-                    items.Add(new ProfileActivitySummaryItem(replies, replies == 1 ? "forum reply" : "forum replies", "reply"));
+                    items.Add(new ProfileActivitySummaryItem(replies, replies == 1 ? "forum reply" : "forum replies", ReplyIconKey));
                 }
 
                 if (solved > 0)
@@ -108,13 +117,13 @@ public sealed record ProfileActivityGraph(
             if (group == Models.PlatformActivityGroups.PullRequests && reviews > 0)
             {
                 items.Add(new ProfileActivitySummaryItem(
-                    reviews, reviews == 1 ? "pull request review" : "pull request reviews", "review"));
+                    reviews, reviews == 1 ? "pull request review" : "pull request reviews", ReviewIconKey));
             }
 
             if (group == Models.PlatformActivityGroups.Issues && issueComments > 0)
             {
                 items.Add(new ProfileActivitySummaryItem(
-                    issueComments, issueComments == 1 ? "issue comment" : "issue comments", "comment"));
+                    issueComments, issueComments == 1 ? "issue comment" : "issue comments", IssueCommentIconKey));
             }
         }
 

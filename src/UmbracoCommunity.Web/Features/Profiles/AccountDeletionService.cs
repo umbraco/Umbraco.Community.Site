@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Services;
 using UmbracoCommunity.Web.Features.Profiles.Data;
+using UmbracoCommunity.Web.Features.SeasonCards;
 
 namespace UmbracoCommunity.Web.Features.Profiles;
 
@@ -29,17 +31,19 @@ public enum AccountDeletionStatus
 /// <para>In order, each step logged and the later ones carrying on when one fails:</para>
 /// <list type="number">
 /// <item>Writes the deletion note (handle, platform profile id, when), first, so administrators always hear of it.</item>
-/// <item>Deletes the profile row and everything stored with it in one transaction (<see cref="MemberProfileStore.DeleteAsync"/>).
+/// <item>Deletes the profile row and everything stored with it in one transaction (<see cref="MemberProfileStore.DeleteAsync"/>),
+/// their season cards included.
 /// If the note or this fails, nothing else happens and the member stays signed in to try again.</item>
 /// <item>Deletes the Umbraco member: a lightweight external member (which takes its member groups and GitHub login
 /// with it), or a content member not converted yet. The GitHub login link is then deleted again and checked, so signing
 /// in with GitHub later always creates a new, empty member.</item>
 /// <item>Deletes the profile again, in case a page request that was already running set it up afresh before the
-/// member was gone (automatic onboarding, see <see cref="ProfileAutoOnboardingService"/>).</item>
+/// member was gone (automatic onboarding, see <see cref="ProfileAutoOnboardingService"/>) or stored a season card.</item>
 /// <item>Deletes the uploaded avatar's media item and the pictures attached to activity the member added. Timeline
 /// preview pictures and the <c>ProfileTimelinePreviews</c>/<c>SocialPostJudgments</c> rows are shared per address,
 /// not the member's, so they stay.</item>
-/// <item>Forgets the profile's cached activity, so nothing of it is served again.</item>
+/// <item>Forgets the profile's cached activity and the cached share images of their season cards, so nothing of them
+/// is served again.</item>
 /// </list>
 /// <para>Once the note is written the request's cancellation is ignored, so a closed tab can't stop a deletion half way.
 /// Signing the member out is the caller's job (it needs the request).</para>
@@ -54,6 +58,7 @@ public sealed class AccountDeletionService
     private readonly IMediaService _mediaService;
     private readonly ProfileActivityImageStore _activityImages;
     private readonly AppCaches _appCaches;
+    private readonly IOutputCacheStore _outputCache;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AccountDeletionService> _logger;
     private readonly Search.CommunityProfilesIndexer? _profilesIndexer;
@@ -67,6 +72,7 @@ public sealed class AccountDeletionService
         IMediaService mediaService,
         ProfileActivityImageStore activityImages,
         AppCaches appCaches,
+        IOutputCacheStore outputCache,
         TimeProvider timeProvider,
         ILogger<AccountDeletionService> logger,
         Search.CommunityProfilesIndexer? profilesIndexer = null)
@@ -80,6 +86,7 @@ public sealed class AccountDeletionService
         _mediaService = mediaService;
         _activityImages = activityImages;
         _appCaches = appCaches;
+        _outputCache = outputCache;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -137,7 +144,7 @@ public sealed class AccountDeletionService
         {
             if (await _profiles.DeleteAsync(memberKey, CancellationToken.None) is { } recreated)
             {
-                _logger.LogInformation("Deleted the profile of {Handle} again: it was set up afresh during the deletion", gitHubHandle);
+                _logger.LogInformation("Deleted the profile data of {Handle} again: some was stored during the deletion", gitHubHandle);
                 leftovers.Add(recreated);
             }
         }
@@ -159,6 +166,10 @@ public sealed class AccountDeletionService
 
         ProfileActivityService.ClearCaches(_appCaches.RuntimeCache, gitHubHandle);
         _appCaches.RuntimeCache.Clear(ProfileActivityEntryService.CacheKey(gitHubHandle));
+        foreach (var shareId in leftovers.SelectMany(files => files.SeasonCardShareIds))
+        {
+            completed &= await TryEvictSeasonCardImageAsync(shareId, gitHubHandle);
+        }
 
         _logger.LogInformation("Member {Handle} ({MemberKey}) deleted their account", gitHubHandle, memberKey);
         return completed ? AccountDeletionStatus.Deleted : AccountDeletionStatus.DeletedWithProblems;
@@ -214,6 +225,21 @@ public sealed class AccountDeletionService
         }
 
         return deleted;
+    }
+
+    // The share page is gone with the card, but its image may still be served from the output cache until it expires.
+    private async Task<bool> TryEvictSeasonCardImageAsync(string shareId, string gitHubHandle)
+    {
+        try
+        {
+            await _outputCache.EvictByTagAsync(SeasonCardRoutes.ImageCacheTag(shareId), CancellationToken.None);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not forget the cached season card image of {Handle}", gitHubHandle);
+            return false;
+        }
     }
 
     private bool TryDeleteAvatar(Guid? mediaKey, string gitHubHandle)

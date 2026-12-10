@@ -7,6 +7,7 @@ using Umbraco.Cms.Core.Routing;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Features.Sessionize.Infrastructure;
 using UmbracoCommunity.Web.Models.PublishedModels;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
@@ -94,6 +95,8 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
         await ApplyCommunityProfileOverridesAsync(viewModel, currentPage);
 
         ApplyProfileDirectoryOverrides(viewModel, currentPage);
+        // A season card's share page is routed to that same node (see SeasonCardContentFinder).
+        ApplySeasonCardOverrides(viewModel, currentPage);
 
         return viewModel;
     }
@@ -244,6 +247,28 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
         {
             ApplyPublicProfileSeo(viewModel, viewable.Profile);
         }
+    }
+
+    private void ApplySeasonCardOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)
+    {
+        if (currentPage is not CommunityProfilePage
+            || _httpContextAccessor.HttpContext is not { } httpContext
+            || httpContext.Items[SeasonCardContentFinder.ShareItemKey] is not SeasonCardShare share)
+        {
+            return;
+        }
+
+        var request = httpContext.Request;
+        viewModel.MetaTitle = SeasonCardText.ShareTitle(share.DisplayName, share.SeasonYear, share.AnimalName);
+        viewModel.MetaDescription = share.Reason;
+        viewModel.CanonicalUrl = $"{request.Scheme}://{request.Host}{request.Path}";
+
+        // Shared on purpose, but not for search engines (and never in the sitemap).
+        viewModel.Robots = "noindex, follow";
+        viewModel.OpenGraphType = "website";
+        viewModel.TwitterCard = "summary_large_image";
+        viewModel.OpenGraphImageUrl = _urlUtilities.MakeAbsoluteUrl(SeasonCardRoutes.ImagePath(share.ShareId)) ?? string.Empty;
+        viewModel.OpenGraphImageSize = (SeasonCardImageRenderer.Width, SeasonCardImageRenderer.Height);
     }
 
     private void ApplyPublicProfileSeo(MetaTagsViewModel viewModel, CommunityProfile profile)

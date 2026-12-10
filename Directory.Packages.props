@@ -6,47 +6,45 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Umbraco. Held at rc3: Umbraco.AI.Search 19.0.0-rc.1 fails to type-load on CMS rc5 (took staging down),
-         and AI.Search rc.2 needs CMS 19.0.0 final, which isn't on nuget.org yet. -->
-    <PackageVersion Include="Umbraco.Cms" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Core" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0-rc3" />
+    <PackageVersion Include="Umbraco.Cms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Core" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Web.Website" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Api.Common" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="19.0.0" />
     <!-- Umbraco Cloud & Deploy -->
-    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0-rc2" />
-    <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0-rc3" />
-    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0-rc2" />
-    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0-rc2" />
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0-rc2" />
-    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0-rc2" />
+    <PackageVersion Include="Umbraco.Cloud.Cms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cloud.StorageProviders.AzureBlob" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.OnPrem" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Cloud" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Deploy.Core" Version="19.0.0" />
     <!-- Umbraco Forms -->
-    <PackageVersion Include="Umbraco.Forms" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Core" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Core.Providers" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Forms.Web" Version="19.0.0-rc1" />
+    <PackageVersion Include="Umbraco.Forms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Core" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Core.Providers" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms.Web" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Forms.Deploy" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0-rc.1" />
+    <PackageVersion Include="Umbraco.Mcp.HostedAuth" Version="19.0.0" />
     <!-- Umbraco AI -->
-    <PackageVersion Include="Umbraco.AI" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Agent" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Agent.Copilot.Workspace" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Amazon" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Anthropic" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Google" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.MicrosoftFoundry" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.OpenAI" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Prompt" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Search" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.TypeSafe" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Search.Db.Sqlite" Version="19.0.0-rc.1" />
-    <PackageVersion Include="Umbraco.AI.Search.Db.SqlServer" Version="19.0.0-rc.1" />
+    <PackageVersion Include="Umbraco.AI" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Agent.Copilot.Workspace" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Amazon" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Anthropic" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Google" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.MicrosoftFoundry" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.OpenAI" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Prompt" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.TypeSafe" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search.Db.Sqlite" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.AI.Search.Db.SqlServer" Version="19.0.0" />
     <!-- Umbraco Automate -->
-    <PackageVersion Include="Umbraco.Automate" Version="19.0.0-rc1" />
-    <PackageVersion Include="Umbraco.Automate.Core" Version="19.0.0-rc1" />
+    <PackageVersion Include="Umbraco.Automate" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Automate.Core" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Deploy.Automate" Version="19.0.0-rc1" />
     <!-- Umbraco Community Packages -->
     <PackageVersion Include="Umbraco.Community.BlockPreview" Version="7.0.0-rc1" />
@@ -71,6 +69,9 @@
     <PackageVersion Include="Joonasw.AspNetCore.SecurityHeaders" Version="6.0.0" />
     <!-- Transitive only (Umbraco.Automate.Core > WorkflowCore asks for 1.1.0, which has GHSA-g94r-2vxg-569j). -->
     <PackageVersion Include="OpenTelemetry.Api" Version="1.21.0" />
+    <!-- Transitive only (Umbraco.Cms.Api.Management > OpenIddict > Microsoft.IdentityModel.Tokens asks for 10.0.2,
+         which has GHSA-jhxf-6qff-p2jg). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Schema.NET" Version="13.0.0" />
   </ItemGroup>

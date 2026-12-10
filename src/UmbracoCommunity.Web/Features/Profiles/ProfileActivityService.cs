@@ -200,7 +200,10 @@ public sealed class ProfileActivityService
                 .ToList(),
             OtherActivities = profile.OtherActivities
                 .Concat(InSection(PlatformActivityGroups.Other, [])
-                    .Select(e => new ProfileOtherActivity(ProfileActivityEntry.KindLabel(e.Kind), e.Title, e.Url, At(e), e.Description, ProfileActivityEntry.ActivityId(e.Id))))
+                    .Select(e => new ProfileOtherActivity(ProfileActivityEntry.KindLabel(e.Kind), e.Title, e.Url, At(e), e.Description, ProfileActivityEntry.ActivityId(e.Id))
+                    {
+                        IsTalk = e.Kind == ProfileActivityEntry.Talk,
+                    }))
                 .OrderByDescending(a => a.Date)
                 .ToList(),
             ActivityImages = images,
@@ -639,14 +642,19 @@ public sealed class ProfileActivityService
                 .Select(a => new ProfileSocialPost(a.Platform ?? "Social", a.Url!, Truncate(a.Title)!, a.OccurredAt, a.Id))
                 .ToList(),
             // An RSVP, an attendance, hosting and speaking at the same event are one item, shown as the most
-            // notable of them (speaking, then hosting, then signing up). Items without a link can't be matched.
+            // notable of them (speaking, then hosting, then signing up), which still knows every role the member had
+            // there (so hosting an event they also spoke at counts as hosting). Items without a link can't be matched.
             Meetups: items(PlatformActivityGroups.Meetups)
                 .GroupBy(a => a.Url)
                 .SelectMany(g => g.Key == null
-                    ? g.AsEnumerable()
-                    : new[] { g.OrderByDescending(a => MeetupRank(a.Type)).ThenByDescending(a => a.OccurredAt).First() })
-                .OrderByDescending(a => a.OccurredAt)
-                .Select(a => new ProfileMeetup(MeetupAction(a.Type), a.Title!, null, a.OccurredAt, a.Url, a.Id))
+                    ? g.Select(a => (Shown: a, Roles: (IReadOnlyList<PlatformActivity>)[a]))
+                    : [(g.OrderByDescending(a => MeetupRank(a.Type)).ThenByDescending(a => a.OccurredAt).First(), g.ToList())])
+                .OrderByDescending(m => m.Shown.OccurredAt)
+                .Select(m => new ProfileMeetup(MeetupAction(m.Shown.Type), m.Shown.Title!, null, m.Shown.OccurredAt, m.Shown.Url, m.Shown.Id)
+                {
+                    Spoke = m.Roles.Any(a => MeetupRank(a.Type) == MeetupSpoke),
+                    Hosted = m.Roles.Any(a => MeetupRank(a.Type) == MeetupHosted),
+                })
                 .ToList())
         {
             PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),

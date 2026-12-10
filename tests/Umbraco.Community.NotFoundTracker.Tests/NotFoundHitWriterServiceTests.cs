@@ -10,23 +10,29 @@ namespace Umbraco.Community.NotFoundTracker.Tests;
 public class NotFoundHitWriterServiceTests : IDisposable
 {
     private readonly DbContextOptions<NotFoundTrackerDbContext> _dbOptions;
-    private readonly Microsoft.Data.Sqlite.SqliteConnection _connection;
+    private readonly Microsoft.Data.Sqlite.SqliteConnection _keepAlive;
 
     public NotFoundHitWriterServiceTests()
     {
-        // In-memory SQLite — held open via a single connection so the schema persists.
-        _connection = new Microsoft.Data.Sqlite.SqliteConnection("Filename=:memory:");
-        _connection.Open();
+        // Named, shared-cache in-memory SQLite, unique per test. Each context opens its own
+        // connection (as in production), because the writer runs on a background thread while
+        // the test polls: sharing one SqliteConnection between them fails intermittently with
+        // "SQLite Error 5: unable to delete/modify user-function due to active statements",
+        // as every new context re-registers EF's SQLite functions on the connection it's given.
+        // _keepAlive only holds the database open; nothing queries through it.
+        var connectionString = $"Data Source=notfound-writer-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+        _keepAlive = new Microsoft.Data.Sqlite.SqliteConnection(connectionString);
+        _keepAlive.Open();
 
         _dbOptions = new DbContextOptionsBuilder<NotFoundTrackerDbContext>()
-            .UseSqlite(_connection)
+            .UseSqlite(connectionString)
             .Options;
 
         using var context = new NotFoundTrackerDbContext(_dbOptions);
         context.Database.EnsureCreated();
     }
 
-    public void Dispose() => _connection.Dispose();
+    public void Dispose() => _keepAlive.Dispose();
 
     private NotFoundTrackerDbContext CreateContext() => new(_dbOptions);
 

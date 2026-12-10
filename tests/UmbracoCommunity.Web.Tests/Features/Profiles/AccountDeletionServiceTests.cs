@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -16,6 +17,8 @@ using UmbracoCommunity.Web.Features.Profiles.Controllers;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.SeasonCards;
+using UmbracoCommunity.Web.Features.SeasonCards.Data;
 using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Profiles;
@@ -38,6 +41,7 @@ public class AccountDeletionServiceTests : IDisposable
     private readonly Mock<IMemberService> _members = new();
     private readonly Mock<IExternalLoginWithKeyService> _logins = new();
     private readonly Mock<IMediaService> _media = new();
+    private readonly Mock<IOutputCacheStore> _outputCache = new();
     private readonly AppCaches _caches = new(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance));
     private readonly Guid _memberKey = Guid.NewGuid();
     private readonly Guid _avatarKey = Guid.NewGuid();
@@ -71,6 +75,7 @@ public class AccountDeletionServiceTests : IDisposable
             _media.Object,
             new ProfileActivityImageStore(_files.FileSystem, NullLogger<ProfileActivityImageStore>.Instance),
             _caches,
+            _outputCache.Object,
             TimeProvider.System,
             NullLogger<AccountDeletionService>.Instance);
 
@@ -173,6 +178,75 @@ public class AccountDeletionServiceTests : IDisposable
         Assert.Null(_caches.RuntimeCache.Get(ProfileActivityService.CacheKey(Handle)));
         Assert.Null(_caches.RuntimeCache.Get(ProfileActivityEntryService.CacheKey(Handle)));
     }
+
+    [Fact]
+    public async Task Deleting_removes_the_members_season_cards_and_forgets_their_share_images()
+    {
+        await CreateFullProfileAsync();
+        SetUpExternalMember();
+        SetUpAvatar();
+        var otherMember = Guid.NewGuid();
+        await using (var context = _database.CreateDbContext())
+        {
+            context.SeasonCards.AddRange(
+                SeasonCard(_memberKey, 1, "AAAAAAAAAAAAAAAAAAAAAA"),
+                SeasonCard(_memberKey, 2, "BBBBBBBBBBBBBBBBBBBBBB"),
+                SeasonCard(otherMember, 1, "CCCCCCCCCCCCCCCCCCCCCC"));
+            await context.SaveChangesAsync();
+        }
+
+        var status = await CreateService().DeleteAsync(_memberKey, Handle);
+
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
+        await using (var context = _database.CreateDbContext())
+        {
+            Assert.Equal(new[] { otherMember }, await context.SeasonCards.Select(c => c.MemberKey).ToListAsync());
+        }
+
+        _outputCache.Verify(c => c.EvictByTagAsync(SeasonCardRoutes.ImageCacheTag("AAAAAAAAAAAAAAAAAAAAAA"), It.IsAny<CancellationToken>()), Times.Once);
+        _outputCache.Verify(c => c.EvictByTagAsync(SeasonCardRoutes.ImageCacheTag("BBBBBBBBBBBBBBBBBBBBBB"), It.IsAny<CancellationToken>()), Times.Once);
+        _outputCache.Verify(c => c.EvictByTagAsync(SeasonCardRoutes.ImageCacheTag("CCCCCCCCCCCCCCCCCCCCCC"), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Season_cards_stored_while_the_account_was_being_deleted_are_deleted_too()
+    {
+        await CreateFullProfileAsync();
+        SetUpAvatar();
+        SetUpExternalMember();
+        // A card that was being drawn when the deletion started is stored after the profile is gone.
+        _externalMembers.Setup(m => m.DeleteAsync(_memberKey))
+            .Returns(async () =>
+            {
+                await using var context = _database.CreateDbContext();
+                context.SeasonCards.Add(SeasonCard(_memberKey, 1, "DDDDDDDDDDDDDDDDDDDDDD"));
+                await context.SaveChangesAsync();
+                return Attempt.SucceedWithStatus<ExternalMemberIdentity?, ExternalMemberOperationStatus>(ExternalMemberOperationStatus.Success, null);
+            });
+
+        var status = await CreateService().DeleteAsync(_memberKey, Handle);
+
+        Assert.Equal(AccountDeletionStatus.Deleted, status);
+        await using (var check = _database.CreateDbContext())
+        {
+            Assert.Equal(0, await check.SeasonCards.CountAsync());
+        }
+
+        _outputCache.Verify(c => c.EvictByTagAsync(SeasonCardRoutes.ImageCacheTag("DDDDDDDDDDDDDDDDDDDDDD"), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    private static SeasonCardEntity SeasonCard(Guid memberKey, int number, string shareId) => new()
+    {
+        MemberKey = memberKey,
+        SeasonYear = 2026,
+        Number = number,
+        AnimalName = "Red fox",
+        Reason = "You are kind.",
+        Story = "You keep the den warm for everyone who drops by.",
+        Svg = "<svg viewBox=\"0 0 400 400\" xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+        ShareId = shareId,
+        CreatedUtc = DateTime.UtcNow,
+    };
 
     [Fact]
     public async Task Deleting_leaves_a_note_for_administrators_with_only_the_handle_platform_id_and_date()

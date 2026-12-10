@@ -158,7 +158,7 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
     }
 
     [Fact]
-    public async Task Members_outside_early_access_get_403_and_nothing_is_recorded()
+    public async Task Members_outside_early_access_get_suggestions_and_can_reject_a_source_too()
     {
         await CreateProfileAsync();
         var controller = CreateController(inEarlyAccess: false);
@@ -166,10 +166,9 @@ public class ProfileLinkMatchingApiControllerTests : IDisposable
         var suggestions = await controller.Suggestions();
         var notMe = await controller.NotMe(new RejectLinkRequest("https://octo.example/rss"));
 
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(suggestions).StatusCode);
-        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<ObjectResult>(notMe).StatusCode);
-        Assert.Empty(await _matchStore.GetRejectedSourcesAsync(Handle));
-        _syncClient.Verify(c => c.FindProfileAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.False(suggestions is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.False(notMe is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.NotEmpty(await _matchStore.GetRejectedSourcesAsync(Handle));
     }
 
     [Fact]

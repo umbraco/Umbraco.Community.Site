@@ -202,7 +202,14 @@ public sealed record ProfileMeetup(
     string? Group,
     DateTimeOffset Date,
     string? Url = null,
-    string? ActivityId = null);
+    string? ActivityId = null)
+{
+    /// <summary>True when the member spoke at the event (the <see cref="Action"/> then says so).</summary>
+    public bool Spoke { get; init; }
+
+    /// <summary>True when the member hosted the event, even when <see cref="Action"/> says they spoke at it.</summary>
+    public bool Hosted { get; init; }
+}
 
 /// <summary>A pull request or issue on GitHub.</summary>
 /// <param name="Repository">The repository as <c>owner/name</c>, e.g. <c>umbraco/Umbraco-CMS</c>; null when the address doesn't say.</param>
@@ -237,7 +244,11 @@ public sealed record ProfileOtherActivity(
     string Url,
     DateTimeOffset Date,
     string? Description = null,
-    string? ActivityId = null);
+    string? ActivityId = null)
+{
+    /// <summary>True when it is a talk the member gave (added as the "Talk" kind).</summary>
+    public bool IsTalk { get; init; }
+}
 
 /// <summary>How far the check of social posts for copies has got: <paramref name="Done"/> of <paramref name="Total"/> pairs.</summary>
 public sealed record ProfileJudgingProgress(int Done, int Total)
