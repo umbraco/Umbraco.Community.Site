@@ -24,7 +24,7 @@ public static class ProfileFeatured
         {
             var kind = item.Group switch
             {
-                PlatformActivityGroups.Blog => "Blog post",
+                PlatformActivityGroups.Blog => ProfileUProfile.IsActivityId(item.ActivityId) ? "uProfile" : "Blog post",
                 PlatformActivityGroups.Videos => "Video",
                 PlatformActivityGroups.Packages => "Package",
                 PlatformActivityGroups.Forum => "Forum post",
@@ -40,7 +40,9 @@ public static class ProfileFeatured
                 ? profile.Videos.FirstOrDefault(v => v.ActivityId == item.ActivityId)?.ThumbnailUrl
                 : null;
 
-            var iconKey = IsCodegarden(item) ? "codegarden" : ProfileTimeline.IconKey(item.Group);
+            var iconKey = IsCodegarden(item) ? "codegarden"
+                : item.Group == PlatformActivityGroups.Blog && ProfileUProfile.IsActivityId(item.ActivityId) ? ProfileUProfile.IconKey
+                : ProfileTimeline.IconKey(item.Group);
             highlights.Add(new ProfileFeaturedHighlight(kind, iconKey, item.Title, item.Url)
             {
                 Meta = Join(item.Date is { } date ? Date(date) : null, item.Source),

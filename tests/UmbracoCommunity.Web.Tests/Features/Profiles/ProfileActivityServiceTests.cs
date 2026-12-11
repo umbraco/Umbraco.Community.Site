@@ -793,4 +793,32 @@ public partial class ProfileActivityServiceTests
         public ProfileActivityOptions Get(string? name) => value;
         public IDisposable? OnChange(Action<ProfileActivityOptions, string?> listener) => null;
     }
+
+    [Fact]
+    public async Task UProfiles_come_from_the_lookup_and_are_not_counted_as_blog_posts()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient
+        {
+            Profile = new PlatformProfile("p1", [])
+            {
+                UProfiles =
+                [
+                    new PlatformUProfile("uProfile March 2024 - Ada", "https://umbraco.com/blog/uprofile-march-2024-ada/", now.AddYears(-2)),
+                    new PlatformUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", now.AddMonths(-3)),
+                    // The same article twice (another trailing slash and case) is listed once.
+                    new PlatformUProfile("uProfile September 2025 - Ada", "https://Umbraco.com/blog/uprofile-september-2025-ada", now.AddMonths(-3)),
+                    new PlatformUProfile("Not a web address", "mailto:someone@example.com", now),
+                ],
+            },
+        };
+        client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Equal(new[] { "uProfile September 2025 - Ada", "uProfile March 2024 - Ada" }, result.UProfiles.Select(u => u.Title));
+        Assert.Equal(ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/"), result.UProfiles[0].ActivityId);
+        Assert.Single(result.BlogPosts);
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Blog]);
+    }
 }

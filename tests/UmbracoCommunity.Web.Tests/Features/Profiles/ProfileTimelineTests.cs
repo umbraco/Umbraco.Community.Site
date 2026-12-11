@@ -286,4 +286,29 @@ public class ProfileTimelineTests
 
         Assert.Empty(ProfileDisplay.Apply(profile).ActivityCounts!);
     }
+
+    [Fact]
+    public void A_uProfile_is_in_the_Blog_posts_section_with_its_own_icon_and_meta()
+    {
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var profile = Profile(blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2025, 6, 2), "My blog", ActivityId: "b1")]) with
+        {
+            UProfiles = [new ProfileUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", On(2025, 9, 3), id)],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+        var uProfile = entries.Single(e => e.IsUProfile);
+
+        Assert.Equal(PlatformActivityGroups.Blog, uProfile.Group);
+        Assert.Equal(id, uProfile.ActivityId);
+        Assert.Equal("Featured in uProfile", uProfile.Meta);
+        Assert.Equal("https://umbraco.com/blog/uprofile-september-2025-ada/", uProfile.Url);
+        Assert.Equal("uprofile", uProfile.IconKey);
+        Assert.True(ProfileTimeline.IsShown(uProfile, null));
+        Assert.True(ProfileTimeline.IsShown(uProfile, PlatformActivityGroups.Blog));
+        Assert.Equal("blog", entries.Single(e => e.ActivityId == "b1").IconKey);
+        Assert.False(entries.Single(e => e.ActivityId == "b1").IsUProfile);
+        // No type of its own in the filter.
+        Assert.Equal(new[] { "Blog posts" }, ProfileTimeline.Types(entries).Select(t => t.Label));
+    }
 }

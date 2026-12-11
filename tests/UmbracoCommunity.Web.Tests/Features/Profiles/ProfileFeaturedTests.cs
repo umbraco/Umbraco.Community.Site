@@ -224,4 +224,21 @@ public class ProfileFeaturedTests : IDisposable
 
     private static ProfileTimelineEntry Entry(string id) =>
         new(PlatformActivityGroups.Blog, id, id, $"{Host}/{id}", null, Now, null, null);
+
+    [Fact]
+    public void A_pinned_uProfile_has_its_own_label_and_icon()
+    {
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var profile = Profile(featured:
+        [
+            new ProfileFeaturedItem(PlatformActivityGroups.Blog, id, "uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", null, Now, "Featured in uProfile", null),
+            Pinned(PlatformActivityGroups.Blog, "b1", "/blog"),
+        ]);
+
+        Assert.Equal(new[]
+        {
+            ("uProfile", "uprofile"),
+            ("Blog post", "blog"),
+        }, ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey)));
+    }
 }
