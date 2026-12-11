@@ -154,6 +154,20 @@
   color: var(--color-identity-smoke);
 }
 
+/* The back's link to the card's share page (#436): white on the navy back, the button's own blue fill on hover. */
+.dc-season-card__open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit-xs);
+  margin-top: clamp(var(--unit-xxs), 2cqi, var(--unit-xs));
+  cursor: pointer;
+}
+
+.dc-season-card__open:focus-visible {
+  outline: 3px solid var(--color-identity-yellow);
+  outline-offset: 3px;
+}
+
 #main-content .dc-season-card__share-error {
   flex-basis: 100%;
   margin: 0;
