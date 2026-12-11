@@ -1,0 +1,11 @@
+@using Umbraco.Cms.Core.Models.Blocks
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<RichTextBlockItem<IconBlock>>
+
+@if (Model?.Content?.Icon != null)
+{
+    var iconColour = Model.Content.Colour?.Color;
+
+    var colourClass = iconColour == null ? string.Empty : iconColour.IsDark() ? "has-colour is-dark-colour" : "has-colour";
+
+    <span class="rte-icon @colourClass" style="@(iconColour != null ? $"color: {iconColour}" : null)"><svg-src media="@Model.Content.Icon" alt-text="@Model.Content.AltText"></svg-src></span>
+}

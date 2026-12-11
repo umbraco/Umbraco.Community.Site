@@ -1,22 +1,29 @@
 import { LitElement, html, css, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import type { UmbNotificationContext } from "@umbraco-cms/backoffice/notification";
-import { ApiError, ProfileMatchReviewApi, setAuthConfig } from "./api/profile-match-review-api.js";
-import type { MatchState, ProfileMatch } from "./api/profile-match-review-types.js";
+import { getMatches, postMatchesByIdLink, postMatchesByIdReject } from "../../api/sdk.gen.js";
+import type { ProfileMatchResponse as ProfileMatch, ProfileMatchState as MatchState } from "../../api/types.gen.js";
+import { apiErrorMessage, apiErrorStatus } from "./api-error.js";
 import "./profile-activity-review-panel.element.js";
+import "./deleted-accounts-panel.element.js";
 
 const PAGE_SIZE = 25;
 // The tab that shows the activity members added by hand instead of a match list.
 const ACTIVITY_TAB = "Activity";
-type Tab = MatchState | typeof ACTIVITY_TAB;
+// The tab that lists members who deleted their account, to remove from the external platform by hand.
+const DELETED_ACCOUNTS_TAB = "DeletedAccounts";
+type PanelTab = typeof ACTIVITY_TAB | typeof DELETED_ACCOUNTS_TAB;
+type Tab = MatchState | PanelTab;
 const TABS: Array<{ state: Tab; label: string }> = [
   { state: "Held", label: "Held" },
   { state: "Confirmed", label: "Linked" },
   { state: "Rejected", label: "Rejected" },
   { state: ACTIVITY_TAB, label: "Added activity" },
+  { state: DELETED_ACCOUNTS_TAB, label: "Deleted accounts" },
 ];
+
+const isPanelTab = (tab: Tab): tab is PanelTab => tab === ACTIVITY_TAB || tab === DELETED_ACCOUNTS_TAB;
 
 @customElement("profile-match-review-dashboard")
 export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitElement) {
@@ -28,22 +35,12 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
   @state() private error?: string;
   @state() private busyId?: number;
 
-  #authReady = false;
   #notifications?: UmbNotificationContext;
 
   constructor() {
     super();
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      setAuthConfig({
-        baseUrl: authContext.getOpenApiConfiguration().base,
-        credentials: authContext.getOpenApiConfiguration().credentials as RequestCredentials,
-      });
-      if (!this.#authReady) {
-        this.#authReady = true;
-        void this.#load(true);
-      }
-    });
+    // The API client is configured by the entry point; this dashboard only shows once the reviewer condition has passed.
+    void this.#load(true);
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
       this.#notifications = context;
     });
@@ -54,16 +51,16 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
     this.error = undefined;
     try {
       const skip = reset ? 0 : this.items.length;
-      if (this.activeState === ACTIVITY_TAB) return;
-      const page = await ProfileMatchReviewApi.list(this.activeState, skip, PAGE_SIZE);
+      if (isPanelTab(this.activeState)) return;
+      const { data: page } = await getMatches({ query: { state: this.activeState, skip, take: PAGE_SIZE } });
       this.items = reset ? page.items : [...this.items, ...page.items];
       this.total = page.total;
       this.noAccess = false;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 403) {
+      if (apiErrorStatus(e) === 403) {
         this.noAccess = true;
       } else {
-        this.error = e instanceof Error ? e.message : String(e);
+        this.error = apiErrorMessage(e);
       }
     } finally {
       this.loading = false;
@@ -75,7 +72,7 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
     this.activeState = next;
     this.items = [];
     this.total = 0;
-    if (next !== ACTIVITY_TAB) {
+    if (!isPanelTab(next)) {
       void this.#load(true);
     }
   }
@@ -84,9 +81,9 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
     this.busyId = match.id;
     try {
       if (decision === "link") {
-        await ProfileMatchReviewApi.link(match.id);
+        await postMatchesByIdLink({ path: { id: match.id } });
       } else {
-        await ProfileMatchReviewApi.reject(match.id);
+        await postMatchesByIdReject({ path: { id: match.id } });
       }
       this.#notifications?.peek("positive", {
         data: { message: decision === "link" ? "Match linked." : "Match rejected." },
@@ -94,7 +91,7 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
       await this.#load(true);
     } catch (e) {
       this.#notifications?.peek("danger", {
-        data: { message: e instanceof Error ? e.message : String(e) },
+        data: { message: apiErrorMessage(e) },
       });
     } finally {
       this.busyId = undefined;
@@ -196,7 +193,11 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
           ></uui-tab>`,
         )}
       </uui-tab-group>
-      ${this.activeState === ACTIVITY_TAB ? html`<profile-activity-review-panel></profile-activity-review-panel>` : this.#renderMatches()}
+      ${this.activeState === ACTIVITY_TAB
+        ? html`<profile-activity-review-panel></profile-activity-review-panel>`
+        : this.activeState === DELETED_ACCOUNTS_TAB
+          ? html`<profile-deleted-accounts-panel></profile-deleted-accounts-panel>`
+          : this.#renderMatches()}
     `;
   }
 

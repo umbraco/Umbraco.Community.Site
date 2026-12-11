@@ -3,8 +3,16 @@ import { customElement, state } from "lit/decorators.js";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_MODAL_MANAGER_CONTEXT, type UmbModalManagerContext, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_DOCUMENT_PICKER_MODAL } from "@umbraco-cms/backoffice/document";
-import { NotFoundTrackerApi } from "../api/not-found-tracker-api.js";
-import type { HitListItem, HitListResponse, HostnameGroup } from "../api/types.js";
+import {
+  deleteHitsById,
+  getHits,
+  getHitsHostnameGroups,
+  postHitsBulkDelete,
+  postHitsBulkIgnore,
+  postHitsByIdRedirect,
+} from "../api/sdk.gen.js";
+import type { HitListItem, HostnameGroup } from "../api/types.gen.js";
+import { apiErrorMessage, isForbidden } from "../api-errors.js";
 import { ADD_IGNORE_RULE_MODAL } from "./modals/add-ignore-rule-modal.token.js";
 import { HIT_DETAILS_MODAL } from "./modals/hit-details-modal.token.js";
 
@@ -92,7 +100,8 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
 
   private async loadHostnameGroups() {
     try {
-      this.hostnameGroups = await NotFoundTrackerApi.getHostnameGroups();
+      const { data } = await getHitsHostnameGroups();
+      this.hostnameGroups = data;
     } catch {
       // Non-fatal — dropdown stays empty if this fails.
     }
@@ -109,18 +118,20 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
     this.loading = true;
     this.error = null;
     try {
-      const result: HitListResponse = await NotFoundTrackerApi.listHits({
-        hostnames: this.selectedHostnames,
-        status: this.statusFilter,
-        search: this.search || undefined,
-        sort: this.sort,
-        skip: this.skip,
-        take: this.take,
+      const { data: result } = await getHits({
+        query: {
+          hostname: this.selectedHostnames,
+          status: this.statusFilter,
+          search: this.search || undefined,
+          sort: this.sort,
+          skip: this.skip,
+          take: this.take,
+        },
       });
       this.items = result.items;
       this.total = result.total;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = apiErrorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -161,7 +172,7 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
     } catch {
       return; // cancelled
     }
-    await NotFoundTrackerApi.bulkDeleteHits([...this.selectedIds]);
+    await postHitsBulkDelete({ body: { ids: [...this.selectedIds] } });
     this.selectedIds.clear();
     await this.load();
   }
@@ -184,7 +195,7 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
     } catch {
       return; // cancelled
     }
-    const result = await NotFoundTrackerApi.bulkIgnoreHits([...this.selectedIds], 0);
+    const { data: result } = await postHitsBulkIgnore({ body: { ids: [...this.selectedIds], matchType: 0 } });
     this.selectedIds.clear();
     await this.load();
     if (result.skipped > 0) {
@@ -209,7 +220,7 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
     } catch {
       return; // cancelled
     }
-    await NotFoundTrackerApi.deleteHit(item.id);
+    await deleteHitsById({ path: { id: item.id } });
     await this.load();
   }
 
@@ -241,10 +252,12 @@ export class HitsTabElement extends UmbElementMixin(LitElement) {
     if (!targetKey) return;
 
     try {
-      await NotFoundTrackerApi.createRedirect(item.id, targetKey, null);
+      await postHitsByIdRedirect({ path: { id: item.id }, body: { targetContentKey: targetKey, culture: null } });
       await this.load();
     } catch (e) {
-      this.error = `Failed to create redirect: ${(e as Error).message}`;
+      this.error = `Failed to create redirect: ${
+        isForbidden(e) ? "You don't have access to that site or to the page you picked." : apiErrorMessage(e)
+      }`;
     }
   }
 

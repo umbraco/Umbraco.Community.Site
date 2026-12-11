@@ -1,0 +1,56 @@
+{
+  "Name": "[Settings] Steps block",
+  "Alias": "settingsStepsBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-settings",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+  "CompositionContentTypes": [
+    "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+    "umb://document-type/a7706b68c3a3411d9550557f83a5d97d"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "c92d7abc-0ac7-4cc4-aa27-83a55d4b9632",
+      "Name": "Settings",
+      "Alias": "settings",
+      "PropertyTypes": [
+        {
+          "Key": "47447cf2-1d6e-4f7f-a17f-5037bad8619a",
+          "Alias": "markers",
+          "DataType": "umb://data-type/e27b2f3b9cc045139f9c1ccbc8b13668",
+          "ValueType": "System.String",
+          "Description": "Defaults to Numbers. A step with an icon always shows its icon",
+          "Name": "Markers"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/c62f28e47f8a4eb5bdf4dc9b39daf2e8",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/e27b2f3b9cc045139f9c1ccbc8b13668",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/a7706b68c3a3411d9550557f83a5d97d",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

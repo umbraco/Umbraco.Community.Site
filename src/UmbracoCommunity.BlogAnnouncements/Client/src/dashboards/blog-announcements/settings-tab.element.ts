@@ -1,8 +1,9 @@
 import { LitElement, html, css, nothing, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { BlogAnnouncementsApi } from "./api/blog-announcements-api.js";
-import type { SettingsResponse } from "./api/blog-announcements-types.js";
+import { getSettings, postTestMessage } from "../../api/sdk.gen.js";
+import type { SettingsResponse } from "../../api/types.gen.js";
+import { errorMessage } from "./blog-announcements.errors.js";
 
 @customElement("blog-announcements-settings-tab")
 export class BlogAnnouncementsSettingsTabElement extends UmbElementMixin(LitElement) {
@@ -43,9 +44,10 @@ export class BlogAnnouncementsSettingsTabElement extends UmbElementMixin(LitElem
     this.loading = true;
     this.error = null;
     try {
-      this.settings = await BlogAnnouncementsApi.getSettings();
+      const { data } = await getSettings();
+      this.settings = data;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -58,7 +60,7 @@ export class BlogAnnouncementsSettingsTabElement extends UmbElementMixin(LitElem
   private async sendTest() {
     this.testing = true;
     try {
-      const result = await BlogAnnouncementsApi.sendTestMessage();
+      const { data: result } = await postTestMessage();
       if (result.dryRun) {
         this.notify("warning", "Dry-run: nothing posted", "Dry-run mode is on — the test payload was logged but not sent to Discord.");
       } else if (result.outcome === "Success") {
@@ -67,7 +69,7 @@ export class BlogAnnouncementsSettingsTabElement extends UmbElementMixin(LitElem
         this.notify("danger", "Test message failed", result.httpStatus ? `Discord returned ${result.httpStatus}.` : "The delivery did not succeed.");
       }
     } catch (e) {
-      this.notify("danger", "Test message failed", (e as Error).message);
+      this.notify("danger", "Test message failed", errorMessage(e));
     } finally {
       this.testing = false;
     }

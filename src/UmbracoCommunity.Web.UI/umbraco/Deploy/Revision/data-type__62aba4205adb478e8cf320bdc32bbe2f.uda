@@ -1,0 +1,29 @@
+{
+  "Name": "Grouped list groups",
+  "EditorAlias": "Umbraco.BlockList",
+  "EditorUiAlias": "Umb.PropertyEditorUi.BlockList",
+  "Configuration": {
+    "blocks": [
+      {
+        "contentElementTypeKey": "3b678f17-a3c0-4645-bcf0-74813a93c828",
+        "label": "${ groupTitle }"
+      }
+    ],
+    "validationLimit": {
+      "min": 1
+    }
+  },
+  "Parent": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+  "Udi": "umb://data-type/62aba4205adb478e8cf320bdc32bbe2f",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/3b678f17a3c04645bcf074813a93c828"
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

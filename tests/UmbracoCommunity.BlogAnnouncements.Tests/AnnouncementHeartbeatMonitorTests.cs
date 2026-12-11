@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -32,14 +31,19 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
         DateTimeOffset? now = null)
     {
         var alerter = new RecordingAlerter();
-        var monitor = new AnnouncementHeartbeatMonitor(
+        return (CreateWith(alerter, new MutableTime(now ?? Now), options), alerter);
+    }
+
+    private AnnouncementHeartbeatMonitor CreateWith(
+        RecordingAlerter alerter,
+        MutableTime time,
+        BlogAnnouncementsOptions options)
+        => new(
             _factory,
             alerter,
             new OptionsMonitorStub<BlogAnnouncementsOptions>(options),
-            new MutableTime(now ?? Now),
+            time,
             NullLogger<AnnouncementHeartbeatMonitor>.Instance);
-        return (monitor, alerter);
-    }
 
     private async Task SeedRunAsync(DateTime runUtc)
     {
@@ -57,10 +61,10 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
 
         var result = await monitor.CheckAsync();
 
-        result.Stale.Should().BeTrue();
-        result.Alerted.Should().BeTrue();
-        alerter.Alerts.Should().ContainSingle();
-        alerter.Alerts[0].Age.Should().Be(TimeSpan.FromHours(3));
+        Assert.True(result.Stale);
+        Assert.True(result.Alerted);
+        Assert.Single(alerter.Alerts);
+        Assert.Equal(TimeSpan.FromHours(3), alerter.Alerts[0].Age);
     }
 
     [Fact]
@@ -71,8 +75,8 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
 
         var result = await monitor.CheckAsync();
 
-        result.Stale.Should().BeFalse();
-        alerter.Alerts.Should().BeEmpty();
+        Assert.False(result.Stale);
+        Assert.Empty(alerter.Alerts);
     }
 
     [Fact]
@@ -83,9 +87,9 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
 
         var result = await monitor.CheckAsync();
 
-        result.Stale.Should().BeFalse();
-        result.Age.Should().BeNull();
-        alerter.Alerts.Should().BeEmpty();
+        Assert.False(result.Stale);
+        Assert.Null(result.Age);
+        Assert.Empty(alerter.Alerts);
     }
 
     [Fact]
@@ -98,8 +102,8 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
 
         var result = await monitor.CheckAsync();
 
-        result.Alerted.Should().BeFalse();
-        alerter.Alerts.Should().BeEmpty();
+        Assert.False(result.Alerted);
+        Assert.Empty(alerter.Alerts);
     }
 
     [Fact]
@@ -114,9 +118,11 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
         time.Advance(TimeSpan.FromMinutes(30));
         var second = await monitor.CheckAsync();
 
-        second.Stale.Should().BeTrue();
-        second.Alerted.Should().BeFalse();
-        alerter.Alerts.Should().ContainSingle("a continuing outage should not alert on every check");
+        Assert.True(second.Stale);
+        Assert.False(second.Alerted);
+
+        // A continuing outage should not alert on every check.
+        Assert.Single(alerter.Alerts);
     }
 
     [Fact]
@@ -131,8 +137,8 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
         time.Advance(TimeSpan.FromHours(7));
         var second = await monitor.CheckAsync();
 
-        second.Alerted.Should().BeTrue();
-        alerter.Alerts.Should().HaveCount(2);
+        Assert.True(second.Alerted);
+        Assert.Equal(2, alerter.Alerts.Count);
     }
 
     [Fact]
@@ -149,14 +155,14 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
         time.Advance(TimeSpan.FromMinutes(10));
         await SeedRunAsync(time.GetUtcNow().UtcDateTime);
         var healthy = await monitor.CheckAsync();
-        healthy.Stale.Should().BeFalse();
+        Assert.False(healthy.Stale);
 
         // Then it dies again — that is a new outage, not a continuation of the old one.
         time.Advance(TimeSpan.FromHours(2));
         var second = await monitor.CheckAsync();
 
-        second.Alerted.Should().BeTrue();
-        alerter.Alerts.Should().HaveCount(2);
+        Assert.True(second.Alerted);
+        Assert.Equal(2, alerter.Alerts.Count);
     }
 
     [Fact]
@@ -172,20 +178,9 @@ public class AnnouncementHeartbeatMonitorTests : IDisposable
         time.Advance(TimeSpan.FromMinutes(30));
         await monitor.CheckAsync();
 
-        first.Alerted.Should().BeFalse();
-        alerter.Alerts.Should().HaveCount(2);
+        Assert.False(first.Alerted);
+        Assert.Equal(2, alerter.Alerts.Count);
     }
-
-    private AnnouncementHeartbeatMonitor CreateWith(
-        RecordingAlerter alerter,
-        MutableTime time,
-        BlogAnnouncementsOptions options)
-        => new(
-            _factory,
-            alerter,
-            new OptionsMonitorStub<BlogAnnouncementsOptions>(options),
-            time,
-            NullLogger<AnnouncementHeartbeatMonitor>.Instance);
 
     public void Dispose() => _factory.Dispose();
 

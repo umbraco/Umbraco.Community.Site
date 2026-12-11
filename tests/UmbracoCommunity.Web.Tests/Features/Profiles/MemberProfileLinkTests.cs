@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
 using Umbraco.Cms.Core;
@@ -65,7 +64,7 @@ public class MemberProfileLinkTests : IDisposable
 
         await AddLinksAsync(memberKey, "Blog", "Mastodon", "LinkedIn");
 
-        (await PlatformsAsync(memberKey)).Should().Equal("Blog", "Mastodon", "LinkedIn");
+        Assert.Equal(new[] { "Blog", "Mastodon", "LinkedIn" }, await PlatformsAsync(memberKey));
     }
 
     [Fact]
@@ -84,7 +83,7 @@ public class MemberProfileLinkTests : IDisposable
 
         await AddLinksAsync(memberKey, "New");
 
-        (await PlatformsAsync(memberKey)).Should().Equal("Old1", "Old2", "New");
+        Assert.Equal(new[] { "Old1", "Old2", "New" }, await PlatformsAsync(memberKey));
     }
 
     [Fact]
@@ -93,11 +92,10 @@ public class MemberProfileLinkTests : IDisposable
         var memberKey = await CreateVisibleProfileAsync();
         var ids = await AddLinksAsync(memberKey, "Blog", "Mastodon", "LinkedIn");
 
-        (await _store.ReorderFeedsAsync(memberKey, [ids[2], ids[0], ids[1]])).Should().BeTrue();
+        Assert.True(await _store.ReorderFeedsAsync(memberKey, [ids[2], ids[0], ids[1]]));
 
-        (await PlatformsAsync(memberKey)).Should().Equal("LinkedIn", "Blog", "Mastodon");
-        (await _provider.GetProfileAsync(Handle))!.Identity.SocialLinks.Select(l => l.Platform)
-            .Should().Equal("LinkedIn", "Blog", "Mastodon");
+        Assert.Equal(new[] { "LinkedIn", "Blog", "Mastodon" }, await PlatformsAsync(memberKey));
+        Assert.Equal(new[] { "LinkedIn", "Blog", "Mastodon" }, (await _provider.GetProfileAsync(Handle))!.Identity.SocialLinks.Select(l => l.Platform));
     }
 
     [Fact]
@@ -106,10 +104,10 @@ public class MemberProfileLinkTests : IDisposable
         var memberKey = await CreateVisibleProfileAsync();
         var ids = await AddLinksAsync(memberKey, "Blog", "Mastodon");
 
-        (await _store.ReorderFeedsAsync(memberKey, [ids[0]])).Should().BeFalse();
-        (await _store.ReorderFeedsAsync(memberKey, [ids[0], ids[0]])).Should().BeFalse();
-        (await _store.ReorderFeedsAsync(memberKey, [ids[0], 9999])).Should().BeFalse();
-        (await PlatformsAsync(memberKey)).Should().Equal("Blog", "Mastodon");
+        Assert.False(await _store.ReorderFeedsAsync(memberKey, [ids[0]]));
+        Assert.False(await _store.ReorderFeedsAsync(memberKey, [ids[0], ids[0]]));
+        Assert.False(await _store.ReorderFeedsAsync(memberKey, [ids[0], 9999]));
+        Assert.Equal(new[] { "Blog", "Mastodon" }, await PlatformsAsync(memberKey));
     }
 
     [Fact]
@@ -120,8 +118,8 @@ public class MemberProfileLinkTests : IDisposable
         var stranger = Guid.NewGuid();
         await _store.GetOrStartOnboardingAsync(stranger, "stranger", "Stranger");
 
-        (await _store.ReorderFeedsAsync(stranger, ids)).Should().BeFalse();
-        (await _store.UpdateFeedAsync(stranger, ids[0], "Mine", "https://example.org/mine", null)).Should().BeNull();
+        Assert.False(await _store.ReorderFeedsAsync(stranger, ids));
+        Assert.Null(await _store.UpdateFeedAsync(stranger, ids[0], "Mine", "https://example.org/mine", null));
     }
 
     [Fact]
@@ -134,11 +132,11 @@ public class MemberProfileLinkTests : IDisposable
 
         var updated = await _store.UpdateFeedAsync(memberKey, id, "My blog", "https://example.org/new", preview);
 
-        updated!.Platform.Should().Be("My blog");
-        updated.Url.Should().Be("https://example.org/new");
-        updated.PlatformSyncStatus.Should().Be(FeedSyncStatus.Pending);
-        updated.PreviewImageUrl.Should().Be("https://example.org/c.png");
-        updated.PreviewStatus.Should().Be(LinkPreviewStatus.Available);
+        Assert.Equal("My blog", updated!.Platform);
+        Assert.Equal("https://example.org/new", updated.Url);
+        Assert.Equal(FeedSyncStatus.Pending, updated.PlatformSyncStatus);
+        Assert.Equal("https://example.org/c.png", updated.PreviewImageUrl);
+        Assert.Equal(LinkPreviewStatus.Available, updated.PreviewStatus);
     }
 
     [Fact]
@@ -150,8 +148,8 @@ public class MemberProfileLinkTests : IDisposable
 
         var updated = await _store.UpdateFeedAsync(memberKey, id, "Renamed", "https://example.org/Blog", null);
 
-        updated!.Platform.Should().Be("Renamed");
-        updated.PlatformSyncStatus.Should().Be(FeedSyncStatus.Synced);
+        Assert.Equal("Renamed", updated!.Platform);
+        Assert.Equal(FeedSyncStatus.Synced, updated.PlatformSyncStatus);
     }
 
     [Fact]
@@ -165,8 +163,9 @@ public class MemberProfileLinkTests : IDisposable
 
         var links = (await _provider.GetProfileAsync(Handle))!.Identity.SocialLinks;
 
-        links[0].FaviconUrl.Should().StartWith("/api/feed-submission/image-proxy?token=").And.NotContain("github.com");
-        links[1].FaviconUrl.Should().BeNull();
+        Assert.StartsWith("/api/feed-submission/image-proxy?token=", links[0].FaviconUrl);
+        Assert.DoesNotContain("github.com", links[0].FaviconUrl);
+        Assert.Null(links[1].FaviconUrl);
     }
 
     [Fact]
@@ -178,32 +177,18 @@ public class MemberProfileLinkTests : IDisposable
 
         var links = (await _provider.GetProfileAsync(Handle))!.Identity.SocialLinks;
 
-        links.Select(l => l.Platform).Should().Equal("Blog");
-        links.Should().NotContain(l => l.IsHiddenByMember);
+        Assert.Equal(new[] { "Blog" }, links.Select(l => l.Platform));
     }
 
     [Fact]
-    public async Task Hidden_links_are_included_and_marked_only_when_asked_for()
-    {
-        var memberKey = await CreateVisibleProfileAsync();
-        var ids = await AddLinksAsync(memberKey, "Blog", "Mastodon", "LinkedIn");
-        await _store.SetFeedHiddenAsync(memberKey, ids[1], true);
-
-        var links = (await _provider.GetProfileAsync(Handle, includeHiddenLinks: true))!.Identity.SocialLinks;
-
-        links.Select(l => (l.Platform, l.IsHiddenByMember))
-            .Should().Equal(("Blog", false), ("Mastodon", true), ("LinkedIn", false));
-    }
-
-    [Fact]
-    public async Task A_removed_link_is_never_included_even_with_hidden_links()
+    public async Task A_removed_link_is_never_included()
     {
         var memberKey = await CreateVisibleProfileAsync();
         var ids = await AddLinksAsync(memberKey, "Blog", "Mastodon");
         await _store.RemoveFeedAsync(memberKey, ids[1], reason: null);
 
-        var links = (await _provider.GetProfileAsync(Handle, includeHiddenLinks: true))!.Identity.SocialLinks;
+        var links = (await _provider.GetProfileAsync(Handle))!.Identity.SocialLinks;
 
-        links.Select(l => l.Platform).Should().Equal("Blog");
+        Assert.Equal(new[] { "Blog" }, links.Select(l => l.Platform));
     }
 }

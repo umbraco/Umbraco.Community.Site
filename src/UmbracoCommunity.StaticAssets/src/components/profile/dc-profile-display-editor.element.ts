@@ -2,42 +2,43 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import {
+  HIGHLIGHT_SECTION_KEYS,
+  isHighlight,
   itemIconKey,
-  MAX_NO_CARD_ITEMS,
+  MAX_HIGHLIGHTED_ITEMS,
   MAX_PIN_REASON_LENGTH,
   MAX_PINNED_ITEMS,
+  PACKAGE_HIGHLIGHT_RELEASES,
   ProfileDisplayService,
   type ProfileDisplayChoices,
+  type ProfileHighlightChoices,
   type ProfileDisplayItem,
   type ProfileDisplaySection,
   type ProfilePin,
 } from "../../services/profile-display.service.js";
-import { iconEye, iconEyeOff, iconPin, iconText, iconX } from "../../svg/lucide-icons.js";
+import { iconEye, iconEyeOff, iconMinus, iconPin, iconPlus, iconX } from "../../svg/lucide-icons.js";
 import { profileKindIcon } from "../../svg/profile-kind-icons.js";
 import { moveItem, renderMoveButtons, SortableDragController } from "../sortable/sortable-list.js";
 import { formatTimelineMonth, renderProfileTimelineEntry } from "./profile-timeline-entry.js";
 
 const elementName = "dc-profile-display-editor";
 
-/** How many timeline entries show at first, and how many more each "Show more" adds. Matches ProfileTimeline.PageSize. */
+/** How many timeline entries a page shows. Matches ProfileTimeline.PageSize. */
 export const TIMELINE_PAGE_SIZE = 30;
 
 const emptyChoices = (): ProfileDisplayChoices => ({
   hiddenSections: [],
   hiddenItemIds: [],
   pins: [],
-  hideActivityGraph: false,
-  hideTimelineCards: false,
-  noCardItemIds: [],
 });
 
-/** The choices with every optional field filled in with its default. */
-const withDefaults = (choices: ProfileDisplayChoices): ProfileDisplayChoices => ({
-  ...choices,
-  hideActivityGraph: choices.hideActivityGraph ?? false,
-  hideTimelineCards: choices.hideTimelineCards ?? false,
-  noCardItemIds: choices.noCardItemIds ?? [],
-});
+const defaultHighlights = (): ProfileHighlightChoices => ({ sections: null, itemIds: [] });
+
+/** A box the member can tick for their highlights: a section, or a package's first and major releases. */
+interface HighlightOption {
+  key: string;
+  label: string;
+}
 
 /** An item with the section it is in. */
 interface TimelineItem {
@@ -54,12 +55,18 @@ interface TimelineMonth {
 
 let instanceCount = 0;
 
+const typeFilter = (scope: HTMLElement) => scope.querySelector<HTMLSelectElement>("[data-timeline-type]");
+
 /**
  * Lets the member choose what the activity sections of their profile show: switch whole sections off, hide single
  * items, and pin up to three items to the Featured block with a short note on why, in an order they choose (drag the
- * handle, or use the up and down buttons). Also switches the activity graph off or on again, and the timeline's preview
- * cards, for the whole timeline or one item at a time. The items are listed as the profile's timeline shows them
- * (newest first, by month, with the same icons, cards and meta lines), filtered by type and a page at a time.
+ * handle, or use the up and down buttons). The items are listed as the profile's timeline shows them
+ * (newest first, by month, with the same icons, cards and meta lines), filtered by type and a page at a time, with the
+ * same numbered pager. They are the member's full history, older activity included (see ProfileHistory), so anything
+ * in it can be hidden, pinned or added to the highlights.
+ * The member can also choose what the timeline's Highlights view is made of: tick sections (or go back to the default),
+ * and add single items with "Add to highlights" (see ProfileHighlights). The Highlights view here follows the choices
+ * straight away.
  * Every change shows straight away and is saved in the background, in the order it was made; if saving fails, the
  * editor goes back to what was last saved.
  */
@@ -91,14 +98,30 @@ export class ProfileDisplayEditorElement extends LitElement {
   @state()
   private _type = "";
 
-  /** How many timeline entries are shown. */
+  /** The timeline page shown, from 1. */
   @state()
-  private _shown = TIMELINE_PAGE_SIZE;
+  private _page = 1;
+
+  /** True while the member's older activity is still being fetched: only the usual items are listed. */
+  @state()
+  private _loadingOlderActivity = false;
+
+  /** What the highlights are made of. */
+  @state()
+  private _highlights: ProfileHighlightChoices = defaultHighlights();
+
+  /** The keys the default highlights amount to, as the server says. */
+  #defaultHighlightSections: string[] = [];
 
   /** The choices as the server last stored them. */
   #stored: ProfileDisplayChoices = emptyChoices();
   #saveQueue: Promise<void> = Promise.resolve();
   #pendingSaves = 0;
+
+  /** The highlight choices as the server last stored them, saved one after another like the other choices. */
+  #storedHighlights: ProfileHighlightChoices = defaultHighlights();
+  #highlightsQueue: Promise<void> = Promise.resolve();
+  #pendingHighlightSaves = 0;
 
   readonly #idPrefix = `${elementName}-${++instanceCount}`;
 
@@ -119,8 +142,15 @@ export class ProfileDisplayEditorElement extends LitElement {
     try {
       const display = await ProfileDisplayService.load();
       this._sections = display.sections;
-      this._choices = withDefaults(display.choices);
+      this._choices = display.choices;
+      this._loadingOlderActivity = display.isLoadingOlderActivity === true;
       this.#stored = this._choices;
+      // An older response has no highlights: the default.
+      this._highlights = display.highlights
+        ? { sections: display.highlights.sections, itemIds: display.highlights.itemIds }
+        : defaultHighlights();
+      this.#storedHighlights = this._highlights;
+      this.#defaultHighlightSections = display.highlights?.defaultSections ?? [];
     } catch (error) {
       this._errorMessage = error instanceof Error && error.message ? error.message : "Couldn't load your activity.";
     } finally {
@@ -153,7 +183,7 @@ export class ProfileDisplayEditorElement extends LitElement {
 
   async #persist(successMessage: string) {
     try {
-      const stored = withDefaults(await ProfileDisplayService.save(this._choices));
+      const stored = await ProfileDisplayService.save(this._choices);
       this.#stored = stored;
       // Later changes are still waiting to be saved; keep showing them.
       if (this.#pendingSaves === 1) {
@@ -172,11 +202,112 @@ export class ProfileDisplayEditorElement extends LitElement {
     }
   }
 
+  /** Applies a highlights change straight away, then saves it once earlier highlight saves have finished. */
+  #updateHighlights(change: (highlights: ProfileHighlightChoices) => ProfileHighlightChoices, successMessage: string): Promise<void> {
+    this._highlights = change(this._highlights);
+    this._statusMessage = "";
+    this._errorMessage = "";
+    this.#pendingHighlightSaves++;
+    this._saving = true;
+    this.#highlightsQueue = this.#highlightsQueue.then(() => this.#persistHighlights(successMessage));
+    return this.#highlightsQueue;
+  }
+
+  async #persistHighlights(successMessage: string) {
+    try {
+      const stored = await ProfileDisplayService.saveHighlights(this._highlights);
+      this.#storedHighlights = { sections: stored.sections, itemIds: stored.itemIds };
+      if (stored.defaultSections?.length) this.#defaultHighlightSections = stored.defaultSections;
+      // Later changes are still waiting to be saved; keep showing them.
+      if (this.#pendingHighlightSaves === 1) {
+        this._highlights = this.#storedHighlights;
+      }
+      this._statusMessage = successMessage;
+    } catch (error) {
+      this._highlights = this.#storedHighlights;
+      this._statusMessage = "";
+      this._errorMessage =
+        error instanceof Error && error.message ? error.message : "Couldn't save this change. Please try again.";
+    } finally {
+      this.#pendingHighlightSaves--;
+      this._saving = this.#pendingSaves + this.#pendingHighlightSaves > 0;
+    }
+  }
+
+  /** The keys ticked now: the member's own, or the default's. */
+  #tickedHighlightSections(): string[] {
+    return this._highlights.sections ?? this.#defaultHighlightSections;
+  }
+
+  /** The boxes for the highlights: the shown sections the member has items in, with packages in two steps. */
+  #highlightOptions(): HighlightOption[] {
+    const options: HighlightOption[] = [];
+    for (const section of this._sections) {
+      if (section.items.length === 0 || this._choices.hiddenSections.includes(section.key)) continue;
+      if (section.key === "packages") {
+        options.push({ key: PACKAGE_HIGHLIGHT_RELEASES, label: "New packages and major releases" });
+        options.push({ key: section.key, label: "Every package release" });
+      } else {
+        options.push({ key: section.key, label: section.label });
+      }
+    }
+    return options;
+  }
+
+  #setHighlightSection(option: HighlightOption, ticked: boolean) {
+    const current = this.#tickedHighlightSections().filter((key) => key !== option.key);
+    const next = ticked ? [...current, option.key] : current;
+    // In the server's order. Keys for sections the member has no items in yet stay as they were, so those sections are
+    // in (or out of) the highlights once they have items.
+    const sections = HIGHLIGHT_SECTION_KEYS.filter((key) => next.includes(key));
+    void this.#updateHighlights(
+      (h) => ({ ...h, sections }),
+      ticked
+        ? `${option.label} are now in your highlights.`
+        : `${option.label} are no longer in your highlights.`
+    );
+  }
+
+  #resetHighlights() {
+    if (this._highlights.sections === null) return;
+    void this.#updateHighlights((h) => ({ ...h, sections: null }), "Your highlights are back to the default.");
+  }
+
+  async #setItemHighlighted(item: ProfileDisplayItem, highlighted: boolean) {
+    if (highlighted && this._highlights.itemIds.length >= MAX_HIGHLIGHTED_ITEMS) return;
+    // Removing an item can take it out of the Highlights view; keep focus on the item that takes its place.
+    const rows = [...this.querySelectorAll<HTMLElement>("[data-item-id]")];
+    const index = rows.findIndex((row) => row.dataset.itemId === item.id);
+
+    const saved = this.#updateHighlights(
+      (h) => ({
+        ...h,
+        itemIds: highlighted ? [...h.itemIds.filter((id) => id !== item.id), item.id] : h.itemIds.filter((id) => id !== item.id),
+      }),
+      highlighted ? `“${item.title}” is added to your highlights.` : `“${item.title}” is removed from your highlights.`
+    );
+
+    await this.updateComplete;
+    this.#focusItemOrNext(item.id, index);
+    await saved;
+  }
+
+  /** Focuses the item's highlight button, or, when it has left the list, the first button of the item now in its place. */
+  #focusItemOrNext(id: string, index: number) {
+    const rows = [...this.querySelectorAll<HTMLElement>("[data-item-id]")];
+    const row = rows.find((r) => r.dataset.itemId === id);
+    const target =
+      row?.querySelector<HTMLButtonElement>('[data-action="highlight"], [data-action="unhighlight"]') ??
+      (rows[index] ?? rows.at(-1))?.querySelector<HTMLButtonElement>("button") ??
+      typeFilter(this);
+    target?.focus();
+  }
+
   #setSectionShown(section: ProfileDisplaySection, shown: boolean) {
     // The type filter can't stay on a section that is no longer listed.
     if (!shown && this._type === section.key) {
       this._type = "";
-      this._shown = TIMELINE_PAGE_SIZE;
+      this._page = 1;
     }
     void this.#update(
       (c) => ({
@@ -202,34 +333,6 @@ export class ProfileDisplayEditorElement extends LitElement {
         pins: hidden ? c.pins.filter((p) => p.id !== item.id) : c.pins,
       }),
       hidden ? `“${item.title}” is hidden from your profile.` : `“${item.title}” is shown on your profile.`
-    );
-  }
-
-  #setGraphShown(shown: boolean) {
-    void this.#update(
-      (c) => ({ ...c, hideActivityGraph: !shown }),
-      shown ? "Showing the activity graph on your profile." : "No longer showing the activity graph on your profile."
-    );
-  }
-
-  #setCardsShown(shown: boolean) {
-    void this.#update(
-      (c) => ({ ...c, hideTimelineCards: !shown }),
-      shown ? "Showing preview cards in your timeline." : "Your timeline shows plain lines only."
-    );
-  }
-
-  #hasNoCard(id: string): boolean {
-    return (this._choices.noCardItemIds ?? []).includes(id);
-  }
-
-  #setItemCard(item: ProfileDisplayItem, card: boolean) {
-    void this.#update(
-      (c) => {
-        const others = (c.noCardItemIds ?? []).filter((id) => id !== item.id);
-        return { ...c, noCardItemIds: card ? others : [...others, item.id] };
-      },
-      card ? `“${item.title}” can show as a card in your timeline.` : `“${item.title}” shows as a plain line in your timeline.`
     );
   }
 
@@ -313,12 +416,13 @@ export class ProfileDisplayEditorElement extends LitElement {
   }
 
   /**
-   * The items the type filter picks, as on the profile (ProfileTimeline.IsShown): one section's, or the highlights,
-   * which leave out routine package releases (unless there is no filter to pick them with).
+   * The items the type filter picks, as on the profile (ProfileTimeline.IsShown): one section's, or the highlights as
+   * the member chose them (by default leaving out routine package releases and GitHub issues), unless there is no
+   * filter to pick the rest with.
    */
   #filtered(items: TimelineItem[], hasTypeFilter: boolean): TimelineItem[] {
     if (this._type) return items.filter((i) => i.section.key === this._type);
-    return hasTypeFilter ? items.filter((i) => !i.item.isRoutineRelease) : items;
+    return hasTypeFilter ? items.filter((i) => isHighlight(i.item, i.section.key, this._highlights)) : items;
   }
 
   #byMonth(items: TimelineItem[]): TimelineMonth[] {
@@ -338,15 +442,55 @@ export class ProfileDisplayEditorElement extends LitElement {
 
   #onTypeChange(event: Event) {
     this._type = (event.target as HTMLSelectElement).value;
-    this._shown = TIMELINE_PAGE_SIZE;
+    this._page = 1;
   }
 
-  async #showMore() {
-    const firstNew = this._shown;
-    this._shown += TIMELINE_PAGE_SIZE;
-    // Carry on from the first entry that just appeared.
+  /** Shows timeline page `page` of `pageCount`, moves focus to the timeline's heading and says which page it is. */
+  async #goToPage(page: number, pageCount: number) {
+    this._page = page;
+    this._statusMessage = `Page ${page} of ${pageCount}.`;
     await this.updateComplete;
-    this.querySelectorAll<HTMLElement>("[data-item-id]")[firstNew]?.querySelector<HTMLButtonElement>("button")?.focus();
+    this.querySelector<HTMLElement>("[data-timeline-heading]")?.focus();
+  }
+
+  /**
+   * The numbered pager, as the public profile renders it (CommunityProfilePage.cshtml): Previous, the first and last
+   * page and those next to the current one, Next. Buttons here, as the pages are switched in place.
+   */
+  #renderPager(page: number, pageCount: number): TemplateResult | typeof nothing {
+    if (pageCount <= 1) return nothing;
+    const numbers = [...new Set([1, page - 1, page, page + 1, pageCount])].filter((n) => n >= 1 && n <= pageCount).sort((a, b) => a - b);
+    const go = (n: number) => () => void this.#goToPage(n, pageCount);
+    return html`
+      <nav class="community-profile__pager" aria-label="Timeline pages">
+        <ul class="community-profile__pager-list">
+          <li>
+            ${page > 1
+              ? html`<button class="community-profile__pager-link" type="button" data-page=${page - 1} @click=${go(page - 1)}>Previous</button>`
+              : nothing}
+          </li>
+          ${numbers.map(
+            (n, i) => html`
+              ${i > 0 && n - numbers[i - 1] > 1
+                ? html`<li aria-hidden="true"><span class="community-profile__pager-gap">…</span></li>`
+                : nothing}
+              <li>
+                ${n === page
+                  ? html`<span class="community-profile__pager-link is-current" aria-current="page">${n}</span>`
+                  : html`<button class="community-profile__pager-link" type="button" data-page=${n} aria-label="Page ${n}" @click=${go(n)}>
+                      ${n}
+                    </button>`}
+              </li>
+            `
+          )}
+          <li>
+            ${page < pageCount
+              ? html`<button class="community-profile__pager-link" type="button" data-page=${page + 1} @click=${go(page + 1)}>Next</button>`
+              : nothing}
+          </li>
+        </ul>
+      </nav>
+    `;
   }
 
   #renderPins(): TemplateResult {
@@ -438,7 +582,7 @@ export class ProfileDisplayEditorElement extends LitElement {
     `;
   }
 
-  /** The switches: which sections show at all, and the timeline's options. Separate from the items themselves. */
+  /** The switches for which sections show at all. Separate from the items themselves. */
   #renderSettings(): TemplateResult {
     return html`
       <div class="dc-profile-display-editor__settings">
@@ -458,28 +602,62 @@ export class ProfileDisplayEditorElement extends LitElement {
             )}
           </ul>
         </fieldset>
-        <fieldset class="dc-profile-display-editor__switches">
-          <legend class="dc-profile-display-editor__heading">Timeline</legend>
-          <p class="dc-profile-display-editor__hint">
-            An item whose page has a picture shows as a card. You can also switch single items to a plain line below.
-          </p>
-          <ul class="dc-profile-display-editor__switch-list">
-            <li>
-              ${this.#renderSwitch(`${this.#idPrefix}-cards`, "Show preview cards", !this._choices.hideTimelineCards, (checked) =>
-                this.#setCardsShown(checked)
-              )}
-            </li>
-            <li>
-              ${this.#renderSwitch(
-                `${this.#idPrefix}-graph`,
-                "Show an activity graph of the last 12 months",
-                !this._choices.hideActivityGraph,
-                (checked) => this.#setGraphShown(checked)
-              )}
-            </li>
-          </ul>
-        </fieldset>
+        ${this.#renderHighlightSettings()}
       </div>
+    `;
+  }
+
+  /**
+   * The boxes for what the Highlights view is made of. Only when there is a type filter on the profile (more than one
+   * section with items): with one section, everything shows anyway.
+   */
+  #renderHighlightSettings(): TemplateResult | typeof nothing {
+    const shownSections = this._sections.filter((s) => s.items.length > 0 && !this._choices.hiddenSections.includes(s.key));
+    if (shownSections.length < 2) return nothing;
+
+    const options = this.#highlightOptions();
+    const ticked = this.#tickedHighlightSections();
+    const isDefault = this._highlights.sections === null;
+    const noneTicked = options.every((o) => !ticked.includes(o.key));
+    const hintId = `${this.#idPrefix}-highlights-hint`;
+    return html`
+      <fieldset class="dc-profile-display-editor__switches dc-profile-display-editor__highlights" aria-describedby=${hintId}>
+        <legend class="dc-profile-display-editor__heading">Highlights</legend>
+        <p class="dc-profile-display-editor__hint" id=${hintId}>
+          What your timeline shows before a visitor picks a type.
+          ${isDefault
+            ? "You're using the default: everything except issues and routine package releases."
+            : noneTicked
+              ? "Nothing is ticked, so only the items you add one by one are in your highlights."
+              : "You've chosen your own."}
+          Add a single item with “Add to highlights” in your activity below.
+        </p>
+        <ul class="dc-profile-display-editor__switch-list">
+          ${options.map(
+            (option) => html`<li>
+              <label class="dc-profile-display-editor__check" for=${`${this.#idPrefix}-highlight-${option.key}`}>
+                <input
+                  id=${`${this.#idPrefix}-highlight-${option.key}`}
+                  type="checkbox"
+                  data-highlight-section=${option.key}
+                  .checked=${ticked.includes(option.key)}
+                  @change=${(event: Event) => this.#setHighlightSection(option, (event.target as HTMLInputElement).checked)}
+                />
+                <span>${option.label}</span>
+              </label>
+            </li>`
+          )}
+        </ul>
+        <button
+          class="dc-profile-display-editor__action"
+          type="button"
+          data-action="reset-highlights"
+          aria-disabled=${isDefault ? "true" : "false"}
+          @click=${this.#resetHighlights}
+        >
+          Reset to default
+        </button>
+      </fieldset>
     `;
   }
 
@@ -488,16 +666,27 @@ export class ProfileDisplayEditorElement extends LitElement {
     const types = this.#types(all);
     const hasTypeFilter = types.length > 1;
     const matching = this.#filtered(all, hasTypeFilter);
-    const shown = matching.slice(0, this._shown);
+    const pageCount = Math.max(1, Math.ceil(matching.length / TIMELINE_PAGE_SIZE));
+    // A page past the end (after hiding items, say) shows the last one.
+    const page = Math.min(Math.max(1, this._page), pageCount);
+    const shown = matching.slice((page - 1) * TIMELINE_PAGE_SIZE, page * TIMELINE_PAGE_SIZE);
     const hiddenSections = this._sections.filter((s) => this._choices.hiddenSections.includes(s.key) && s.items.length > 0);
-    const hasRoutineReleases = !this._type && hasTypeFilter && all.some((i) => i.item.isRoutineRelease);
+    // With the default highlights, say what they leave out, unless it was added one by one.
+    const leftOut = all.filter((i) => !isHighlight(i.item, i.section.key, this._highlights));
+    const hasRoutineReleases = !this._type && hasTypeFilter && leftOut.some((i) => i.item.isRoutineRelease);
+    const hasIssues = !this._type && hasTypeFilter && leftOut.some((i) => i.section.key === "issues");
     const filterId = `${this.#idPrefix}-type`;
 
     return html`
-      <h3 class="dc-profile-display-editor__heading">Your activity</h3>
+      <h3 class="dc-profile-display-editor__heading" tabindex="-1" data-timeline-heading>Your activity</h3>
       <p class="dc-profile-display-editor__hint">
         Newest first, as your profile's timeline shows it. Hide what you'd rather leave off, and pin what you're proud of.
       </p>
+      ${this._loadingOlderActivity
+        ? html`<p class="dc-profile-display-editor__hint" data-older-loading>
+            Your older activity is still being loaded. Reload the page in a minute to see all of it.
+          </p>`
+        : nothing}
       ${hiddenSections.length > 0
         ? html`<p class="dc-profile-display-editor__hint">
             Not listed, as the section is switched off: ${hiddenSections.map((s) => s.label).join(", ")}.
@@ -512,9 +701,18 @@ export class ProfileDisplayEditorElement extends LitElement {
                 ${types.map((t) => html`<option value=${t.key} ?selected=${this._type === t.key}>${t.label}</option>`)}
               </select>
             </div>
-            ${hasRoutineReleases
+            ${!this._type && this._highlights.sections !== null && matching.length < all.length
               ? html`<p class="dc-profile-display-editor__hint dc-profile-display-editor__filter-hint">
-                  Highlights leave out routine package releases. Choose Packages to see them.
+                  Highlights show what you chose above. Choose a type to see the rest.
+                </p>`
+              : nothing}
+            ${this._highlights.sections === null && (hasRoutineReleases || hasIssues)
+              ? html`<p class="dc-profile-display-editor__hint dc-profile-display-editor__filter-hint">
+                  ${hasRoutineReleases && hasIssues
+                    ? "Highlights leave out routine package releases and issues. Choose Packages or Issues to see them."
+                    : hasRoutineReleases
+                      ? "Highlights leave out routine package releases. Choose Packages to see them."
+                      : "Highlights leave out issues. Choose Issues to see them."}
                 </p>`
               : nothing}
           </div>`
@@ -525,48 +723,66 @@ export class ProfileDisplayEditorElement extends LitElement {
           </p>`
         : nothing}
       <div class="dc-profile-display-editor__timeline">
-        ${this.#byMonth(shown).map((month) => this.#renderMonth(month))}
+        ${this.#byMonth(shown).map((month) => this.#renderMonth(month, hasTypeFilter))}
       </div>
-      ${matching.length > shown.length
-        ? html`<p class="dc-profile-display-editor__more">
-            <button class="btn is-transparent" type="button" data-action="more" @click=${this.#showMore}>
-              Show more
-            </button>
-            <span class="dc-profile-display-editor__more-count">Showing ${shown.length} of ${matching.length}</span>
-          </p>`
-        : nothing}
+      ${this.#renderPager(page, pageCount)}
     `;
   }
 
-  #renderMonth(month: TimelineMonth): TemplateResult {
+  #renderMonth(month: TimelineMonth, hasTypeFilter: boolean): TemplateResult {
     const headingId = `${this.#idPrefix}-month-${month.key}`;
     return html`
       <section class="community-profile__timeline-month" aria-labelledby=${headingId}>
         <h4 class="community-profile__timeline-month-title" id=${headingId}>${month.label}</h4>
         <ol class="community-profile__timeline-list">
-          ${month.items.map((entry) => this.#renderItem(entry))}
+          ${month.items.map((entry) => this.#renderItem(entry, hasTypeFilter))}
         </ol>
       </section>
     `;
   }
 
-  #renderItem({ item, section }: TimelineItem): TemplateResult {
+  #renderItem({ item, section }: TimelineItem, hasTypeFilter: boolean): TemplateResult {
     const hidden = this._choices.hiddenItemIds.includes(item.id);
     const pinned = this.#isPinned(item.id);
     const canPin = !hidden && this._choices.pins.length < MAX_PINNED_ITEMS;
-    const noCard = this.#hasNoCard(item.id);
-    // Per-item cards only matter while cards are on for the timeline and the item is shown.
-    const offerCard = !hidden && !this._choices.hideTimelineCards;
-    const canSwitchCardOff = noCard || (this._choices.noCardItemIds ?? []).length < MAX_NO_CARD_ITEMS;
-    const showCard = !!item.card && !this._choices.hideTimelineCards && !noCard;
+    // Single items can be added to the highlights when the rule leaves them out (and taken off again); an item in a
+    // ticked section is in them already. Not when there is no type filter: then everything shows.
+    const added = this._highlights.itemIds.includes(item.id);
+    const inHighlightsAnyway = isHighlight(item, section.key, { ...this._highlights, itemIds: [] });
+    const highlightAction = !hasTypeFilter
+      ? nothing
+      : added
+        ? html`<button
+            class="dc-profile-display-editor__action"
+            type="button"
+            data-action="unhighlight"
+            aria-label="Remove “${item.title}” from highlights"
+            @click=${() => void this.#setItemHighlighted(item, false)}
+          >
+            ${iconMinus} Remove from highlights
+          </button>`
+        : !inHighlightsAnyway && !hidden
+          ? html`<button
+              class="dc-profile-display-editor__action"
+              type="button"
+              data-action="highlight"
+              ?disabled=${this._highlights.itemIds.length >= MAX_HIGHLIGHTED_ITEMS}
+              aria-label="Add “${item.title}” to highlights"
+              @click=${() => void this.#setItemHighlighted(item, true)}
+            >
+              ${iconPlus} Add to highlights
+            </button>`
+          : nothing;
 
     const controls = html`
       <div class="dc-profile-display-editor__entry-controls">
-        ${hidden || pinned || (offerCard && noCard)
+        ${hidden || pinned || (added && hasTypeFilter)
           ? html`<span class="dc-profile-display-editor__badges">
               ${hidden ? html`<span class="dc-profile-display-editor__badge dc-profile-display-editor__badge--hidden">Hidden</span>` : nothing}
               ${pinned ? html`<span class="dc-profile-display-editor__badge dc-profile-display-editor__badge--pinned">Pinned</span>` : nothing}
-              ${offerCard && noCard ? html`<span class="dc-profile-display-editor__badge">No card</span>` : nothing}
+              ${added && hasTypeFilter
+                ? html`<span class="dc-profile-display-editor__badge dc-profile-display-editor__badge--highlighted">In highlights</span>`
+                : nothing}
             </span>`
           : nothing}
         <div class="dc-profile-display-editor__actions">
@@ -589,19 +805,7 @@ export class ProfileDisplayEditorElement extends LitElement {
           >
             ${pinned ? iconX : iconPin} ${pinned ? "Unpin" : "Pin"}
           </button>
-          ${offerCard
-            ? html`<button
-                class="dc-profile-display-editor__action"
-                type="button"
-                data-action="card"
-                aria-pressed=${noCard ? "true" : "false"}
-                ?disabled=${!canSwitchCardOff}
-                aria-label="Show “${item.title}” as a plain line"
-                @click=${() => this.#setItemCard(item, noCard)}
-              >
-                ${iconText} Plain line
-              </button>`
-            : nothing}
+          ${highlightAction}
         </div>
       </div>
     `;
@@ -614,7 +818,7 @@ export class ProfileDisplayEditorElement extends LitElement {
         url: item.url,
         date: item.date,
         meta: item.meta,
-        card: showCard ? item.card : null,
+        card: item.card ?? null,
       },
       {
         itemId: item.id,

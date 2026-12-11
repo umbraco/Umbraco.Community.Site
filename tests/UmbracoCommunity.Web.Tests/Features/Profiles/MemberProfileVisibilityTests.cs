@@ -1,10 +1,13 @@
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Moq;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Routing;
+using Microsoft.Extensions.Logging.Abstractions;
+using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.Security;
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
@@ -52,8 +55,8 @@ public class MemberProfileVisibilityTests : IDisposable
     {
         var memberKey = await CreateCompletedProfileAsync();
 
-        (await _store.GetByMemberKeyAsync(memberKey))!.IsProfileVisible.Should().BeFalse();
-        (await _provider.GetProfileAsync(Handle)).Should().BeNull();
+        Assert.False((await _store.GetByMemberKeyAsync(memberKey))!.IsProfileVisible);
+        Assert.Null(await _provider.GetProfileAsync(Handle));
     }
 
     [Fact]
@@ -61,11 +64,11 @@ public class MemberProfileVisibilityTests : IDisposable
     {
         await CreateCompletedProfileAsync();
 
-        (await _provider.GetProfileAsync(Handle, includeHidden: false)).Should().BeNull();
+        Assert.Null(await _provider.GetProfileAsync(Handle, includeHidden: false));
 
         var profile = await _provider.GetProfileAsync(Handle, includeHidden: true);
-        profile.Should().NotBeNull();
-        profile!.Slug.Should().Be(Handle);
+        Assert.NotNull(profile);
+        Assert.Equal(Handle, profile!.Handle);
     }
 
     [Fact]
@@ -75,8 +78,8 @@ public class MemberProfileVisibilityTests : IDisposable
 
         var updated = await _store.SetProfileVisibleAsync(memberKey, true);
 
-        updated.Should().BeTrue();
-        (await _provider.GetProfileAsync(Handle)).Should().NotBeNull();
+        Assert.True(updated);
+        Assert.NotNull(await _provider.GetProfileAsync(Handle));
     }
 
     [Fact]
@@ -87,8 +90,8 @@ public class MemberProfileVisibilityTests : IDisposable
 
         await _store.SetProfileVisibleAsync(memberKey, false);
 
-        (await _provider.GetProfileAsync(Handle)).Should().BeNull();
-        (await _provider.GetProfileAsync(Handle, includeHidden: true)).Should().NotBeNull();
+        Assert.Null(await _provider.GetProfileAsync(Handle));
+        Assert.NotNull(await _provider.GetProfileAsync(Handle, includeHidden: true));
     }
 
     [Fact]
@@ -99,7 +102,7 @@ public class MemberProfileVisibilityTests : IDisposable
         await _store.GetOrStartOnboardingAsync(memberKey, Handle, "The Octocat");
         await _store.SetProfileVisibleAsync(memberKey, true);
 
-        (await _provider.GetProfileAsync(Handle, includeHidden: true)).Should().BeNull();
+        Assert.Null(await _provider.GetProfileAsync(Handle, includeHidden: true));
     }
 
     [Fact]
@@ -107,8 +110,8 @@ public class MemberProfileVisibilityTests : IDisposable
     {
         await CreateCompletedProfileAsync();
 
-        (await _store.SetProfileVisibleAsync(Guid.NewGuid(), true)).Should().BeFalse();
-        (await _provider.GetProfileAsync(Handle)).Should().BeNull();
+        Assert.False(await _store.SetProfileVisibleAsync(Guid.NewGuid(), true));
+        Assert.Null(await _provider.GetProfileAsync(Handle));
     }
 
     [Fact]
@@ -130,16 +133,42 @@ public class MemberProfileVisibilityTests : IDisposable
         await using (var context = _database.CreateDbContext())
         {
             var entity = await context.MemberProfiles.SingleAsync();
-            entity.IsProfileVisible.Should().BeTrue();
+            Assert.True(entity.IsProfileVisible);
         }
 
-        (await _provider.GetProfileAsync(Handle)).Should().NotBeNull();
+        Assert.NotNull(await _provider.GetProfileAsync(Handle));
 
         // A profile created after the migration still starts hidden.
         var newMemberKey = Guid.NewGuid();
         await _store.GetOrStartOnboardingAsync(newMemberKey, "hubot", "Hubot");
         await _store.CompleteOnboardingAsync(newMemberKey);
-        (await _store.GetByMemberKeyAsync(newMemberKey))!.IsProfileVisible.Should().BeFalse();
-        (await _provider.GetProfileAsync("hubot")).Should().BeNull();
+        Assert.False((await _store.GetByMemberKeyAsync(newMemberKey))!.IsProfileVisible);
+        Assert.Null(await _provider.GetProfileAsync("hubot"));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task While_sign_in_is_off_only_an_early_access_members_profile_exists(bool inEarlyAccess, bool expectProfile)
+    {
+        var memberKey = await CreateCompletedProfileAsync();
+        await _store.SetProfileVisibleAsync(memberKey, true);
+
+        var member = new MemberIdentityUser { UserName = Handle };
+        var memberManager = new Mock<IMemberManager>();
+        memberManager.Setup(m => m.FindByNameAsync(Handle)).ReturnsAsync(member);
+        memberManager.Setup(m => m.GetRolesAsync(member))
+            .ReturnsAsync(inEarlyAccess ? [ProfileAccessService.EarlyAccessGroupName] : ["Community Members"]);
+        var contentQuery = new Mock<IPublishedContentQuery>();
+        contentQuery.Setup(q => q.ContentAtRoot()).Returns([]); // no tenant has member sign-in switched on
+
+        var provider = new MemberProfileDataProvider(
+            _store,
+            new ProfileAvatarUrlResolver(Mock.Of<IPublishedContentQuery>(), Mock.Of<IPublishedUrlProvider>(), Mock.Of<Umbraco.Cms.Core.Media.IImageUrlGenerator>()),
+            TestImageProxy.Create(),
+            memberAreaAccess: new MemberAreaAccess(memberManager.Object, contentQuery.Object, NullLogger<MemberAreaAccess>.Instance));
+
+        Assert.Equal(expectProfile, await provider.GetProfileAsync(Handle) != null);
+        Assert.Equal(expectProfile, await provider.GetProfileAsync(Handle, includeHidden: true) != null);
     }
 }

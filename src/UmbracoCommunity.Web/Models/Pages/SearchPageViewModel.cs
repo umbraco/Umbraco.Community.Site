@@ -1,4 +1,5 @@
 using Umbraco.Cms.Core.Models.PublishedContent;
+using UmbracoCommunity.Web.Features.Profiles.Search;
 
 namespace UmbracoCommunity.Web.Models.Pages;
 
@@ -8,7 +9,14 @@ public class SearchPageViewModel(IPublishedContent currentPage) : PageViewModelB
 
     public IReadOnlyList<SearchResultItem> Results { get; set; } = Array.Empty<SearchResultItem>();
 
+    /// <summary>Page results (content, blog posts, documentation): counted and paged.</summary>
     public int TotalResults { get; set; }
+
+    /// <summary>Community profiles whose names match, shown as a "People" group above the results on page 1 only; not counted in <see cref="TotalResults"/>.</summary>
+    public IReadOnlyList<ProfileSearchResult> People { get; set; } = Array.Empty<ProfileSearchResult>();
+
+    /// <summary>Everything the search found, people included: what decides "no results" and the suggestions.</summary>
+    public int TotalFound => TotalResults + People.Count;
 
     public IReadOnlyList<IPublishedContent> Suggestions { get; set; } = Array.Empty<IPublishedContent>();
 

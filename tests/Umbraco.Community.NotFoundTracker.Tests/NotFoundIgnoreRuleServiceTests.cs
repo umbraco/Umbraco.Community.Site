@@ -44,7 +44,7 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
 
         var list = await Build().ListAsync(Scoped("a"), default);
 
-        list.Select(r => r.Path).Should().BeEquivalentTo(["/x", "/y"]);
+        Assert.Equivalent(new[] { "/x", "/y" }, list.Select(r => r.Path), strict: true);
     }
 
     [Fact]
@@ -54,9 +54,9 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
             new CreateIgnoreRuleInput("/FOO", IgnoreMatchType.PathPrefix, Hostname: null, Note: "n"),
             FullAccess(), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Ok);
-        result.Entity!.Path.Should().Be("/foo");
-        result.Entity!.Source.Should().Be(IgnoreRuleSource.UserDefined);
+        Assert.Equal(IgnoreRuleMutationResult.Ok, result.Result);
+        Assert.Equal("/foo", result.Entity!.Path);
+        Assert.Equal(IgnoreRuleSource.UserDefined, result.Entity!.Source);
         _matcher.Verify(m => m.RefreshAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -66,7 +66,7 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
         await Build().CreateAsync(new CreateIgnoreRuleInput("/foo", IgnoreMatchType.Exact, null, null), FullAccess(), default);
         var result = await Build().CreateAsync(new CreateIgnoreRuleInput("/foo", IgnoreMatchType.Exact, null, null), FullAccess(), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Conflict);
+        Assert.Equal(IgnoreRuleMutationResult.Conflict, result.Result);
     }
 
     [Fact]
@@ -76,8 +76,8 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
             new CreateIgnoreRuleInput("/foo", IgnoreMatchType.Exact, Hostname: null, Note: null),
             Scoped("a"), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Forbidden);
-        (await Ctx().NotFoundIgnoreRules.CountAsync()).Should().Be(0);
+        Assert.Equal(IgnoreRuleMutationResult.Forbidden, result.Result);
+        Assert.Equal(0, (await Ctx().NotFoundIgnoreRules.CountAsync()));
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
             new CreateIgnoreRuleInput("/foo", IgnoreMatchType.Exact, Hostname: "b", Note: null),
             Scoped("a"), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Forbidden);
+        Assert.Equal(IgnoreRuleMutationResult.Forbidden, result.Result);
     }
 
     [Fact]
-    public async Task Update_ConfigSeeded_rule_is_Forbidden_for_everyone()
+    public async Task Update_ConfigSeeded_rule_is_ReadOnly_for_everyone()
     {
         using (var ctx = Ctx())
         {
@@ -106,15 +106,36 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
 
         var result = await Build().UpdateAsync(id, new UpdateIgnoreRuleInput("/bar", IgnoreMatchType.Exact, null, null), FullAccess(), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Forbidden);
-        result.Reason.Should().Contain("ConfigSeeded");
+        Assert.Equal(IgnoreRuleMutationResult.ReadOnly, result.Result);
+        Assert.Contains("ConfigSeeded", result.Reason);
+    }
+
+    [Fact]
+    public async Task Delete_ConfigSeeded_rule_is_ReadOnly_for_everyone()
+    {
+        using (var ctx = Ctx())
+        {
+            ctx.NotFoundIgnoreRules.Add(new NotFoundIgnoreRuleEntity
+            {
+                Hostname = null, Path = "/foo", MatchType = IgnoreMatchType.Exact,
+                Source = IgnoreRuleSource.ConfigSeeded,
+            });
+            await ctx.SaveChangesAsync();
+        }
+        var id = (await Ctx().NotFoundIgnoreRules.SingleAsync()).Id;
+
+        var result = await Build().DeleteAsync(id, FullAccess(), default);
+
+        Assert.Equal(IgnoreRuleMutationResult.ReadOnly, result.Result);
+        Assert.Contains("ConfigSeeded", result.Reason);
+        Assert.Equal(1, (await Ctx().NotFoundIgnoreRules.CountAsync()));
     }
 
     [Fact]
     public async Task Delete_NotFound_when_no_such_id()
     {
         var result = await Build().DeleteAsync(9999, FullAccess(), default);
-        result.Result.Should().Be(IgnoreRuleMutationResult.NotFound);
+        Assert.Equal(IgnoreRuleMutationResult.NotFound, result.Result);
     }
 
     [Fact]
@@ -126,7 +147,7 @@ public class NotFoundIgnoreRuleServiceTests : IDisposable
 
         var result = await Build().DeleteAsync(id, FullAccess(), default);
 
-        result.Result.Should().Be(IgnoreRuleMutationResult.Ok);
+        Assert.Equal(IgnoreRuleMutationResult.Ok, result.Result);
         _matcher.Verify(m => m.RefreshAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 

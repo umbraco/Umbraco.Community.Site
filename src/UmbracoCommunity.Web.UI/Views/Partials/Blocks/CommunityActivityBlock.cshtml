@@ -1,0 +1,79 @@
+@using Umbraco.Cms.Core.Models.Blocks
+@using Umbraco.Cms.Core.Routing
+@using UmbracoCommunity.Web.Features.Profiles
+@using UmbracoCommunity.Web.Features.Profiles.Feed
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<BlockGridItem<CommunityActivityBlock, SettingsCommunityActivityBlock>>
+@inject ProfileFeedService FeedService
+@inject IPublishedUrlProvider PublishedUrlProvider
+@inject TimeProvider TimeProvider
+@*
+    The community activity feed (see ProfileFeedService): what people in the community did lately, grouped per person,
+    section and day. "Load more" is a plain link (?activity-before=, a prefixed key so other blocks' paging on the page
+    is kept), so the block works without JavaScript; <dc-community-activity> appends the next pages in place through
+    CommunityActivityApiController.
+*@
+@{
+    var page = Umbraco.AssignedContentItem;
+    var tenant = ProfileTenant.From(page.Root() ?? page, PublishedUrlProvider);
+
+    var anchor = CommunityActivityLinks.SafeAnchor(Model.Settings?.BlockId, Model.Content.IdHash);
+    // The backoffice preview shows the first page only.
+    var showLoadMore = (Model.Settings?.ShowLoadMore ?? true) && !Context.Request.IsBlockPreviewRequest();
+    var pageSize = ProfileFeed.PageSizeFor(Model.Content.NumberOfEntries);
+    var hasTitle = !string.IsNullOrEmpty(Model.Content.Title);
+    var before = showLoadMore ? ProfileFeed.ParseBefore(Context.Request.Query[ProfileFeed.BeforeQueryKey].FirstOrDefault()) : null;
+
+    var feed = tenant.ListsProfiles
+        ? await FeedService.GetPageAsync(tenant, before, pageSize)
+        : ProfileFeedPage.Empty;
+    var view = CommunityActivityFeedView.Create(
+        feed,
+        tenant.ListsProfiles,
+        before,
+        DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime),
+        anchor,
+        hasTitle ? 3 : 2,
+        showLoadMore,
+        page.Key,
+        Context.Request.Path.Value ?? "/",
+        Context.Request.QueryString,
+        pageSize);
+
+    var hasBg = Model.Settings.HasBg();
+    var bgIsDark = hasBg && Model.Settings.IsDark();
+}
+
+@if (hasBg)
+{
+    <style asp-add-nonce="true">
+        #@anchor {
+            --block-background-color: @Model.Settings?.BackgroundColour?.Color;
+        }
+    </style>
+}
+
+<section class="community-activity @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)" id="@anchor">
+    <div class="community-activity__inner">
+        @if (hasTitle || !Model.Content.Subtitle.IsEmptyHtmlString())
+        {
+            <div class="community-activity__intro">
+                @if (hasTitle)
+                {
+                    <h2 class="block-title">@Model.Content.Title</h2>
+                }
+                @if (!Model.Content.Subtitle.IsEmptyHtmlString())
+                {
+                    <div class="block-subtitle">
+                        @Html.Raw(Model.Content.Subtitle?.ToHtmlString())
+                    </div>
+                }
+            </div>
+        }
+
+        <dc-community-activity>
+            <p class="sr-only" role="status" data-activity-status></p>
+
+            @await Html.PartialAsync(UmbracoCommunity.Web.Controllers.Api.CommunityActivityApiController.PartialViewPath, view)
+        </dc-community-activity>
+    </div>
+</section>

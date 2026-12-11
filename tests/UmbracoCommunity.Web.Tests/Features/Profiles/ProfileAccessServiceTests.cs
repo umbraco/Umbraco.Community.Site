@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core.Security;
@@ -13,7 +12,7 @@ public class ProfileAccessServiceTests
     private const string Handle = "octocat";
 
     private static readonly CommunityProfile HiddenProfile = new(
-        Slug: Handle,
+        Handle: Handle,
         PlatformId: null,
         Identity: new ProfileIdentity(
             DisplayName: "The Octocat",
@@ -49,14 +48,24 @@ public class ProfileAccessServiceTests
     public void CanSeeEnrichedSections_follows_the_decision_table(
         bool openToAll, bool isOwnProfile, bool isInEarlyAccess, bool expected)
     {
-        ProfileAccessService.CanSeeEnrichedSections(openToAll, isOwnProfile, isInEarlyAccess)
-            .Should().Be(expected);
+        Assert.Equal(expected, ProfileAccessService.CanSeeEnrichedSections(openToAll, isOwnProfile, isInEarlyAccess));
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public void MemberArea_is_open_with_sign_in_switched_on_or_early_access(
+        bool signInEnabled, bool isInEarlyAccess, bool expected)
+    {
+        Assert.Equal(expected, UmbracoCommunity.Web.Features.Members.MemberAreaAccess.IsOpen(signInEnabled, isInEarlyAccess));
     }
 
     [Fact]
     public void Early_access_group_name_matches_the_backoffice_group()
     {
-        ProfileAccessService.EarlyAccessGroupName.Should().Be("Early access");
+        Assert.Equal("Early access", ProfileAccessService.EarlyAccessGroupName);
     }
 
     [Theory]
@@ -68,9 +77,9 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Profile.Should().BeSameAs(HiddenProfile);
-        viewable.IsHiddenPreview.Should().BeTrue();
-        provider.Verify(p => p.GetProfileAsync(Handle, true, It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Same(HiddenProfile, viewable.Profile);
+        Assert.True(viewable.IsHiddenPreview);
+        provider.Verify(p => p.GetProfileAsync(Handle, true, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Theory]
@@ -82,8 +91,8 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Should().Be(ViewableProfile.None);
-        provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.Equal(ViewableProfile.None, viewable);
+        provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -91,14 +100,14 @@ public class ProfileAccessServiceTests
     {
         var provider = new Mock<IProfileDataProvider>();
         provider
-            .Setup(p => p.GetProfileAsync(Handle, false, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetProfileAsync(Handle, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync(HiddenProfile);
         var service = new ProfileAccessService(MemberManagerFor(Handle).Object, provider.Object, NullLogger<ProfileAccessService>.Instance);
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Profile.Should().BeSameAs(HiddenProfile);
-        viewable.IsHiddenPreview.Should().BeFalse();
+        Assert.Same(HiddenProfile, viewable.Profile);
+        Assert.False(viewable.IsHiddenPreview);
     }
 
     [Fact]
@@ -112,7 +121,7 @@ public class ProfileAccessServiceTests
 
         var viewable = await service.GetViewableProfileAsync(Handle);
 
-        viewable.Should().Be(ViewableProfile.None);
+        Assert.Equal(ViewableProfile.None, viewable);
     }
 
     [Theory]
@@ -132,7 +141,7 @@ public class ProfileAccessServiceTests
 
         var isInEarlyAccess = await service.IsCurrentMemberInEarlyAccessAsync();
 
-        isInEarlyAccess.Should().Be(expected);
+        Assert.Equal(expected, isInEarlyAccess);
         memberManager.Verify(
             m => m.IsMemberAuthorizedAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<string>>(), It.IsAny<IEnumerable<int>>()),
             Times.Never);
@@ -145,7 +154,42 @@ public class ProfileAccessServiceTests
 
         var isInEarlyAccess = await service.IsCurrentMemberInEarlyAccessAsync();
 
-        isInEarlyAccess.Should().BeFalse();
+        Assert.False(isInEarlyAccess);
+    }
+
+    [Theory]
+    [InlineData(Handle, true)]
+    [InlineData(null, false)]
+    public async Task Every_signed_in_member_gets_the_profile_tools_not_only_early_access(string? signedInHandle, bool expected)
+    {
+        // MemberManagerFor gives the member no groups at all, so this is a member outside Early access.
+        var (service, _) = CreateService(signedInHandle);
+
+        Assert.Equal(expected, await service.CanChooseProfileDisplayAsync());
+        Assert.Equal(expected, await service.CanAddActivityAsync());
+        Assert.Equal(expected, await service.CanMatchLinksAsync());
+    }
+
+    [Fact]
+    public async Task A_DevRel_member_gets_nothing_for_someone_elses_hidden_profile()
+    {
+        var provider = HiddenProfileProvider();
+        var service = new ProfileAccessService(DevRelMemberManager().Object, provider.Object, NullLogger<ProfileAccessService>.Instance);
+
+        var viewable = await service.GetViewableProfileAsync(Handle);
+
+        Assert.Equal(ViewableProfile.None, viewable);
+        provider.Verify(p => p.GetProfileAsync(It.IsAny<string>(), true, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_DevRel_member_does_not_see_the_enriched_sections_on_someone_elses_profile()
+    {
+        var service = new ProfileAccessService(DevRelMemberManager().Object, HiddenProfileProvider().Object, NullLogger<ProfileAccessService>.Instance);
+
+        var access = await service.ResolveAsync(openToAll: false, Handle);
+
+        Assert.Equal(EnrichedSectionsAccess.None, access);
     }
 
     private static (ProfileAccessService Service, Mock<IProfileDataProvider> Provider) CreateService(string? signedInHandle)
@@ -163,12 +207,23 @@ public class ProfileAccessServiceTests
     {
         var provider = new Mock<IProfileDataProvider>();
         provider
-            .Setup(p => p.GetProfileAsync(Handle, false, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetProfileAsync(Handle, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((CommunityProfile?)null);
         provider
-            .Setup(p => p.GetProfileAsync(Handle, true, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetProfileAsync(Handle, true, It.IsAny<CancellationToken>()))
             .ReturnsAsync(HiddenProfile);
         return provider;
+    }
+
+    // A signed-in member who is in the DevRel group (and early access), looking at someone else's profile.
+    private static Mock<IMemberManager> DevRelMemberManager()
+    {
+        var member = new MemberIdentityUser { Id = Guid.NewGuid().ToString(), UserName = "hubot", IsExternalOnly = true };
+        var memberManager = new Mock<IMemberManager>();
+        memberManager.Setup(m => m.IsLoggedIn()).Returns(true);
+        memberManager.Setup(m => m.GetCurrentMemberAsync()).ReturnsAsync(member);
+        memberManager.Setup(m => m.GetRolesAsync(member)).ReturnsAsync(["Community Members", "DevRel", ProfileAccessService.EarlyAccessGroupName]);
+        return memberManager;
     }
 
     private static Mock<IMemberManager> MemberManagerFor(string? signedInHandle)

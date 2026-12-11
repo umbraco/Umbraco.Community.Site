@@ -1,6 +1,7 @@
 @import "../base/media-queries.css";
 
 .dc-tile-grid {
+    width: 100%;
     max-width: var(--max-width);
     margin-left: auto;
     margin-right: auto;
@@ -47,8 +48,9 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    grid-column: span 12;
-    min-height: 12rem;
+    container-type: inline-size;
+    grid-column: span var(--tile-columns-xs, 12);
+    min-height: 9rem;
     overflow: hidden;
     padding: var(--tile-padding);
     border-radius: var(--radius-card);
@@ -59,6 +61,7 @@
         --tile-padding: var(--unit-md);
 
         grid-column: span var(--tile-columns-sm, 12);
+        min-height: 12rem;
     }
 
     @media (--md) {
@@ -66,6 +69,42 @@
         grid-row: span var(--tile-rows);
         min-height: 0;
     }
+}
+
+.dc-tile.dc-tile--title {
+    grid-column: span 12;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    container-type: normal;
+
+    @media (--md) {
+        --block-title-font-size: var(--font-size-display);
+        --block-title-line-height: var(--line-height-lg);
+
+        grid-column: span var(--tile-columns);
+    }
+}
+
+.dc-tile-grid .dc-tile--title .block-title,
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    align-self: auto;
+    max-width: none;
+    text-align: left;
+}
+
+.dc-tile-grid .dc-tile--title .block-title {
+    margin: 0;
+
+    @media (--md) {
+        text-box: trim-start cap alphabetic;
+    }
+}
+
+.dc-tile-grid .dc-tile--title .block-subtitle {
+    margin: var(--unit) 0 0;
 }
 
 .dc-tile.bg-dark {
@@ -187,8 +226,12 @@
 }
 
 .dc-tile-stat__number {
-    font-size: clamp(var(--font-size-display), 6vw, var(--font-size-display-xl));
+    font-size: min(
+        clamp(var(--font-size-display-xs), min(6vw, 22cqi), var(--font-size-display-xl)),
+        100cqi / (var(--stat-chars, 1) * 0.55)
+    );
     font-weight: var(--font-weight-bold);
+    overflow-wrap: anywhere;
     line-height: 1;
     letter-spacing: -0.02em;
 }

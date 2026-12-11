@@ -11,6 +11,9 @@ namespace UmbracoCommunity.Web.Features.WebBotAuth;
 
 public sealed record SignedKeyDirectory(string Body, string ContentDigest, string SignatureInput, string Signature);
 
+/// <summary>The three Web Bot Auth headers for one outgoing request.</summary>
+public sealed record SignedRequestHeaders(string SignatureAgent, string SignatureInput, string Signature);
+
 /// <summary>
 /// Builds the Web Bot Auth key directory (a JWKS) and signs the response per RFC 9421 so
 /// Cloudflare can verify it. The signature is computed per call with a short expiry.
@@ -18,6 +21,12 @@ public sealed record SignedKeyDirectory(string Body, string ContentDigest, strin
 public sealed class KeyDirectoryService
 {
     public const string Tag = "http-message-signatures-directory";
+
+    /// <summary>The tag Web Bot Auth requires on a signed request.</summary>
+    public const string RequestTag = "web-bot-auth";
+
+    /// <summary>How long a request signature is valid. A request is signed as it is sent, so a minute is plenty.</summary>
+    internal const int RequestSignatureLifetimeSeconds = 60;
 
     private readonly Ed25519PrivateKeyParameters? _privateKey;
     private readonly string? _directoryJson;
@@ -32,6 +41,7 @@ public sealed class KeyDirectoryService
 
         if (string.IsNullOrWhiteSpace(_options.SigningPrivateKey))
         {
+            logger.LogInformation("Web Bot Auth: no WebBotAuth:SigningPrivateKey, so outgoing requests are not signed and the key directory returns 404.");
             return;
         }
 
@@ -41,6 +51,10 @@ public sealed class KeyDirectoryService
             var x = Base64Url(_privateKey.GeneratePublicKey().GetEncoded());
             _keyId = Thumbprint(x);
             _directoryJson = $"{{\"keys\":[{{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"{x}\",\"kid\":\"{_keyId}\"}}]}}";
+            logger.LogInformation(
+                "Web Bot Auth: outgoing requests are signed with key {KeyId}, naming the key directory {KeyDirectoryUrl}.",
+                _keyId,
+                _options.KeyDirectoryUrl);
         }
         catch (Exception ex)
         {
@@ -73,16 +87,45 @@ public sealed class KeyDirectoryService
         var parameters = $"(\"@authority\";req \"content-digest\");alg=\"ed25519\";keyid=\"{_keyId}\";created={created};expires={expires};tag=\"{Tag}\"";
         var signatureBase = $"\"@authority\";req: {authority}\n\"content-digest\": {contentDigest}\n\"@signature-params\": {parameters}";
 
-        var signer = new Ed25519Signer();
-        signer.Init(true, _privateKey);
-        var data = Encoding.UTF8.GetBytes(signatureBase);
-        signer.BlockUpdate(data, 0, data.Length);
-
         return new SignedKeyDirectory(
             _directoryJson,
             contentDigest,
             $"sig1={parameters}",
-            $"sig1=:{Convert.ToBase64String(signer.GenerateSignature())}:");
+            $"sig1=:{Convert.ToBase64String(SignBytes(signatureBase))}:");
+    }
+
+    /// <summary>
+    /// Signs an outgoing request per Web Bot Auth (RFC 9421, as Cloudflare verifies it): covers <c>@authority</c> (the
+    /// lower-case host, with the port only when it isn't the scheme's default) and <c>signature-agent</c>, which names
+    /// our key directory. Same shape as the crawler's signatures, so both are recognised as the same verified bot.
+    /// </summary>
+    public SignedRequestHeaders SignRequest(Uri requestUri)
+    {
+        if (_privateKey is null || _keyId is null)
+        {
+            throw new InvalidOperationException("No signing key configured.");
+        }
+
+        // A structured-field string: the quotes are part of the header value.
+        var signatureAgent = $"\"{_options.KeyDirectoryUrl.Trim()}\"";
+        var authority = (requestUri.IsDefaultPort ? requestUri.IdnHost : $"{requestUri.IdnHost}:{requestUri.Port}").ToLowerInvariant();
+        var created = _timeProvider.GetUtcNow().ToUnixTimeSeconds();
+        var expires = created + RequestSignatureLifetimeSeconds;
+        var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+        var parameters = $"(\"@authority\" \"signature-agent\");created={created};keyid=\"{_keyId}\";alg=\"ed25519\";expires={expires};nonce=\"{nonce}\";tag=\"{RequestTag}\"";
+        var signatureBase = $"\"@authority\": {authority}\n\"signature-agent\": {signatureAgent}\n\"@signature-params\": {parameters}";
+
+        return new SignedRequestHeaders(signatureAgent, $"sig1={parameters}", $"sig1=:{Convert.ToBase64String(SignBytes(signatureBase))}:");
+    }
+
+    private byte[] SignBytes(string signatureBase)
+    {
+        var signer = new Ed25519Signer();
+        signer.Init(true, _privateKey);
+        var data = Encoding.UTF8.GetBytes(signatureBase);
+        signer.BlockUpdate(data, 0, data.Length);
+        return signer.GenerateSignature();
     }
 
     private static Ed25519PrivateKeyParameters ParsePrivateKey(string value)

@@ -32,25 +32,27 @@ public static class ProfileDisplay
         PlatformActivityGroups.Meetups => "Events",
         PlatformActivityGroups.Videos => "Videos",
         PlatformActivityGroups.Social => "Social activity",
+        PlatformActivityGroups.PullRequests => "Pull requests",
+        PlatformActivityGroups.Issues => "Issues",
         PlatformActivityGroups.Other => "Other activity",
         _ => group,
     };
 
-    /// <summary>The choices stored on a profile row, with the pins in the member's order. Expects the pins loaded.</summary>
+    /// <summary>
+    /// The choices stored on a profile row, with the pins in the member's order. Expects the pins loaded. A switched-off
+    /// section that no longer exists is left out, so saving the choices again doesn't fail on it.
+    /// </summary>
     public static ProfileDisplayChoices StoredChoices(MemberProfileEntity entity) =>
         new(
-            entity.HiddenSections,
+            entity.HiddenSections
+                .Where(s => PlatformActivityGroups.All.Contains(s, StringComparer.OrdinalIgnoreCase))
+                .ToList(),
             entity.HiddenActivityIds,
             entity.PinnedItems
                 .OrderBy(p => p.SortOrder)
                 .ThenBy(p => p.Id)
                 .Select(p => new ProfilePin(p.ActivityId, p.Reason, StoredSnapshot(p)))
-                .ToList())
-        {
-            HideActivityGraph = entity.HideActivityGraph,
-            HideTimelineCards = entity.HideTimelineCards,
-            NoCardActivityIds = entity.NoCardActivityIds,
-        };
+                .ToList());
 
     /// <summary>
     /// Keeps a copy of each pinned item with its pin, so it can still be featured once it is no longer among the
@@ -146,26 +148,6 @@ public static class ProfileDisplay
             return false;
         }
 
-        var noCardIds = new List<string>();
-        foreach (var value in request.NoCardItemIds ?? [])
-        {
-            if (!TryNormalizeId(value, out var id, out error))
-            {
-                return false;
-            }
-
-            if (!noCardIds.Contains(id, StringComparer.Ordinal))
-            {
-                noCardIds.Add(id);
-            }
-        }
-
-        if (noCardIds.Count > MaxHiddenItems)
-        {
-            error = $"You can switch off up to {MaxHiddenItems} preview cards one by one.";
-            return false;
-        }
-
         var requestedPins = request.Pins ?? [];
         if (requestedPins.Count > MaxPinnedItems)
         {
@@ -203,12 +185,7 @@ public static class ProfileDisplay
             pins.Add(new ProfilePin(id, reason));
         }
 
-        choices = new ProfileDisplayChoices(hiddenSections, hiddenIds, pins)
-        {
-            HideActivityGraph = request.HideActivityGraph ?? false,
-            HideTimelineCards = request.HideTimelineCards ?? false,
-            NoCardActivityIds = noCardIds,
-        };
+        choices = new ProfileDisplayChoices(hiddenSections, hiddenIds, pins);
         error = null;
         return true;
     }
@@ -220,12 +197,7 @@ public static class ProfileDisplay
     /// the loaded activity is shown from the copy kept with its pin, and skipped when there is none. Talks and
     /// badges are not activity sections, so they are left as they are.
     /// </summary>
-    /// <param name="profile">The profile with its activity loaded.</param>
-    /// <param name="showHidden">
-    /// Keep the switched-off sections and hidden items, so only the pins are applied. The view marks them with
-    /// <see cref="IsHiddenByMember"/>.
-    /// </param>
-    public static CommunityProfile Apply(CommunityProfile profile, bool showHidden = false)
+    public static CommunityProfile Apply(CommunityProfile profile)
     {
         var choices = profile.DisplayChoices;
         if (choices.HiddenSections.Count == 0 && choices.HiddenActivityIds.Count == 0 && choices.Pins.Count == 0)
@@ -233,12 +205,8 @@ public static class ProfileDisplay
             return profile;
         }
 
-        var hiddenSections = showHidden
-            ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            : new HashSet<string>(choices.HiddenSections, StringComparer.OrdinalIgnoreCase);
-        var hiddenIds = showHidden
-            ? new HashSet<string>(StringComparer.Ordinal)
-            : new HashSet<string>(choices.HiddenActivityIds, StringComparer.Ordinal);
+        var hiddenSections = new HashSet<string>(choices.HiddenSections, StringComparer.OrdinalIgnoreCase);
+        var hiddenIds = new HashSet<string>(choices.HiddenActivityIds, StringComparer.Ordinal);
 
         IReadOnlyList<T> Shown<T>(string group, IReadOnlyList<T> items, Func<T, string?> activityId) =>
             hiddenSections.Contains(group)
@@ -254,9 +222,13 @@ public static class ProfileDisplay
             Videos = Shown(PlatformActivityGroups.Videos, profile.Videos, v => v.ActivityId),
             SocialPosts = Shown(PlatformActivityGroups.Social, profile.SocialPosts, p => p.ActivityId),
             OtherActivities = Shown(PlatformActivityGroups.Other, profile.OtherActivities, a => a.ActivityId),
+            PullRequests = Shown(PlatformActivityGroups.PullRequests, profile.PullRequests, p => p.ActivityId),
+            Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
+            // Codegardens attended are events: they go with the Events section.
+            Codegarden = Shown(PlatformActivityGroups.Meetups, profile.Codegarden, c => c.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
             ActivityCounts = profile.ActivityCounts?
-                .Where(c => !hiddenSections.Contains(c.Key == ProfileActivityGraph.SolvedKey ? PlatformActivityGroups.Forum : c.Key))
+                .Where(c => !hiddenSections.Contains(ProfileActivityGraph.SectionOf(c.Key)))
                 .ToDictionary(c => c.Key, c => c.Value),
         };
 
@@ -289,18 +261,6 @@ public static class ProfileDisplay
         };
     }
 
-    /// <summary>True when the member has hidden anything: a section switched off or a single item hidden.</summary>
-    public static bool HidesAnything(ProfileDisplayChoices choices) =>
-        choices.HiddenSections.Count > 0 || choices.HiddenActivityIds.Count > 0;
-
-    /// <summary>
-    /// True when the member has switched off the section <paramref name="group"/>, or hidden the item with
-    /// <paramref name="activityId"/> (when given).
-    /// </summary>
-    public static bool IsHiddenByMember(ProfileDisplayChoices choices, string group, string? activityId = null) =>
-        choices.HiddenSections.Contains(group, StringComparer.OrdinalIgnoreCase)
-        || (activityId != null && choices.HiddenActivityIds.Contains(activityId, StringComparer.Ordinal));
-
     /// <summary>
     /// Every item in the profile's activity sections that has an activity id (and so can be hidden or pinned),
     /// section by section in <see cref="PlatformActivityGroups.All"/> order.
@@ -320,15 +280,26 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Packages => profile.Packages
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Name, p.Url, p.Description, p.Date, null, null)),
+                // Codegardens attended are in the Events section too. They have no page to link to, so pinned one is a
+                // card without a link (the only item in the section that can be: a meet-up needs a page to be pinned).
                 PlatformActivityGroups.Meetups => profile.Meetups
                     .Where(m => m.ActivityId != null && m.Url != null)
-                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null)),
+                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null))
+                    .Concat(profile.Codegarden
+                        .Where(c => c.ActivityId != null)
+                        .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null))),
                 PlatformActivityGroups.Videos => profile.Videos
                     .Where(v => v.ActivityId != null)
                     .Select(v => new ProfileFeaturedItem(group, v.ActivityId!, v.Title, v.Url, v.Description, v.PublishedAt, null, null)),
                 PlatformActivityGroups.Social => profile.SocialPosts
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Text, p.Url, null, p.PostedAt, p.Platform, null)),
+                PlatformActivityGroups.PullRequests => profile.PullRequests
+                    .Where(p => p.ActivityId != null)
+                    .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Title, p.Url, null, p.Date, p.Repository, null)),
+                PlatformActivityGroups.Issues => profile.Issues
+                    .Where(i => i.ActivityId != null)
+                    .Select(i => new ProfileFeaturedItem(group, i.ActivityId!, i.Title, i.Url, null, i.Date, i.Repository, null)),
                 PlatformActivityGroups.Other => profile.OtherActivities
                     .Where(a => a.ActivityId != null)
                     .Select(a => new ProfileFeaturedItem(group, a.ActivityId!, a.Title, a.Url, a.Description, a.Date, a.Kind, null)),
@@ -386,6 +357,8 @@ public static class ProfileDisplay
                     Meta = entry != null ? entry.Meta : x.Item.Source,
                     Description = entry != null ? entry.Description : x.Item.Description,
                     IsRoutineRelease = entry?.IsRoutineRelease ?? false,
+                    IsOutsideHighlights = entry?.IsOutsideHighlights ?? false,
+                    IsHighlightRelease = entry?.IsHighlightRelease ?? false,
                     Card = entry?.Card,
                     MonthKey = month is { } m ? $"{m.Year:D4}-{m.Month:D2}" : null,
                     MonthLabel = month is { } l ? ProfileTimeline.MonthLabel(l.Year, l.Month) : null,
@@ -395,7 +368,7 @@ public static class ProfileDisplay
             .ToList();
     }
 
-    private static bool TryNormalizeId(
+    internal static bool TryNormalizeId(
         string? value,
         [NotNullWhen(true)] out string? id,
         [NotNullWhen(false)] out string? error)
@@ -419,7 +392,7 @@ public static class ProfileDisplay
     }
 
     private static ProfileFeaturedItem? StoredSnapshot(MemberPinnedItemEntity pin) =>
-        pin is { Group: not null, Title: not null, Url: not null }
+        pin is { Group: not null, Title: not null }
             ? new ProfileFeaturedItem(
                 pin.Group,
                 pin.ActivityId,
@@ -434,7 +407,7 @@ public static class ProfileDisplay
     /// <summary>The item cut to fit what a pin stores, or null when its address is too long to keep.</summary>
     private static ProfileFeaturedItem? Snapshot(ProfileFeaturedItem item)
     {
-        if (item.Url.Length > MemberPinnedItemEntity.MaxUrlLength || item.Group.Length > MemberPinnedItemEntity.MaxGroupLength)
+        if (item.Url?.Length > MemberPinnedItemEntity.MaxUrlLength || item.Group.Length > MemberPinnedItemEntity.MaxGroupLength)
         {
             return null;
         }

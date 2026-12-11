@@ -1,8 +1,10 @@
-using FluentAssertions;
+using System.Reflection;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
+using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs.Controllers;
 using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Feeds.CommunityBlogs;
@@ -23,9 +25,9 @@ public class FeedSubmissionImageProxyServiceTests
         var service = Create();
         var token = TokenOf(service.CreateProxyUrl("https://example.org/a.png"));
 
-        (await service.FetchAsync(token + "x", CancellationToken.None)).Should().BeNull();
-        (await service.FetchAsync("not-a-token", CancellationToken.None)).Should().BeNull();
-        (await Create().FetchAsync(token, CancellationToken.None)).Should().BeNull("a token from another key ring is not ours");
+        Assert.Null((await service.FetchAsync(token + "x", CancellationToken.None)));
+        Assert.Null((await service.FetchAsync("not-a-token", CancellationToken.None)));
+        Assert.Null((await Create().FetchAsync(token, CancellationToken.None)));
     }
 
     [Theory]
@@ -36,6 +38,48 @@ public class FeedSubmissionImageProxyServiceTests
     {
         var service = Create();
 
-        (await service.FetchAsync(TokenOf(service.CreateProxyUrl(url)), CancellationToken.None)).Should().BeNull();
+        Assert.Null((await service.FetchAsync(TokenOf(service.CreateProxyUrl(url)), CancellationToken.None)));
+    }
+
+    [Fact]
+    public void The_same_image_gets_the_same_url_so_the_browser_can_cache_it()
+    {
+        // Each reload of a member's links (after every reorder) used to give each icon a new URL, so the browser
+        // fetched every icon again until the rate limit answered 429 and the icons went blank.
+        var service = Create();
+
+        var first = service.CreateProxyUrl("https://example.org/favicon.ico");
+        var again = service.CreateProxyUrl("https://example.org/favicon.ico");
+        var other = service.CreateProxyUrl("https://example.org/other.ico");
+
+        Assert.Equal(first, again);
+        Assert.NotEqual(first, other);
+    }
+
+    [Fact]
+    public void A_reused_url_still_carries_a_valid_token()
+    {
+        var protector = new EphemeralDataProtectionProvider();
+        var service = new FeedSubmissionImageProxyService(
+            new FeedSubmissionImageProxyHttpClient(new HttpClient()),
+            new MemoryCache(new MemoryCacheOptions()),
+            protector,
+            NullLogger<FeedSubmissionImageProxyService>.Instance);
+        service.CreateProxyUrl("https://example.org/favicon.ico");
+
+        var token = TokenOf(service.CreateProxyUrl("https://example.org/favicon.ico"));
+
+        Assert.Equal("https://example.org/favicon.ico",
+            protector.CreateProtector("UmbracoCommunity.FeedSubmissionImageProxy.v1").ToTimeLimitedDataProtector()
+                .Unprotect(token));
+    }
+
+    [Fact]
+    public void The_image_proxy_has_its_own_rate_limit_rather_than_the_submission_one()
+    {
+        var action = typeof(FeedSubmissionApiController).GetMethod(nameof(FeedSubmissionApiController.ImageProxy))!;
+
+        Assert.Equal(FeedSubmissionRateLimiting.ImageProxyPolicyName,
+            action.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
     }
 }

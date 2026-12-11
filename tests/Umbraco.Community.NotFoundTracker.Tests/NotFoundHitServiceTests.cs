@@ -35,9 +35,9 @@ public class NotFoundHitServiceTests : IDisposable
 
         var (items, total) = await BuildService().ListAsync(new HitListQuery(), Scoped("a.example"), default);
 
-        items.Should().HaveCount(1);
-        items[0].Hit.Hostname.Should().Be("a.example");
-        total.Should().Be(1);
+        Assert.Single(items);
+        Assert.Equal("a.example", items[0].Hit.Hostname);
+        Assert.Equal(1, total);
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public class NotFoundHitServiceTests : IDisposable
 
         var (items, total) = await BuildService().ListAsync(new HitListQuery(), FullAccess(), default);
 
-        items.Should().HaveCount(2);
-        total.Should().Be(2);
+        Assert.Equal(2, items.Count);
+        Assert.Equal(2, total);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class NotFoundHitServiceTests : IDisposable
             Scoped("a.example"),
             default);
 
-        items.Should().BeEmpty();
+        Assert.Empty(items);
     }
 
     [Fact]
@@ -76,7 +76,8 @@ public class NotFoundHitServiceTests : IDisposable
             FullAccess(),
             default);
 
-        items.Select(i => i.Hit.Path).Should().ContainInOrder("/high", "/mid", "/low");
+        Assert.Equal(new[] { "/high", "/mid", "/low" },
+            items.Select(i => i.Hit.Path).Where(p => p is "/high" or "/mid" or "/low"));
     }
 
     [Fact]
@@ -91,7 +92,8 @@ public class NotFoundHitServiceTests : IDisposable
             FullAccess(),
             default);
 
-        items.Select(i => i.Hit.Path).Should().ContainInOrder("/recent", "/old");
+        Assert.Equal(new[] { "/recent", "/old" },
+            items.Select(i => i.Hit.Path).Where(p => p is "/recent" or "/old"));
     }
 
     [Fact]
@@ -102,7 +104,7 @@ public class NotFoundHitServiceTests : IDisposable
 
         var (items, _) = await BuildService().ListAsync(new HitListQuery(), FullAccess(), default);
 
-        items.Should().ContainSingle(i => i.Hit.Path == "/active");
+        Assert.Single(items, i => i.Hit.Path == "/active");
     }
 
     [Fact]
@@ -118,9 +120,9 @@ public class NotFoundHitServiceTests : IDisposable
             FullAccess(),
             default);
 
-        items.Should().HaveCount(5);
-        total.Should().Be(30);
-        items[0].Hit.Path.Should().Be("/p10");
+        Assert.Equal(5, items.Count);
+        Assert.Equal(30, total);
+        Assert.Equal("/p10", items[0].Hit.Path);
     }
 
     [Fact]
@@ -131,7 +133,7 @@ public class NotFoundHitServiceTests : IDisposable
 
         var hit = await BuildService().GetAsync(id, Scoped("b.example"), default);
 
-        hit.Should().BeNull();
+        Assert.Null(hit);
     }
 
     [Fact]
@@ -142,8 +144,8 @@ public class NotFoundHitServiceTests : IDisposable
 
         var ok = await BuildService().DeleteAsync(id, Scoped("b.example"), default);
 
-        ok.Should().BeFalse();
-        (await Ctx().NotFoundHits.CountAsync()).Should().Be(1);
+        Assert.False(ok);
+        Assert.Equal(1, (await Ctx().NotFoundHits.CountAsync()));
     }
 
     [Fact]
@@ -154,8 +156,8 @@ public class NotFoundHitServiceTests : IDisposable
 
         var (processed, skipped) = await BuildService().BulkDeleteAsync(ids, Scoped("a.example"), default);
 
-        processed.Should().Be(1);
-        skipped.Should().Be(1);
+        Assert.Equal(1, processed);
+        Assert.Equal(1, skipped);
     }
 
     [Fact]
@@ -165,7 +167,7 @@ public class NotFoundHitServiceTests : IDisposable
 
         var hosts = await BuildService().GetDistinctHostnamesAsync(Scoped("a.example", "c.example"), default);
 
-        hosts.Should().BeEquivalentTo(new[] { "a.example", "c.example" });
+        Assert.Equivalent(new[] { "a.example", "c.example" }, hosts, strict: true);
     }
 
     private async Task Seed(params (string Hostname, string Path)[] rows)

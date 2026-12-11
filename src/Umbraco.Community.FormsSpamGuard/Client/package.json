@@ -10,11 +10,16 @@
   },
   "devDependencies": {
     "@types/node": "^24.10.1",
-    "@umbraco-cms/backoffice": "^*",
+    "@umbraco-cms/backoffice": "^19.0.0",
     "jsdom": "^27.3.0",
     "lit": "^3.3.0",
     "typescript": "^5.9.3",
     "vite": "^7.1.9",
     "vitest": "^4.0.15"
+  },
+  "overrides": {
+    "js-yaml": "^4.3.3",
+    "cross-spawn": "^7.1.2",
+    "dompurify": "^3.5.1"
   }
 }

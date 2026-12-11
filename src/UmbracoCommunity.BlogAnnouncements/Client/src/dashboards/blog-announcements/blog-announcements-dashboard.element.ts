@@ -1,7 +1,5 @@
 import { LitElement, html, css, customElement, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { setAuthConfig } from "./api/blog-announcements-api.js";
 import "./posts-tab.element.js";
 import "./runs-tab.element.js";
 import "./settings-tab.element.js";
@@ -11,17 +9,6 @@ type Tab = "posts" | "runs" | "settings";
 @customElement("blog-announcements-dashboard")
 export class BlogAnnouncementsDashboardElement extends UmbElementMixin(LitElement) {
   @state() private activeTab: Tab = "posts";
-
-  constructor() {
-    super();
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      setAuthConfig({
-        baseUrl: authContext.getOpenApiConfiguration().base,
-        credentials: authContext.getOpenApiConfiguration().credentials as RequestCredentials,
-      });
-    });
-  }
 
   static styles = css`
     :host {

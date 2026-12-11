@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -74,12 +73,12 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         var id = await HeldMatchAsync();
         var controller = ControllerFor(_store, group);
 
-        controller.Access().Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
-        (await controller.List()).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
-        (await controller.Link(id)).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
-        (await controller.Reject(id)).Result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(403);
+        Assert.Equal(403, Assert.IsType<ObjectResult>(controller.Access()).StatusCode);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.List()).Result).StatusCode);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.Link(id)).Result).StatusCode);
+        Assert.Equal(403, Assert.IsType<ObjectResult>((await controller.Reject(id)).Result).StatusCode);
 
-        (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total.Should().Be(1);
+        Assert.Equal(1, (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total);
     }
 
     [Theory]
@@ -90,14 +89,14 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         await HeldMatchAsync();
         var controller = ControllerFor(_store, group);
 
-        controller.Access().Should().BeOfType<NoContentResult>();
+        Assert.IsType<NoContentResult>(controller.Access());
         var response = (await controller.List()).Value!;
 
-        response.Total.Should().Be(1);
+        Assert.Equal(1, response.Total);
         var match = response.Items.Single();
-        match.Handle.Should().Be("octocat");
-        match.SourceUrl.Should().Be(Source);
-        match.Signals.Should().ContainSingle().Which.Name.Should().Be("Link");
+        Assert.Equal("octocat", match.Handle);
+        Assert.Equal(Source, match.SourceUrl);
+        Assert.Equal("Link", Assert.Single(match.Signals).Name);
     }
 
     [Theory]
@@ -112,15 +111,15 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         var result = link ? await controller.Link(id) : await controller.Reject(id);
 
         var decided = result.Value!;
-        decided.State.Should().Be(expected.ToString());
-        decided.DecidedBy.Should().Be(ProfileMatchDecider.Manual.ToString());
-        decided.DecidedByUserName.Should().Be("Ada");
+        Assert.Equal(expected, decided.State);
+        Assert.Equal(ProfileMatchDecider.Manual, decided.DecidedBy);
+        Assert.Equal("Ada", decided.DecidedByUserName);
 
         // A later automatic run leaves the manual decision alone.
         var profileId = _profileId;
         await _store.RecordAutomaticAsync(profileId, Source, ProfileMatchState.Held, 0.1, []);
-        (await _store.ListAsync(expected, 0, 10)).Total.Should().Be(1);
-        (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total.Should().Be(0);
+        Assert.Equal(1, (await _store.ListAsync(expected, 0, 10)).Total);
+        Assert.Equal(0, (await _store.ListAsync(ProfileMatchState.Held, 0, 10)).Total);
     }
 
     [Fact]
@@ -129,8 +128,8 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         await HeldMatchAsync();
         var controller = ControllerFor(_store, ProfileMatchReviewApiConstants.ReviewerGroupAlias);
 
-        (await controller.Link(9999)).Result.Should().BeOfType<NotFoundResult>();
-        (await controller.Reject(9999)).Result.Should().BeOfType<NotFoundResult>();
+        Assert.IsType<NotFoundResult>((await controller.Link(9999)).Result);
+        Assert.IsType<NotFoundResult>((await controller.Reject(9999)).Result);
     }
 
     [Fact]
@@ -140,14 +139,14 @@ public class ProfileMatchReviewApiControllerTests : IDisposable
         await _store.RecordMemberRejectionAsync(_profileId, Source, [new MatchSignal("Member", "Member said this is not theirs")]);
         var controller = ControllerFor(_store, ProfileMatchReviewApiConstants.ReviewerGroupAlias, userName: "Ada");
 
-        var rejected = (await controller.List(ProfileMatchState.Rejected)).Value!.Items.Should().ContainSingle().Subject;
+        var rejected = Assert.Single((await controller.List(ProfileMatchState.Rejected)).Value!.Items);
 
-        rejected.DecidedBy.Should().Be(ProfileMatchDecider.Member.ToString());
-        rejected.DecidedByUserName.Should().BeNull();
-        rejected.Signals.Select(s => s.Name).Should().Equal("Link", "Member");
+        Assert.Equal(ProfileMatchDecider.Member, rejected.DecidedBy);
+        Assert.Null(rejected.DecidedByUserName);
+        Assert.Equal(new[] { "Link", "Member" }, rejected.Signals.Select(s => s.Name));
 
         var linked = (await controller.Link(rejected.Id)).Value!;
-        linked.State.Should().Be(ProfileMatchState.Confirmed.ToString());
-        linked.DecidedBy.Should().Be(ProfileMatchDecider.Manual.ToString());
+        Assert.Equal(ProfileMatchState.Confirmed, linked.State);
+        Assert.Equal(ProfileMatchDecider.Manual, linked.DecidedBy);
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +54,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         [PlatformActivityGroups.Packages] = [At("p1", "A package")],
     };
 
+    // Everything the platform has of a group for the paged history, newest first, per group.
+    private readonly Dictionary<string, IReadOnlyList<PlatformActivity>> _older = new();
+
+    // The activity caches, shared by the activity services a test makes once it fetched a full history, as on a server.
+    private AppCaches? _sharedActivityCaches;
+
     public ProfileDisplayApiControllerTests()
     {
         _store = new MemberProfileStore(_database);
@@ -94,7 +99,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
         }
 
         var accessService = new ProfileAccessService(memberManager.Object, _provider, NullLogger<ProfileAccessService>.Instance);
-        return new ProfileDisplayApiController(TestProfileEditSubjects.Resolver(memberManager.Object, accessService, _store), _store, accessService, _provider, CreateActivityService(), CreatePreviewService());
+        return new ProfileDisplayApiController(memberManager.Object, _store, accessService, _provider, CreateActivityService(), CreatePreviewService(), TestImageResizer.Unchanged());
     }
 
     private ProfileTimelinePreviewService CreatePreviewService()
@@ -122,6 +127,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         syncClient
             .Setup(c => c.GetActivitiesAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string _, string group, int _, CancellationToken _) => Items(group));
+        syncClient
+            .Setup(c => c.GetActivitiesPageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, string group, DateOnly to, int _, string? _, CancellationToken _) => new PlatformActivityPage(
+                (_older.GetValueOrDefault(group) ?? []).Where(a => DateOnly.FromDateTime(a.OccurredAt.UtcDateTime) <= to).ToList(), null, false));
 
         return new ProfileActivityService(
             syncClient.Object,
@@ -133,7 +142,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
                 NullLogger<ProfileActivityEntryService>.Instance),
             new ProfileMatchStore(_database),
             Mock.Of<IMvpDataService>(m => m.GetAll() == Array.Empty<MvpYear>()),
-            new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
+            _sharedActivityCaches ?? new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance)),
             Mock.Of<IOptionsMonitor<ProfileActivityOptions>>(o => o.CurrentValue == new ProfileActivityOptions()),
             NullLogger<ProfileActivityService>.Instance);
     }
@@ -152,7 +161,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
         new(hiddenSections ?? [], hiddenItemIds ?? [], pins ?? []);
 
     private static ProfileDisplayChoicesResponse Saved(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileDisplayChoicesResponse>().Subject;
+        Assert.IsType<ProfileDisplayChoicesResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
     public async Task A_new_profile_shows_everything()
@@ -161,10 +170,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var profile = await PublicProfileAsync();
 
-        profile.BlogPosts.Should().HaveCount(2);
-        profile.Videos.Should().HaveCount(1);
-        profile.Packages.Should().HaveCount(1);
-        profile.FeaturedItems.Should().BeEmpty();
+        Assert.Equal(2, profile.BlogPosts.Count());
+        Assert.Single(profile.Videos);
+        Assert.Single(profile.Packages);
+        Assert.Empty(profile.FeaturedItems);
     }
 
     [Fact]
@@ -174,8 +183,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var saved = Saved(await CreateController().Update(Choices(hiddenItemIds: ["b1"]), default));
 
-        saved.HiddenItemIds.Should().Equal("b1");
-        (await PublicProfileAsync()).BlogPosts.Select(p => p.Title).Should().Equal("Second post");
+        Assert.Equal(new[] { "b1" }, saved.HiddenItemIds);
+        Assert.Equal(new[] { "Second post" }, (await PublicProfileAsync()).BlogPosts.Select(p => p.Title));
     }
 
     [Fact]
@@ -187,10 +196,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var saved = Saved(await controller.Update(Choices(hiddenItemIds: ["v1"]), default));
 
-        saved.HiddenItemIds.Should().Equal("v1");
+        Assert.Equal(new[] { "v1" }, saved.HiddenItemIds);
         var profile = await PublicProfileAsync();
-        profile.BlogPosts.Select(p => p.Title).Should().Equal("First post", "Second post");
-        profile.Videos.Should().BeEmpty();
+        Assert.Equal(new[] { "First post", "Second post" }, profile.BlogPosts.Select(p => p.Title));
+        Assert.Empty(profile.Videos);
     }
 
     [Fact]
@@ -200,10 +209,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var controller = CreateController();
 
         await controller.Update(Choices(hiddenSections: [PlatformActivityGroups.Blog]), default);
-        (await PublicProfileAsync()).BlogPosts.Should().BeEmpty();
+        Assert.Empty((await PublicProfileAsync()).BlogPosts);
 
         await controller.Update(Choices(), default);
-        (await PublicProfileAsync()).BlogPosts.Should().HaveCount(2);
+        Assert.Equal(2, (await PublicProfileAsync()).BlogPosts.Count());
     }
 
     [Fact]
@@ -215,11 +224,9 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("v1", "My first talk recording"), new UpdateProfilePinRequest("b2", null)]),
             default));
 
-        saved.Pins.Should().Equal(new ProfilePinResponse("v1", "My first talk recording", "A video"), new ProfilePinResponse("b2", null, "Second post"));
+        Assert.Equal(new[] { new ProfilePinResponse("v1", "My first talk recording", "A video"), new ProfilePinResponse("b2", null, "Second post") }, saved.Pins);
         var featured = (await PublicProfileAsync()).FeaturedItems;
-        featured.Select(i => (i.ActivityId, i.Title, i.Reason)).Should().Equal(
-            ("v1", "A video", "My first talk recording"),
-            ("b2", "Second post", null));
+        Assert.Equal(new[] { ("v1", "A video", "My first talk recording"), ("b2", "Second post", null) }, featured.Select(i => (i.ActivityId, i.Title, i.Reason)));
     }
 
     [Fact]
@@ -241,8 +248,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
             new UpdateProfilePinRequest("v1", "Two"),
         ]), default));
 
-        saved.Pins.Select(p => p.Id).Should().Equal("p1", "b1", "v1");
-        (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId).Should().Equal("p1", "b1", "v1");
+        Assert.Equal(new[] { "p1", "b1", "v1" }, saved.Pins.Select(p => p.Id));
+        Assert.Equal(new[] { "p1", "b1", "v1" }, (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -254,7 +261,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await controller.Update(Choices(pins: [new UpdateProfilePinRequest("v1", null)]), default);
 
-        (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId).Should().Equal("v1");
+        Assert.Equal(new[] { "v1" }, (await PublicProfileAsync()).FeaturedItems.Select(i => i.ActivityId));
     }
 
     [Fact]
@@ -264,8 +271,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("b2", "Proud")]), default);
 
-        var pin = (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().ContainSingle().Subject;
-        pin.Should().BeEquivalentTo(new
+        var pin = Assert.Single((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
+        Assert.Equivalent(new
         {
             ActivityId = "b2",
             Reason = "Proud",
@@ -274,7 +281,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Url = $"{Host}/b2",
             DateUtc = Now.UtcDateTime,
             Source = "web",
-        });
+        }, pin);
     }
 
     [Fact]
@@ -286,10 +293,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         _activity[PlatformActivityGroups.Blog] = [At("b3", "Newer post"), At("b2", "Second post")];
 
         var profile = await PublicProfileAsync();
-        profile.BlogPosts.Select(p => p.Title).Should().Equal("Newer post", "Second post");
-        profile.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Url, i.Reason)).Should().Equal(
+        Assert.Equal(new[] { "Newer post", "Second post" }, profile.BlogPosts.Select(p => p.Title));
+        Assert.Equal(new (string, string, string?, string?)[]
+        {
             ("b1", "First post", $"{Host}/b1", "Proud"),
-            ("v1", "A video", $"{Host}/v1", null));
+            ("v1", "A video", $"{Host}/v1", null),
+        }, profile.FeaturedItems.Select(i => (i.ActivityId, i.Title, i.Url, i.Reason)));
     }
 
     [Fact]
@@ -303,10 +312,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("v1", null), new UpdateProfilePinRequest("b1", "Still proud")]),
             default));
 
-        saved.Pins.Should().Equal(new ProfilePinResponse("v1", null, "A video"), new ProfilePinResponse("b1", "Still proud", "First post"));
-        (await PublicProfileAsync()).FeaturedItems.Select(i => (i.Title, i.Reason)).Should().Equal(
-            ("A video", null),
-            ("First post", "Still proud"));
+        Assert.Equal(new[] { new ProfilePinResponse("v1", null, "A video"), new ProfilePinResponse("b1", "Still proud", "First post") }, saved.Pins);
+        Assert.Equal(new[] { ("A video", null), ("First post", "Still proud") }, (await PublicProfileAsync()).FeaturedItems.Select(i => (i.Title, i.Reason)));
     }
 
     [Fact]
@@ -317,7 +324,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         _activity[PlatformActivityGroups.Blog] = [At("b1", "First post, renamed")];
 
-        (await PublicProfileAsync()).FeaturedItems.Should().ContainSingle().Which.Title.Should().Be("First post, renamed");
+        Assert.Equal("First post, renamed", Assert.Single((await PublicProfileAsync()).FeaturedItems).Title);
     }
 
     [Fact]
@@ -327,8 +334,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("unknown", null)]), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
     }
 
     [Fact]
@@ -338,11 +345,10 @@ public class ProfileDisplayApiControllerTests : IDisposable
         await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("b1", "Proud")]), default);
         _activity[PlatformActivityGroups.Blog] = [At("b2", "Second post")];
 
-        var response = (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
 
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id).Should().Equal("b2");
-        response.Choices.Pins.Should().Equal(new ProfilePinResponse("b1", "Proud", "First post"));
+        Assert.Equal(new[] { "b2" }, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id));
+        Assert.Equal(new[] { new ProfilePinResponse("b1", "Proud", "First post") }, response.Choices.Pins);
     }
 
     [Fact]
@@ -353,8 +359,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(pins: pins), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems.Should().BeEmpty();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty((await _store.GetByMemberKeyAsync(_memberKey))!.PinnedItems);
     }
 
     [Fact]
@@ -366,7 +372,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
             Choices(pins: [new UpdateProfilePinRequest("b1", new string('a', ProfileDisplay.MaxPinReasonLength + 1))]),
             default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -376,28 +382,28 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController(signedIn: false).Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(result);
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_save_choices()
+    public async Task Members_outside_early_access_can_save_choices_too()
     {
         await CreateProfileAsync();
 
         var result = await CreateController(inEarlyAccess: false).Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds.Should().BeEmpty();
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+        Assert.Equal(["b1"], (await _store.GetByMemberKeyAsync(_memberKey))!.HiddenActivityIds);
     }
 
     [Fact]
-    public async Task Members_outside_early_access_cannot_read_choices()
+    public async Task Members_outside_early_access_can_read_choices_too()
     {
         await CreateProfileAsync();
 
         var result = await CreateController(inEarlyAccess: false).Get(default);
 
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
     }
 
     [Fact]
@@ -410,7 +416,7 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Update(Choices(hiddenItemIds: ["b1"]), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -420,15 +426,63 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var controller = CreateController();
         await controller.Update(Choices(hiddenSections: [PlatformActivityGroups.Videos], hiddenItemIds: ["b1"], pins: [new UpdateProfilePinRequest("p1", "Proud")]), default);
 
-        var response = (await controller.Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await controller.Get(default)).Value);
 
-        response.Sections.Select(s => s.Key).Should().Equal(PlatformActivityGroups.All);
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id).Should().Equal("b1", "b2");
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Should().ContainSingle();
-        response.Choices.HiddenSections.Should().Equal(PlatformActivityGroups.Videos);
-        response.Choices.HiddenItemIds.Should().Equal("b1");
-        response.Choices.Pins.Should().Equal(new ProfilePinResponse("p1", "Proud", "A package"));
+        Assert.Equal(PlatformActivityGroups.All, response.Sections.Select(s => s.Key));
+        Assert.Equal(new[] { "b1", "b2" }, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Select(i => i.Id));
+        Assert.Single(response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items);
+        Assert.Equal(new[] { PlatformActivityGroups.Videos }, response.Choices.HiddenSections);
+        Assert.Equal(new[] { "b1" }, response.Choices.HiddenItemIds);
+        Assert.Equal(new[] { new ProfilePinResponse("p1", "Proud", "A package") }, response.Choices.Pins);
+    }
+
+    /// <summary>
+    /// Ten videos (as many as the profile asks for, so it may not hold them all), long before the 12-month window, and
+    /// three older ones on the platform, already fetched into the full history.
+    /// </summary>
+    private async Task VideosWithOlderOnesAsync()
+    {
+        var newest = new DateTimeOffset(2024, 6, 1, 12, 0, 0, TimeSpan.Zero);
+        var videos = Enumerable.Range(0, 10).Select(i => At($"v{i}", $"Video {i}") with { OccurredAt = newest.AddDays(-i) }).ToList();
+        _activity[PlatformActivityGroups.Videos] = videos;
+        _older[PlatformActivityGroups.Videos] =
+        [
+            .. videos,
+            At("o1", "Old video 1") with { OccurredAt = newest.AddYears(-2) },
+            At("o2", "Old video 2") with { OccurredAt = newest.AddYears(-3) },
+        ];
+        _sharedActivityCaches = new AppCaches(new ObjectCacheAppCache(), NoAppCache.Instance, new IsolatedCaches(_ => NoAppCache.Instance));
+        await CreateActivityService().FillHistoryAsync(Handle, new HashSet<string> { PlatformActivityGroups.Videos }, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Older_items_from_the_full_history_are_listed_and_can_be_hidden_and_pinned()
+    {
+        await CreateProfileAsync();
+        await VideosWithOlderOnesAsync();
+        var controller = CreateController();
+
+        var read = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await controller.Get(default)).Value);
+        var videos = read.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items;
+        Assert.Equal(12, videos.Count);
+        Assert.Equal(new[] { "o1", "o2" }, videos.TakeLast(2).Select(i => i.Id));
+        Assert.False(read.IsLoadingOlderActivity);
+
+        var saved = Saved(await controller.Update(Choices(hiddenItemIds: ["o1"], pins: [new UpdateProfilePinRequest("o2", "My first talk")]), default));
+
+        Assert.Equal(new[] { "o1" }, saved.HiddenItemIds);
+        Assert.Equal(new[] { new ProfilePinResponse("o2", "My first talk", "Old video 2") }, saved.Pins);
+    }
+
+    [Fact]
+    public async Task Pinning_an_item_that_is_in_no_part_of_the_history_is_rejected()
+    {
+        await CreateProfileAsync();
+        await VideosWithOlderOnesAsync();
+
+        var result = await CreateController().Update(Choices(pins: [new UpdateProfilePinRequest("not-mine", null)]), default);
+
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -438,63 +492,11 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var result = await CreateController().Get(default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
-    public async Task The_graph_and_card_choices_are_stored_and_read_back()
-    {
-        await CreateProfileAsync();
-        var controller = CreateController();
-
-        var saved = Saved(await controller.Update(
-            new UpdateProfileDisplayRequest([], [], [], HideActivityGraph: true, HideTimelineCards: true, NoCardItemIds: ["b1"]),
-            default));
-
-        saved.HideActivityGraph.Should().BeTrue();
-        saved.HideTimelineCards.Should().BeTrue();
-        saved.NoCardItemIds.Should().Equal("b1");
-
-        var response = (await controller.Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
-        response.Choices.HideActivityGraph.Should().BeTrue();
-        response.Choices.HideTimelineCards.Should().BeTrue();
-        response.Choices.NoCardItemIds.Should().Equal("b1");
-
-        var profile = await PublicProfileAsync();
-        profile.DisplayChoices.HideActivityGraph.Should().BeTrue();
-        profile.DisplayChoices.HideTimelineCards.Should().BeTrue();
-        profile.DisplayChoices.NoCardActivityIds.Should().Equal("b1");
-    }
-
-    [Fact]
-    public async Task Saving_without_the_new_choices_switches_the_graph_and_cards_back_on()
-    {
-        await CreateProfileAsync();
-        var controller = CreateController();
-        await controller.Update(new UpdateProfileDisplayRequest([], [], [], HideActivityGraph: true, HideTimelineCards: true, NoCardItemIds: ["b1"]), default);
-
-        var saved = Saved(await controller.Update(Choices(), default));
-
-        saved.HideActivityGraph.Should().BeFalse();
-        saved.HideTimelineCards.Should().BeFalse();
-        saved.NoCardItemIds.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Members_outside_early_access_cannot_change_the_graph_or_cards()
-    {
-        await CreateProfileAsync();
-
-        var result = await CreateController(inEarlyAccess: false)
-            .Update(new UpdateProfileDisplayRequest([], [], [], HideActivityGraph: true), default);
-
-        result.Should().BeOfType<ObjectResult>().Which.StatusCode.Should().Be(StatusCodes.Status403Forbidden);
-        (await _store.GetByMemberKeyAsync(_memberKey))!.HideActivityGraph.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task The_migration_leaves_existing_profiles_with_the_graph_and_cards_on()
+    public async Task The_migration_keeps_existing_profiles_choices()
     {
         await using (var context = _database.CreateDbContext())
         {
@@ -510,19 +512,12 @@ public class ProfileDisplayApiControllerTests : IDisposable
         }
 
         var entity = await _store.GetByMemberKeyAsync(_memberKey);
-        entity!.HideActivityGraph.Should().BeFalse();
-        entity.HideTimelineCards.Should().BeFalse();
-        entity.NoCardActivityIds.Should().BeEmpty();
-        entity.HiddenActivityIds.Should().Equal("b1");
-
-        var choices = ProfileDisplay.StoredChoices(entity);
-        choices.HideActivityGraph.Should().BeFalse();
-        choices.HideTimelineCards.Should().BeFalse();
+        Assert.Equal(new[] { "b1" }, entity!.HiddenActivityIds);
+        Assert.Equal(new[] { "b1" }, ProfileDisplay.StoredChoices(entity).HiddenActivityIds);
     }
 
     private async Task<ProfileDisplayResponse> ReadAsync() =>
-        (await CreateController().Get(default)).Should().BeOfType<OkObjectResult>()
-            .Which.Value.Should().BeOfType<ProfileDisplayResponse>().Subject;
+        Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
 
     // Pages offer a share picture at /share-{page}.png.
     private static HttpResponseMessage SiteWithPictures(HttpRequestMessage request)
@@ -547,8 +542,8 @@ public class ProfileDisplayApiControllerTests : IDisposable
         var response = await ReadAsync();
 
         var blog = response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items;
-        blog.Select(i => i.Id).Should().Equal("b1", "b2");
-        blog[0].Should().BeEquivalentTo(new
+        Assert.Equal(new[] { "b1", "b2" }, blog.Select(i => i.Id));
+        Assert.Equivalent(new
         {
             Title = "First post",
             Group = PlatformActivityGroups.Blog,
@@ -558,16 +553,17 @@ public class ProfileDisplayApiControllerTests : IDisposable
             IsRoutineRelease = false,
             MonthKey = "2026-11",
             MonthLabel = "Nov 2026",
-        });
+        }, blog[0]);
 
         var video = response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single();
-        video.IconKey.Should().Be("video");
+        Assert.Equal("video", video.IconKey);
 
         // One timeline across the sections: same date, so in the timeline's section order.
         var all = response.Sections.SelectMany(s => s.Items).OrderBy(i => i.Order).Select(i => i.Id).ToList();
-        all.Should().HaveCount(4);
-        all.Take(3).Should().Equal("b1", "b2", "v1");
-        response.Sections.SelectMany(s => s.Items).Select(i => i.Order).Should().OnlyHaveUniqueItems();
+        Assert.Equal(4, all.Count());
+        Assert.Equal(new[] { "b1", "b2", "v1" }, all.Take(3));
+        var orders = response.Sections.SelectMany(s => s.Items).Select(i => i.Order).ToList();
+        Assert.Equal(orders.Count, orders.Distinct().Count());
     }
 
     [Fact]
@@ -578,25 +574,26 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var response = await ReadAsync();
 
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.First(i => i.Id == "b1").IconKey.Should().Be("blog");
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single().MonthLabel.Should().Be("Nov 2026");
+        Assert.Equal("blog", response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.First(i => i.Id == "b1").IconKey);
+        Assert.Equal("Nov 2026", response.Sections.Single(s => s.Key == PlatformActivityGroups.Videos).Items.Single().MonthLabel);
     }
 
     [Fact]
-    public async Task Reading_gives_items_their_preview_card_even_when_the_member_switched_cards_off()
+    public async Task Reading_gives_items_their_preview_card()
     {
         await CreateProfileAsync();
-        await CreateController().Update(new UpdateProfileDisplayRequest([], [], [], HideTimelineCards: true, NoCardItemIds: ["b2"]), default);
         _respond = SiteWithPictures;
 
         var response = await ReadAsync();
 
         var blog = response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items;
-        blog.Should().AllSatisfy(i => i.Card.Should().NotBeNull());
-        blog[0].Card!.Title.Should().Be("First post");
-        blog[0].Card!.Description.Should().Be("What the page says");
-        blog[0].Card!.ImageUrl.Should().NotStartWith(Host, "only our stored copy of a picture is ever shown");
-        response.Choices.HideTimelineCards.Should().BeTrue();
+        Assert.NotEmpty(blog);
+        Assert.All(blog, i => Assert.NotNull(i.Card));
+        Assert.Equal("First post", blog[0].Card!.Title);
+        Assert.Equal("What the page says", blog[0].Card!.Description);
+        var imageUrl = blog[0].Card!.ImageUrl;
+        Assert.NotNull(imageUrl);
+        Assert.False(imageUrl.StartsWith(Host, StringComparison.Ordinal), "only our stored copy of a picture is ever shown");
     }
 
     [Fact]
@@ -621,8 +618,127 @@ public class ProfileDisplayApiControllerTests : IDisposable
 
         var response = await ReadAsync();
 
-        pages.Should().BeLessThanOrEqualTo(ProfileTimelinePreviewService.MaxFetchesPerRender);
-        response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items
-            .Should().HaveCount(count);
+        Assert.True(pages <= ProfileTimelinePreviewService.MaxFetchesPerRender, $"Expected at most {ProfileTimelinePreviewService.MaxFetchesPerRender} pages, but fetched {pages}.");
+        Assert.Equal(count, response.Sections.Single(s => s.Key == PlatformActivityGroups.Blog).Items.Count());
+    }
+
+    private ProfileHighlightsApiController CreateHighlightsController(bool inEarlyAccess = true)
+    {
+        var member = new MemberIdentityUser { Key = _memberKey, UserName = Handle };
+        var memberManager = new Mock<IMemberManager>();
+        memberManager.Setup(m => m.IsLoggedIn()).Returns(true);
+        memberManager.Setup(m => m.GetCurrentMemberAsync()).ReturnsAsync(member);
+        memberManager
+            .Setup(m => m.GetRolesAsync(member))
+            .ReturnsAsync(new List<string> { inEarlyAccess ? ProfileAccessService.EarlyAccessGroupName : "Community Members" });
+
+        var accessService = new ProfileAccessService(memberManager.Object, _provider, NullLogger<ProfileAccessService>.Instance);
+        return new ProfileHighlightsApiController(memberManager.Object, _store, accessService);
+    }
+
+    /// <summary>The activity ids the profile's timeline shows with no type picked (its highlights), as the profile page builds it.</summary>
+    private async Task<IEnumerable<string?>> PublicHighlightsAsync()
+    {
+        var profile = await PublicProfileAsync();
+        var entries = ProfileTimeline.Entries(profile);
+        var types = ProfileTimeline.Types(entries);
+        return ProfileTimeline.Paginate(entries, null, types.Count > 1, null, profile.HighlightChoices).Entries.Select(e => e.ActivityId);
+    }
+
+    private static ProfileHighlightsResponse SavedHighlights(IActionResult result) =>
+        Assert.IsType<ProfileHighlightsResponse>(Assert.IsType<OkObjectResult>(result).Value);
+
+    [Fact]
+    public async Task The_highlights_follow_the_default_rule_until_the_member_chooses()
+    {
+        await CreateProfileAsync();
+
+        // The package here is a routine release, which the default highlights leave out.
+        Assert.Equal(new[] { "b1", "b2", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task Chosen_sections_make_up_the_highlights()
+    {
+        await CreateProfileAsync();
+
+        var saved = SavedHighlights(await CreateHighlightsController().Update(
+            new UpdateProfileHighlightsRequest([PlatformActivityGroups.Packages, "BLOG"], []), default));
+
+        Assert.Equal(new[] { PlatformActivityGroups.Blog, PlatformActivityGroups.Packages }, saved.Sections);
+        Assert.Equal(ProfileHighlights.DefaultSections, saved.DefaultSections);
+        // Ticking Packages brings in every release, routine ones too.
+        Assert.Equal(new[] { "b1", "b2", "p1" }.Order(), (await PublicHighlightsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task A_single_item_can_be_added_to_the_default_highlights_and_reset_takes_the_sections_back_to_the_default()
+    {
+        await CreateProfileAsync();
+        var controller = CreateHighlightsController();
+        await controller.Update(new UpdateProfileHighlightsRequest([PlatformActivityGroups.Videos], []), default);
+
+        var saved = SavedHighlights(await controller.Update(new UpdateProfileHighlightsRequest(null, ["p1"]), default));
+
+        Assert.Null(saved.Sections);
+        Assert.Equal(new[] { "p1" }, saved.ItemIds);
+        Assert.Equal(new[] { "b1", "b2", "v1", "p1" }.Order(), (await PublicHighlightsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task A_highlighted_item_that_is_hidden_stays_hidden()
+    {
+        await CreateProfileAsync();
+        await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest(null, ["p1", "b1"]), default);
+
+        await CreateController().Update(Choices(hiddenItemIds: ["p1"]), default);
+
+        Assert.Equal(new[] { "b1", "b2", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task Saving_the_display_choices_keeps_the_highlight_choices()
+    {
+        await CreateProfileAsync();
+        await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest([PlatformActivityGroups.Blog], ["v1"]), default);
+
+        await CreateController().Update(Choices(hiddenItemIds: ["b2"]), default);
+
+        var response = Assert.IsType<ProfileDisplayResponse>(Assert.IsType<OkObjectResult>(await CreateController().Get(default)).Value);
+        Assert.Equal(new[] { PlatformActivityGroups.Blog }, response.Highlights!.Sections);
+        Assert.Equal(new[] { "v1" }, response.Highlights.ItemIds);
+        Assert.False(response.Sections.Single(s => s.Key == PlatformActivityGroups.Packages).Items.Single().IsHighlightRelease);
+        Assert.Equal(new[] { "b1", "v1" }.Order(), (await PublicHighlightsAsync()).Order());
+    }
+
+    [Fact]
+    public async Task An_unknown_highlight_section_is_rejected_and_nothing_is_saved()
+    {
+        await CreateProfileAsync();
+
+        var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest(["talks"], []), default);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.HighlightSections);
+    }
+
+    [Fact]
+    public async Task Members_outside_early_access_can_choose_their_highlights_too()
+    {
+        await CreateProfileAsync();
+
+        var result = await CreateHighlightsController(inEarlyAccess: false).Update(new UpdateProfileHighlightsRequest([], []), default);
+
+        Assert.False(result is ObjectResult { StatusCode: StatusCodes.Status403Forbidden });
+    }
+
+    [Fact]
+    public async Task Choosing_highlights_before_onboarding_is_complete_is_rejected()
+    {
+        await CreateProfileAsync(completeOnboarding: false);
+
+        var result = await CreateHighlightsController().Update(new UpdateProfileHighlightsRequest([], []), default);
+
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 }

@@ -1,0 +1,128 @@
+@using UmbracoCommunity.Web.Features.SeasonCards
+@using UmbracoCommunity.Web.Features.SeasonCards.Models
+@inherits UmbracoViewPage<SeasonCardPageViewModel>
+@{
+    Layout = "Layout.cshtml";
+    var stats = Model.Stats;
+    var wrapped = SeasonCardText.WrappedName(Model.SeasonYear);
+}
+
+@section CSS {
+    <link rel="stylesheet" vite-href="seasoncard" />
+}
+
+@* A card's public share page. Across the top the member (photo beside the name), then "Umbraco Wrapped: {year} in
+   numbers"; below that the card on the left and the year's numbers on the right (from --md, stacked before that),
+   then a link to the member's profile. Without numbers the page is narrower and centred. *@
+<div class="dc-season-card-page@(stats == null ? " dc-season-card-page--card-only" : "")">
+    @if (Model.CallToAction is { } cta)
+    {
+        @* At the top: invites the viewer to make their own card (see SeasonCardInvitations): a signed-in member goes to their account
+           page's Umbraco Wrapped panel, a visitor to the onboarding page, which brings them back there after signing in. Members who
+           have already made a card this season don't get it. *@
+        <aside class="dc-season-card-cta" aria-labelledby="season-card-cta-title">
+            <div class="dc-season-card-cta__tile@(cta.IsSignedIn ? " dc-season-card-cta__tile--member" : " dc-season-card-cta__tile--mystery")" aria-hidden="true">
+                @if (cta.IsSignedIn)
+                {
+                    <svg viewBox="0 0 48 48" width="48" height="48" focusable="false">
+                        <ellipse cx="24" cy="32" rx="11" ry="9" fill="currentColor" />
+                        <ellipse cx="11" cy="20" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="19" cy="12" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="29" cy="12" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="37" cy="20" rx="4.5" ry="5.5" fill="currentColor" />
+                    </svg>
+                }
+                else
+                {
+                    <span>?</span>
+                }
+            </div>
+            <div class="dc-season-card-cta__text">
+                @* A paragraph, not a heading: it sits above the page's h1. *@
+                <p id="season-card-cta-title" class="dc-season-card-cta__title">What community animal are you?</p>
+                @if (cta.IsSignedIn)
+                {
+                    <p class="dc-season-card-cta__intro">Make your own Umbraco Wrapped card from your year in the community.</p>
+                    <p class="dc-season-card-cta__actions">
+                        <a class="btn is-blue" href="@cta.PrimaryUrl">Make my card</a>
+                    </p>
+                }
+                else
+                {
+                    <p class="dc-season-card-cta__intro">Sign up with GitHub and we'll draw yours from your public community activity: blog posts, packages, talks, forum help. It takes about a minute.</p>
+                    <p class="dc-season-card-cta__actions">
+                        <a class="btn is-blue" href="@cta.PrimaryUrl">Sign up to make yours</a>
+                        <a class="dc-season-card-cta__secondary" href="@cta.SecondaryUrl">I already have a profile</a>
+                    </p>
+                }
+            </div>
+        </aside>
+    }
+
+    <article class="dc-season-card-page__inner" aria-labelledby="season-card-title">
+        <header class="dc-season-card-page__member">
+            @if (!string.IsNullOrEmpty(Model.AvatarUrl))
+            {
+                @* Decorative: the heading names the person. When it links to the profile, the link repeats the "See …
+                   community profile" link below, so it is hidden from screen readers and skipped by the keyboard. *@
+                if (!string.IsNullOrEmpty(Model.ProfileUrl))
+                {
+                    <a class="dc-season-card-page__avatar-link" href="@Model.ProfileUrl" tabindex="-1" aria-hidden="true">
+                        <img class="dc-season-card-page__avatar" src="@Model.AvatarUrl" alt="" width="88" height="88" loading="eager" />
+                    </a>
+                }
+                else
+                {
+                    <img class="dc-season-card-page__avatar" src="@Model.AvatarUrl" alt="" width="88" height="88" loading="eager" />
+                }
+            }
+
+            @* The one h1 says what the page is, "{Name}'s Umbraco Wrapped {year}"; only the name shows, big, as the
+               line below says the rest. *@
+            <h1 id="season-card-title" class="dc-season-card-page__title">
+                <span class="dc-season-card-page__name">@Model.DisplayName</span><span class="sr-only">'s @wrapped</span>
+            </h1>
+        </header>
+
+        @if (stats != null)
+        {
+            <h2 id="season-card-stats-title" class="dc-season-card-page__wrapped">Umbraco Wrapped: @Model.SeasonYear in numbers</h2>
+        }
+        else
+        {
+            <p class="dc-season-card-page__wrapped">@wrapped</p>
+        }
+
+        <div class="dc-season-card-page__body">
+            <div class="dc-season-card-page__card">
+                <partial name="~/Views/Partials/Components/SeasonCard.cshtml" model="new SeasonCardDto(Model.AnimalName, Model.Reason, Model.Svg, null, Model.Story)" />
+            </div>
+
+            @if (stats != null)
+            {
+                @* Laid out so every row is full: SeasonCardYearStats picks the columns and how far the last figure spans. *@
+                <section class="dc-season-card-page__stats" aria-labelledby="season-card-stats-title">
+                    <ul class="dc-season-card-page__stat-list@(stats.FillsCardHeight ? " is-filled" : "")" style="--stat-columns: @stats.Columns">
+                        @for (var i = 0; i < stats.Items.Count; i++)
+                        {
+                            var item = stats.Items[i];
+                            var isLast = i == stats.Items.Count - 1;
+                            <li class="dc-season-card-page__stat" style="@(isLast && stats.LastSpan > 1 ? $"--stat-span: {stats.LastSpan}" : null)">
+                                <span class="dc-season-card-page__stat-icon" aria-hidden="true">@await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", item.IconKey)</span>
+                                <span class="dc-season-card-page__stat-count">@item.Count</span>
+                                <span class="dc-season-card-page__stat-label">@item.Label</span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+        </div>
+
+        @if (!string.IsNullOrEmpty(Model.ProfileUrl))
+        {
+            <p class="dc-season-card-page__profile">
+                <a href="@Model.ProfileUrl">See @Model.DisplayName's community profile</a>
+            </p>
+        }
+    </article>
+</div>

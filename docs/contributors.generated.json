@@ -1,6 +1,6 @@
 {
   "primers/README.md": {
-    "lastEditedAt": "2026-08-10T10:12:17+02:00",
+    "lastEditedAt": "2026-12-01T17:08:00+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -34,7 +34,7 @@
     ]
   },
   "primers/backoffice.md": {
-    "lastEditedAt": "2026-11-12T15:53:50+01:00",
+    "lastEditedAt": "2026-12-01T17:08:00+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -68,7 +68,7 @@
     ]
   },
   "primers/content-modelling.md": {
-    "lastEditedAt": "2026-08-10T10:12:17+02:00",
+    "lastEditedAt": "2026-11-27T18:59:58+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -85,7 +85,7 @@
     ]
   },
   "primers/frontend.md": {
-    "lastEditedAt": "2026-11-11T16:20:28+01:00",
+    "lastEditedAt": "2026-12-08T10:39:00+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -210,7 +210,7 @@
     ]
   },
   "tutorials/foundations/backoffice-management-api-with-auth-policies.md": {
-    "lastEditedAt": "2026-08-10T10:12:17+02:00",
+    "lastEditedAt": "2026-12-01T17:08:00+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -380,7 +380,7 @@
     ]
   },
   "tutorials/foundations/open-badges-mvp.md": {
-    "lastEditedAt": "2026-11-13T19:17:51+01:00",
+    "lastEditedAt": "2026-11-29T15:08:29+01:00",
     "contributors": [
       {
         "name": "Sebastiaan Janssen",
@@ -408,7 +408,7 @@
     ]
   },
   "tutorials/foundations/site-search-with-examine-externalindex.md": {
-    "lastEditedAt": "2026-11-12T15:53:50+01:00",
+    "lastEditedAt": "2026-11-27T12:15:34+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",
@@ -421,6 +421,12 @@
         "login": "nul800sebastiaan",
         "avatarUrl": "https://avatars.githubusercontent.com/u/304656?v=4&s=80",
         "profileUrl": "https://github.com/nul800sebastiaan"
+      },
+      {
+        "name": "Laura Weatherhead",
+        "login": "lssweatherhead",
+        "avatarUrl": "https://avatars.githubusercontent.com/u/6873029?v=4&s=80",
+        "profileUrl": "https://github.com/lssweatherhead"
       }
     ]
   },
@@ -561,7 +567,7 @@
     ]
   },
   "tutorials/refinements/wrapping-umbraco-native-block-editor.md": {
-    "lastEditedAt": "2026-08-10T10:12:17+02:00",
+    "lastEditedAt": "2026-12-01T17:08:00+01:00",
     "contributors": [
       {
         "name": "Laura Weatherhead",

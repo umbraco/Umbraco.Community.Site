@@ -40,18 +40,24 @@ public sealed class OpenBadgesOptions
     public string? CriteriaUrl { get; set; }
 
     /// <summary>
-    /// How many months after the end of the MVP year (1 June of the next year, 00:00 UTC) a badge expires. The default
-    /// of 1 gives a buffer until 1 July, for when the next MVPs are announced a little after the year turns over;
-    /// 0 expires it exactly at the end of the MVP year.
-    /// </summary>
-    public int ExpiryGraceMonths { get; set; } = 1;
-
-    /// <summary>
     /// What goes in the PNG's <c>openbadges</c> chunk. False (the default) bakes the assertion JSON, as the Open Badges
     /// 2.0 Baking Specification describes; true bakes only the hosted assertion URL, the older style some
     /// consumers still read. Either way verifiers re-fetch the hosted assertion.
     /// </summary>
     public bool BakeAssertionUrl { get; set; }
+
+    /// <summary>
+    /// Email addresses that can always download the current MVP year's badge, without being an MVP (for testing the
+    /// badge end to end, e.g. with Sessionize). Compared without regard to case with the signed-in member's email.
+    /// Keep this to a handful of staff addresses: everyone else gets a badge only as a verified MVP.
+    /// </summary>
+    public string[] AlwaysEligibleEmails { get; set; } = [];
+
+    /// <summary>
+    /// The first MVP year a badge can be issued for. Badges from this year up to the current MVP year are issued, with
+    /// artwork composed for any year without designed artwork.
+    /// </summary>
+    public int FirstMvpYear { get; set; } = 2007;
 
     /// <summary>Width and height, in pixels, of the badge images (the artwork is square). 0 keeps the artwork's own size.</summary>
     public int ImageSize { get; set; } = 400;

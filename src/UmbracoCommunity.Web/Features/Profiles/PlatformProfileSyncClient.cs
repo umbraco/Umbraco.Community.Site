@@ -7,7 +7,7 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// <summary>
 /// <see cref="IProfileSyncClient"/> backed by the external content platform's API (the same address and key
 /// as <see cref="CommunityBlogsApiClient"/>). Reads and link checks are real; the platform has no endpoints yet for
-/// profile-claim, feed and activity notifications, so those calls just log what they would have sent.
+/// feed and activity notifications, so those calls just log what they would have sent.
 /// </summary>
 public sealed class PlatformProfileSyncClient : IProfileSyncClient
 {
@@ -116,6 +116,21 @@ public sealed class PlatformProfileSyncClient : IProfileSyncClient
         return items;
     }
 
+    public async Task<PlatformActivityPage> GetActivitiesPageAsync(
+        string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default)
+    {
+        if (!_apiClient.IsConfigured)
+        {
+            return new PlatformActivityPage([], null, false);
+        }
+
+        var page = await _apiClient.GetProfileActivitiesBeforeAsync(platformProfileId, group, to, limit, cursor, cancellationToken);
+        return new PlatformActivityPage(
+            page.Data.Select(a => new PlatformActivity(a.Id, a.Type, a.Platform, a.Title, a.Url, a.Summary, a.ImageUrl, a.OccurredAt)).ToList(),
+            page.Pagination.NextCursor,
+            page.Pagination.HasMore && !string.IsNullOrEmpty(page.Pagination.NextCursor));
+    }
+
     public async Task<PlatformForumStats?> GetForumStatsAsync(
         string platformProfileId, int months, CancellationToken cancellationToken = default)
     {
@@ -128,12 +143,18 @@ public sealed class PlatformProfileSyncClient : IProfileSyncClient
         return stats == null ? null : new PlatformForumStats(stats.TopicsCreated, stats.Replies, stats.Solutions);
     }
 
-    public Task NotifyProfileClaimedAsync(string handle, string? platformProfileId, CancellationToken cancellationToken = default)
+    public async Task<PlatformGitHubStats?> GetGitHubStatsAsync(
+        string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
     {
-        _logger.LogInformation(
-            "Profile sync: would notify profile claim for {Handle}",
-            handle);
-        return Task.CompletedTask;
+        if (!_apiClient.IsConfigured)
+        {
+            return null;
+        }
+
+        var stats = await _apiClient.GetProfileGitHubStatsAsync(platformProfileId, from, to, cancellationToken);
+        return stats == null
+            ? null
+            : new PlatformGitHubStats(stats.PullRequestsMerged, stats.IssuesOpened, stats.IssueComments, stats.Reviews);
     }
 
     public Task NotifyFeedAddedAsync(string handle, string platform, string url, CancellationToken cancellationToken = default)

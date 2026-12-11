@@ -32,7 +32,7 @@ public class SqlServerTranslationTests
             .Take(query.Take)
             .ToQueryString();
 
-        sql.Should().Contain("SearchTrackerTermDaily");
+        Assert.Contains("SearchTrackerTermDaily", sql);
     }
 
     [Fact]
@@ -42,6 +42,7 @@ public class SqlServerTranslationTests
 
         var script = context.GetService<IMigrator>().GenerateScript();
 
-        script.Should().Contain("CREATE TABLE [SearchTrackerTermDaily]").And.Contain("[LastResultCount] int NULL");
+        Assert.Contains("CREATE TABLE [SearchTrackerTermDaily]", script);
+        Assert.Contains("[LastResultCount] int NULL", script);
     }
 }

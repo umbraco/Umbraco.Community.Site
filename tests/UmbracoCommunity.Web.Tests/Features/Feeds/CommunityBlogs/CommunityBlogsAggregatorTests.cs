@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 using Xunit;
@@ -45,8 +44,9 @@ public class CommunityBlogsAggregatorTests
         await client.GetBlogPostsAsync("CUR123", 50, CancellationToken.None);
 
         var request = h.Requests.Single();
-        request.Headers.GetValues("Authorization").Single().Should().Be("psk_test");
-        request.RequestUri!.Query.Should().Contain("limit=50").And.Contain("cursor=CUR123");
+        Assert.Equal("psk_test", request.Headers.GetValues("Authorization").Single());
+        Assert.Contains("limit=50", request.RequestUri!.Query);
+        Assert.Contains("cursor=CUR123", request.RequestUri.Query);
     }
 
     private static CommunityBlogsAggregator CreateAggregator(StubHandler handler, CommunityBlogsOptions options)
@@ -77,16 +77,16 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data.Should().NotBeNull();
-        data!.Posts.Should().HaveCount(2);
-        data.Posts[0].Id.Should().Be("new"); // newest first
-        data.Posts[0].Title.Should().Be("Post new");
-        data.Posts[0].Url.Should().Be("https://blog.example/new");
-        data.Posts[0].Excerpt.Should().Be("Excerpt new");
-        data.Posts[0].CoverImageUrl.Should().Be("https://blog.example/new.png");
-        data.Posts[0].AuthorName.Should().Be("Author new");
-        data.Posts[0].AuthorAvatarUrl.Should().Be("https://blog.example/avatar.png");
-        data.LastUpdatedUtc.Should().Be(Now);
+        Assert.NotNull(data);
+        Assert.Equal(2, data!.Posts.Count);
+        Assert.Equal("new", data.Posts[0].Id); // newest first
+        Assert.Equal("Post new", data.Posts[0].Title);
+        Assert.Equal("https://blog.example/new", data.Posts[0].Url);
+        Assert.Equal("Excerpt new", data.Posts[0].Excerpt);
+        Assert.Equal("https://blog.example/new.png", data.Posts[0].CoverImageUrl);
+        Assert.Equal("Author new", data.Posts[0].AuthorName);
+        Assert.Equal("https://blog.example/avatar.png", data.Posts[0].AuthorAvatarUrl);
+        Assert.Equal(Now, data.LastUpdatedUtc);
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data!.Posts.Should().HaveCount(3);
+        Assert.Equal(3, data!.Posts.Count);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data.Should().BeNull(); // signals "keep existing data"
+        Assert.Null(data); // signals "keep existing data"
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data.Should().BeNull();
+        Assert.Null(data);
     }
 
     [Fact]
@@ -148,9 +148,9 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data!.Posts.Should().ContainSingle().Which.Id.Should().Be("1");
-        data.Posts[0].Excerpt.Should().BeNull();
-        data.Posts[0].AuthorName.Should().BeNull();
+        Assert.Equal("1", Assert.Single(data!.Posts).Id);
+        Assert.Null(data.Posts[0].Excerpt);
+        Assert.Null(data.Posts[0].AuthorName);
     }
 
     [Fact]
@@ -173,8 +173,8 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data.Should().NotBeNull(); // first page succeeded, so we keep what we got
-        data!.Posts.Should().ContainSingle().Which.Id.Should().Be("first");
+        Assert.NotNull(data); // first page succeeded, so we keep what we got
+        Assert.Equal("first", Assert.Single(data!.Posts).Id);
     }
 
     [Fact]
@@ -195,8 +195,8 @@ public class CommunityBlogsAggregatorTests
 
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
-        data!.Posts.Should().HaveCount(2);   // page 1 + page 2, then the repeated cursor stops it
-        handler.CallCount.Should().Be(2);
+        Assert.Equal(2, data!.Posts.Count);   // page 1 + page 2, then the repeated cursor stops it
+        Assert.Equal(2, handler.CallCount);
     }
 
     [Fact]
@@ -225,8 +225,140 @@ public class CommunityBlogsAggregatorTests
         var data = await aggregator.BuildAsync(CancellationToken.None);
 
         var post = data!.Posts.Single();
-        post.Title.Should().Be("Tom & Jerry");
-        post.Excerpt.Should().Be("Here's how I did it & more");
-        post.AuthorName.Should().Be("Joe 'Dev'");
+        Assert.Equal("Tom & Jerry", post.Title);
+        Assert.Equal("Here's how I did it & more", post.Excerpt);
+        Assert.Equal("Joe 'Dev'", post.AuthorName);
+    }
+
+    private static PublicPostDto Dto(PublicAuthorDto? author, IReadOnlyList<PublicAuthorDto>? authors) =>
+        new("id", "blog_post", null, "Title", "https://blog.example/post", null, null,
+            DateTimeOffset.Parse("2026-06-01T00:00:00Z"), author, authors);
+
+    private static PublicAuthorDto Author(string? name, string? profileUrl = null, string? avatarUrl = null) =>
+        new(name, profileUrl, avatarUrl, "person");
+
+    [Fact]
+    public void Map_keeps_every_author_in_order()
+    {
+        var bernadet = Author("Bernadet Goey", "https://24days.in/umbraco-cms/authors/bernadet-goey");
+        var alliance = Author("Dutch Umbraco Alliance");
+
+        var post = CommunityBlogsAggregator.Map(Dto(bernadet, [bernadet, alliance]))!;
+
+        Assert.Equal(
+            new[]
+            {
+                new CommunityBlogAuthor("Bernadet Goey", null, "https://24days.in/umbraco-cms/authors/bernadet-goey"),
+                new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null),
+            },
+            post.Authors);
+        Assert.Equal("Bernadet Goey", post.AuthorName);
+        Assert.Equal("Bernadet Goey & Dutch Umbraco Alliance", post.AuthorNames);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Map_falls_back_to_the_single_author_without_an_author_list(bool emptyList)
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(Author("Jane", "https://jane.example", "https://jane.example/a.png"), emptyList ? [] : null))!;
+
+        Assert.Equal(new[] { new CommunityBlogAuthor("Jane", "https://jane.example/a.png", "https://jane.example") }, post.Authors);
+    }
+
+    [Fact]
+    public void Map_has_no_authors_when_none_is_sent()
+    {
+        Assert.Empty(CommunityBlogsAggregator.Map(Dto(null, null))!.Authors);
+    }
+
+    [Fact]
+    public void Map_skips_nameless_and_repeated_authors_and_decodes_names()
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(null,
+        [
+            Author("Tom &amp; Jerry", "https://tj.example"),
+            Author("  "),
+            Author(null, "https://nobody.example"),
+            Author("tom & jerry", "https://tj.example"),
+            Author("Kim"),
+        ]))!;
+
+        Assert.Equal(new[] { "Tom & Jerry", "Kim" }, post.Authors.Select(a => a.Name));
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("   ", null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("/authors/jane", null)]
+    [InlineData(" https://jane.example/ ", "https://jane.example/")]
+    [InlineData("http://jane.example", "http://jane.example")]
+    public void Map_keeps_only_web_profile_urls(string? profileUrl, string? expected)
+    {
+        var post = CommunityBlogsAggregator.Map(Dto(null, [Author("Jane", profileUrl)]))!;
+
+        Assert.Equal(expected, post.Authors.Single().ProfileUrl);
+    }
+    private static PublicPostDto WithSource(PublicPostSourceDto? source) =>
+        Dto(Author("Jane"), null) with { Source = source };
+
+    [Fact]
+    public void Map_keeps_the_source_blog()
+    {
+        var post = CommunityBlogsAggregator.Map(WithSource(
+            new PublicPostSourceDto("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/")))!;
+
+        Assert.Equal(new CommunityBlogSource("24days", "24 Days In Umbraco", "https://24days.in/umbraco-cms/"), post.Source);
+    }
+
+    [Fact]
+    public void Map_has_no_source_for_a_personal_blog()
+    {
+        Assert.Null(CommunityBlogsAggregator.Map(WithSource(null))!.Source);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("   ")]
+    public void Map_drops_a_source_without_a_name(string? name)
+    {
+        Assert.Null(CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto("24days", name, "https://24days.in/")))!
+            .Source);
+    }
+
+    [Fact]
+    public void Map_decodes_the_source_name()
+    {
+        Assert.Equal(new CommunityBlogSource(null, "Tom & Jerry's Blog", null),
+            CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto(null, " Tom &amp; Jerry's Blog ", null)))!.Source);
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("javascript:alert(1)", null)]
+    [InlineData("/umbraco-cms/", null)]
+    [InlineData("ftp://24days.in/", null)]
+    [InlineData(" https://24days.in/umbraco-cms/ ", "https://24days.in/umbraco-cms/")]
+    public void Map_keeps_only_web_source_urls(string? url, string? expected)
+    {
+        var post = CommunityBlogsAggregator.Map(WithSource(new PublicPostSourceDto("24days", "24 Days In Umbraco", url)))!;
+
+        Assert.Equal(expected, post.Source!.Url);
+    }
+
+    [Fact]
+    public void Source_is_read_from_the_api_json()
+    {
+        var json = """
+        {
+          "id": "1", "type": "blog_post", "title": "T", "url": "https://24days.in/a", "publishedAt": "2026-12-05T00:00:00Z",
+          "author": { "name": "Jane" },
+          "source": { "id": "24days", "name": "24 Days In Umbraco", "url": "https://24days.in/umbraco-cms/" }
+        }
+        """;
+        var dto = System.Text.Json.JsonSerializer.Deserialize<PublicPostDto>(json, CommunityBlogsJsonOptions.Default)!;
+
+        Assert.Equal("24 Days In Umbraco", CommunityBlogsAggregator.Map(dto)!.Source!.Name);
     }
 }

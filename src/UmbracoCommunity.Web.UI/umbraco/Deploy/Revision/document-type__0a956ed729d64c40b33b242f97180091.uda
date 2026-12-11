@@ -1,0 +1,71 @@
+{
+  "Name": "Steps block",
+  "Alias": "stepsBlock",
+  "AllowedTemplates": [],
+  "HistoryCleanup": {},
+  "Icon": "icon-navigation-right",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+  "CompositionContentTypes": [
+    "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+    "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "c84f6036-bddb-46a7-8937-13b38c673d27",
+      "Name": "Content",
+      "Type": 1,
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "3f44dde9-dba7-4afd-a020-2ec3bb9ca42e",
+          "Alias": "footnote",
+          "DataType": "umb://data-type/ca90c9500aff4e72b976a30b1ac57dad",
+          "ValueType": "Umbraco.Cms.Core.Strings.IHtmlEncodedString",
+          "Description": "Optional short line under the steps",
+          "Name": "Footnote",
+          "SortOrder": 1
+        },
+        {
+          "Key": "abb3584b-f287-4542-8c20-763e9b1130e7",
+          "Alias": "steps",
+          "DataType": "umb://data-type/2c3fc57eb1d64f7c98aa3d3e782f4695",
+          "ValueType": "Umbraco.Cms.Core.Models.Blocks.BlockListModel",
+          "Description": "2 to 6 steps, shown side by side in this order",
+          "Mandatory": true,
+          "Name": "Steps"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/0a956ed729d64c40b33b242f97180091",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/2c3fc57eb1d64f7c98aa3d3e782f4695",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/ca90c9500aff4e72b976a30b1ac57dad",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/c08f661fea8e41ada69938f3003e7fc7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

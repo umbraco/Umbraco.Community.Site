@@ -6,10 +6,8 @@ import {
 } from "@umbraco-cms/backoffice/extension-api";
 import { UmbConditionBase } from "@umbraco-cms/backoffice/extension-registry";
 import { UMB_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import { UMB_DOCUMENT_ENTITY_TYPE } from "@umbraco-cms/backoffice/document";
-import { UmbracoCommunityExtensionsService } from "../api/index.js";
-import { client } from "../api/client.gen.js";
+import { isBlogNode } from "../api/index.js";
 
 export const IS_BLOG_NODE_CONDITION_ALIAS =
   "UmbracoCommunity.Condition.IsBlogNode";
@@ -19,38 +17,18 @@ export type IsBlogNodeConditionConfig =
 
 /**
  * A condition that checks if the current entity is a Blog document type.
- * Consumes UMB_AUTH_CONTEXT to configure the API client with bearer token
- * authentication before making SDK calls.
+ * The API client is configured once, in the entry point. Umbraco doesn't wait for that before loading
+ * conditions, but an earlier request still works: it goes to a relative URL with the session cookie.
  */
 export class IsBlogNodeCondition
   extends UmbConditionBase<IsBlogNodeConditionConfig>
   implements UmbExtensionCondition
 {
-  #authReady = false;
-  #currentUnique?: string;
-
   constructor(
     host: UmbControllerHost,
     args: UmbConditionControllerArguments<IsBlogNodeConditionConfig>
   ) {
     super(host, args);
-
-    // Guard against null/undefined to prevent clobbering the client auth
-    // config during workspace transitions (which would cause 401s).
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      const config = authContext.getOpenApiConfiguration();
-      client.setConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
-      this.#authReady = true;
-
-      // If entity context resolved before auth, make the deferred API call now.
-      if (this.#currentUnique) {
-        this.#checkIsBlog(this.#currentUnique);
-      }
-    });
 
     this.consumeContext(UMB_ENTITY_CONTEXT, (entityContext) => {
       if (!entityContext) {
@@ -75,12 +53,7 @@ export class IsBlogNodeCondition
             return;
           }
 
-          this.#currentUnique = unique;
-
-          // Only call the API once auth is configured.
-          if (this.#authReady) {
-            await this.#checkIsBlog(unique);
-          }
+          await this.#checkIsBlog(unique);
         },
         "uniqueObserver"
       );
@@ -89,16 +62,7 @@ export class IsBlogNodeCondition
 
   async #checkIsBlog(nodeKey: string): Promise<void> {
     try {
-      const { data, error } =
-        await UmbracoCommunityExtensionsService.isBlogNode({
-          path: { nodeKey },
-        });
-
-      if (error) {
-        this.permitted = false;
-        return;
-      }
-
+      const { data } = await isBlogNode({ path: { nodeKey } });
       this.permitted = data === true;
     } catch {
       this.permitted = false;

@@ -109,5 +109,21 @@ describe("ProfileTimelineElement", () => {
       expect(document.body.classList.contains("dialog-open")).toBe(false);
       expect(document.activeElement).toBe(button);
     });
+
+    it("opens the full-size picture when the card shows a resized copy", () => {
+      HTMLDialogElement.prototype.showModal = vi.fn();
+      const element = mount(
+        card.replace(
+          'src="/media/profile-timeline/a.png"',
+          'src="/media/profile-timeline/a.png?width=720&amp;format=webp" data-full-src="/media/profile-timeline/a.png"'
+        )
+      );
+
+      element.querySelector<HTMLButtonElement>(".community-profile__timeline-enlarge")!.click();
+
+      expect(document.querySelector("dialog.dc-picture-dialog img")!.getAttribute("src")).toBe("/media/profile-timeline/a.png");
+      document.querySelector("dialog")!.remove();
+      document.body.classList.remove("dialog-open");
+    });
   });
 });

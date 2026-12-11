@@ -70,6 +70,12 @@ public static class ProfileActivityEntry
     public static bool IsActivityId(string? activityId) =>
         activityId != null && activityId.StartsWith(ActivityIdPrefix, StringComparison.Ordinal);
 
+    /// <summary>The entry id in an id made by <see cref="ActivityId"/>, or null when it isn't one.</summary>
+    public static int? EntryId(string activityId) =>
+        IsActivityId(activityId) && int.TryParse(activityId.AsSpan(ActivityIdPrefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
+
     private const string ActivityIdPrefix = "added:";
 
     /// <summary>
@@ -128,6 +134,12 @@ public static class ProfileActivityEntry
         if (!ProfileLinkUrl.TryParse(request.Url, out var url) || url.AbsoluteUri.Length > ProfileLinkUrl.MaxLength)
         {
             error = "Enter a link that starts with https://.";
+            return false;
+        }
+
+        if (!ProfileLinkUrl.HasDomainEnding(url))
+        {
+            error = ProfileLinkUrl.MissingDomainEndingError;
             return false;
         }
 

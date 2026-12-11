@@ -1,0 +1,250 @@
+@import "../base/media-queries.css";
+
+/* A member's season card: the drawing on a flat brand panel, the animal's name and the line about why it fits.
+   Used on the account page and the card's share page (Views/Partials/Components/SeasonCard.cshtml).
+   The card is a size container: its type and spacing scale with its own width (cqi) between a compact size, about
+   310px wide in a three-column list, and the full size at 26rem, where every clamp reaches its maximum, so the share
+   page's card looks as it always did. */
+.dc-season-card {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 26rem;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--color-identity-dark);
+  color: var(--color-white);
+}
+
+.dc-season-card__art {
+  aspect-ratio: 1;
+  margin: clamp(var(--unit-xs), 3cqi, var(--unit-sm));
+  border-radius: calc(var(--radius-card) - var(--unit-xxs));
+  overflow: hidden;
+  background: var(--color-identity-smoke);
+}
+
+.dc-season-card__art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dc-season-card__caption {
+  padding: var(--unit-xxs) clamp(var(--unit-sm), 5cqi, var(--unit)) clamp(var(--unit-sm), 5cqi, var(--unit));
+}
+
+#main-content .dc-season-card__animal {
+  margin: 0 0 var(--unit-xxs);
+  font-size: clamp(1.05rem, 6cqi, var(--font-size-h4));
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  color: var(--color-identity-yellow);
+}
+
+#main-content .dc-season-card__reason {
+  margin: 0;
+  font-size: clamp(0.9rem, 4.6cqi, var(--font-size));
+  line-height: var(--line-height-sm);
+  color: var(--color-white);
+}
+
+/* The longer personal story under the reason: smoke on the dark card is well over 4.5:1, and the card's own width
+   keeps the lines short. */
+#main-content .dc-season-card__story {
+  margin: var(--unit-sm) 0 0;
+  padding-top: var(--unit-sm);
+  border-top: 1px solid var(--color-light-blue);
+  max-width: var(--measure);
+  font-size: clamp(0.8rem, 4.2cqi, var(--font-size-sm));
+  line-height: 1.55;
+  color: var(--color-identity-smoke);
+}
+
+/* A card turned over to its back once its link is copied (dc-season-card.element.ts). Both faces share one grid cell,
+   so the back is exactly the size of the front. */
+.dc-season-card__flip {
+  container-type: inline-size;
+  display: grid;
+  width: 100%;
+  max-width: 26rem;
+  perspective: 1200px;
+}
+
+.dc-season-card__flip > * {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+}
+
+.dc-season-card__back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(var(--unit-xs), 3cqi, var(--unit-sm));
+  padding: clamp(var(--unit-sm), 5cqi, var(--unit));
+  border-radius: var(--radius-card);
+  background: var(--color-identity-dark);
+  color: var(--color-white);
+  text-align: center;
+  cursor: pointer;
+  transform: rotateY(-180deg);
+}
+
+.dc-season-card__flip.is-flipped > .dc-season-card {
+  transform: rotateY(180deg);
+}
+
+.dc-season-card__flip.is-flipped > .dc-season-card__back {
+  transform: rotateY(0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dc-season-card__flip > * {
+    transition: transform 0.6s ease;
+  }
+}
+
+/* Reduced motion: no turning, a short crossfade to the back and back again. */
+@media (prefers-reduced-motion: reduce) {
+  .dc-season-card__flip > *,
+  .dc-season-card__flip.is-flipped > * {
+    transform: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .dc-season-card__back,
+  .dc-season-card__flip.is-flipped > .dc-season-card {
+    opacity: 0;
+  }
+
+  .dc-season-card__flip.is-flipped > .dc-season-card__back {
+    opacity: 1;
+  }
+}
+
+/* Green on the card's navy is about 7.4:1. */
+.dc-season-card__back-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(3.5rem, 20cqi, 5rem);
+  height: clamp(3.5rem, 20cqi, 5rem);
+  border: 3px solid var(--color-green);
+  border-radius: 50%;
+  color: var(--color-green);
+}
+
+.dc-season-card__back-icon svg {
+  width: 55%;
+  height: 55%;
+}
+
+#main-content .dc-season-card__back-title {
+  margin: 0;
+  font-size: clamp(1.05rem, 6cqi, var(--font-size-h4));
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  color: var(--color-white);
+}
+
+#main-content .dc-season-card__back-hint {
+  max-width: 18rem;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-identity-smoke);
+}
+
+#main-content .dc-season-card__share-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-identity-dark);
+}
+
+.dc-season-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--unit-xs);
+  margin-top: var(--unit);
+}
+
+/* The section is a size container, so the list follows the room it actually has (the account page's panel, about
+   62rem wide on desktop, or the profile page's section) rather than the viewport, and zooming in reflows it to fewer
+   columns: one column, two from 36rem, three from 57rem (each card then at least about 18.5rem, ~300px). Columns
+   never get wider than a card, so one or two cards keep their size instead of stretching across the row. */
+dc-season-card {
+  display: block;
+  container: season-cards / inline-size;
+}
+
+.dc-season-card__list {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem);
+  gap: var(--unit-lg) var(--unit);
+  margin: var(--unit) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container season-cards (min-width: 36rem) {
+  .dc-season-card__list {
+    grid-template-columns: repeat(2, minmax(0, 26rem));
+  }
+}
+
+@container season-cards (min-width: 57rem) {
+  .dc-season-card__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.dc-season-card__list[hidden] {
+  display: none;
+}
+
+/* Each card with its Share button under it. The card (or the wrapper it turns over in) fills the row's height, so the
+   cards in a row are the same height and their Share buttons line up, whatever the length of the stories. */
+.dc-season-card__item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+.dc-season-card__item > .dc-season-card,
+.dc-season-card__item > .dc-season-card__flip {
+  flex-grow: 1;
+}
+
+.dc-season-card__item .dc-season-card__actions {
+  margin-top: auto;
+  padding-top: var(--unit-sm);
+}
+
+#main-content .dc-season-card__done,
+#main-content .dc-season-card__drawing {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-light-blue);
+}
+
+#main-content .dc-season-card__invite {
+  max-width: var(--measure);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-light-blue);
+}
+
+.dc-season-card__status {
+  min-height: var(--line-height-xs);
+  margin: var(--unit-xs) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-light-blue);
+}
+
+dc-season-card[aria-busy="true"] [data-season-card-create] {
+  cursor: progress;
+  opacity: 0.7;
+}

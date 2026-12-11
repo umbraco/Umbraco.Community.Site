@@ -1,4 +1,4 @@
-@using UmbracoCommunity.Web.Features.Members
+@using UmbracoCommunity.Web.Features.Members.SignUp
 @using UmbracoCommunity.Web.Models.ViewModels.Components
 @using UmbracoCommunity.Web.Models.ViewModels.Components.Navigation
 @model MenuViewModel
@@ -27,6 +27,9 @@
                         RenderNavigationElement(item);
                     }
                 </ul>
+                @{
+                    await RenderMobileAccount();
+                }
             </nav>
             <div class="nav-end">
                 @if (Model.HasSearchPage)
@@ -80,17 +83,22 @@
                             </form>
                         </div>
                     }
+                    @* The dot says the menu's account section has something new (Umbraco Wrapped); the label says it too. *@
                     <button type="button"
                             class="nav-mobile__item menu-btn"
                             id="menuBtn"
                             title="Menu"
-                            aria-label="Toggle navigation menu"
+                            aria-label="Toggle navigation menu@(ShowsNewWrapped ? ", new: Umbraco Wrapped" : "")"
                             aria-expanded="false"
                             aria-controls="mobileNavMenu">
                         <div class="icon-btn">
                             @{
                                 RenderHamburgerIcon();
                                 RenderCloseIcon();
+                            }
+                            @if (ShowsNewWrapped)
+                            {
+                                <span class="member-new-dot" aria-hidden="true"></span>
                             }
                         </div>
                     </button>
@@ -123,10 +131,14 @@
         {
             <div class="nav-end__item member-btn">
                 <div class="member-avatar">
-                    <a href="@Model.AccountPageUrl" class="member-avatar__trigger" aria-label="@Model.MemberDisplayName — account" tabindex="0">
+                    <a href="@Model.AccountPageUrl" class="member-avatar__trigger" aria-label="@Model.MemberAccountLabel" tabindex="0">
                         @if (!string.IsNullOrEmpty(Model.MemberAvatarUrl))
                         {
                             <img src="@Model.MemberAvatarUrl" alt="" width="36" height="36" data-member-avatar />
+                        }
+                        @if (ShowsNewWrapped)
+                        {
+                            <span class="member-new-dot" aria-hidden="true"></span>
                         }
                     </a>
                     <div class="member-avatar__menu">
@@ -134,27 +146,67 @@
                         {
                             <span class="member-avatar__name">@Model.MemberDisplayName</span>
                         }
-                        <form method="post" action="/logout">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="member-avatar__signout">Sign out</button>
-                        </form>
+                        <partial name="~/Views/Shared/Components/Menu/_MemberLinks.cshtml" model="Model" />
                     </div>
                 </div>
             </div>
         }
-        else
+        else if (!string.IsNullOrEmpty(Model.OnboardingPageUrl))
         {
-            var returnUrl = (Context.Request.Path + Context.Request.QueryString).ToString();
+            @* Every GitHub sign-in starts on the onboarding page (sign up with the privacy policy box, or sign in),
+               which brings the visitor back here afterwards. No onboarding page, no sign-in button. *@
+            var signInUrl = SignInUrl();
             <div class="nav-end__item member-btn">
-                @using (Html.BeginUmbracoForm("ExternalLogin", "UmbExternalLogin"))
-                {
-                    <input type="hidden" name="provider" value="@GitHubExternalLoginProviderOptions.SchemeName" />
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button type="submit" class="btn is-white member-signin__btn">
-                        <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
-                        Sign in
-                    </button>
-                }
+                <a href="@signInUrl" class="btn is-white member-signin__btn">
+                    <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
+                    Sign in
+                </a>
+            </div>
+        }
+    }
+
+    private bool ShowsNewWrapped => Model.IsSignInEnabled && Model.IsSignedIn && Model.HasNewWrapped && !string.IsNullOrEmpty(Model.WrappedUrl);
+
+    private string SignInUrl() =>
+        SignInLinks.ToOnboarding(Model.OnboardingPageUrl!, (Context.Request.Path + Context.Request.QueryString).ToString());
+
+    /// <summary>
+    /// The mobile menu's account section, after the nav items (the header's avatar and "Sign in" sit in .nav-end, which
+    /// the mobile header hides). Same rules as the desktop button; hidden on desktop by the CSS.
+    /// </summary>
+    private async Task RenderMobileAccount()
+    {
+        if (!Model.IsSignInEnabled) return;
+
+        if (Model.IsSignedIn)
+        {
+            <div class="nav-account">
+                <div class="nav-account__member">
+                    @if (!string.IsNullOrEmpty(Model.MemberAvatarUrl))
+                    {
+                        <span class="nav-account__avatar">
+                            <img src="@Model.MemberAvatarUrl" alt="" width="40" height="40" data-member-avatar />
+                            @if (ShowsNewWrapped)
+                            {
+                                <span class="member-new-dot" aria-hidden="true"></span>
+                            }
+                        </span>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.MemberDisplayName))
+                    {
+                        <span class="nav-account__name">@Model.MemberDisplayName</span>
+                    }
+                </div>
+                <partial name="~/Views/Shared/Components/Menu/_MemberLinks.cshtml" model="Model" />
+            </div>
+        }
+        else if (!string.IsNullOrEmpty(Model.OnboardingPageUrl))
+        {
+            <div class="nav-account">
+                <a href="@SignInUrl()" class="btn is-white member-signin__btn nav-account__signin">
+                    <partial name="~/Views/Partials/Icons/GitHub.cshtml" />
+                    Sign in
+                </a>
             </div>
         }
     }

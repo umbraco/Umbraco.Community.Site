@@ -4,7 +4,27 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch: 
+  workflow_dispatch:
+    inputs:
+      skipVersionCheck:
+        # Umbraco Cloud refuses a deploy that lowers a package version (e.g.
+        # rolling Umbraco CMS back to an earlier release). Tick this on a
+        # manual run to let such a rollback through. Pushes always check.
+        description: 'Skip the Umbraco Cloud version check (allows downgrading packages)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Umbraco Cloud allows only one deployment at a time (HTTP 409 otherwise), so
+# queue deploys instead of running them in parallel. A running deploy is never
+# cancelled; if several pushes land while one is running, only the newest one
+# is kept waiting, and it contains all the earlier commits anyway.
+concurrency:
+  group: deploy-to-umbraco-cloud
+  cancel-in-progress: false
 
 jobs:
   # Pack and upload the deployment Artifact
@@ -31,6 +51,7 @@ jobs:
       artifactId: ${{ needs.cloud-artifact.outputs.artifactId }}
       targetEnvironmentAlias: stage
       noBuildAndRestore: 0
+      skipVersionCheck: ${{ inputs.skipVersionCheck && 1 || 0 }}
     secrets:
       projectId: ${{ secrets.PROJECT_ID }}
       umbracoCloudApiKey: ${{ secrets.UMBRACO_CLOUD_API_KEY }}

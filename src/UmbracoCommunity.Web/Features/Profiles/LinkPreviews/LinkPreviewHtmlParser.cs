@@ -13,6 +13,12 @@ public static partial class LinkPreviewHtmlParser
 {
     private const int MaxDescriptionLength = 300;
 
+    /// <summary>
+    /// The icon a site serves at its root (<c>/favicon.ico</c>), used when a page names no icon of its own, and for
+    /// links whose page we have not read (such as the links found for a member).
+    /// </summary>
+    public static string DefaultFaviconUrl(Uri pageUri) => new Uri(pageUri, "/favicon.ico").ToString();
+
     public static LinkPreview Parse(string html, Uri pageUri)
     {
         var headEnd = html.IndexOf("</head>", StringComparison.OrdinalIgnoreCase);
@@ -22,6 +28,7 @@ public static partial class LinkPreviewHtmlParser
         string? image = null;
         string? icon = null;
         string? description = null;
+        string? twitterDescription = null;
         string? metaDescription = null;
         string? twitterTitle = null;
         string? pageType = null;
@@ -56,9 +63,15 @@ public static partial class LinkPreviewHtmlParser
                 {
                     published ??= ParseDate(content);
                 }
-                else if (key is "og:description" or "twitter:description")
+                else if (key is "og:description")
                 {
                     description ??= Clean(content, MaxDescriptionLength);
+                }
+                else if (key is "twitter:description")
+                {
+                    // Only a fallback, as for the title: GitHub puts it before og:description and encodes it once
+                    // more, so taking whichever came first showed "&#39;" on pull request cards.
+                    twitterDescription ??= Clean(content, MaxDescriptionLength);
                 }
                 else if (key is "description")
                 {
@@ -74,11 +87,21 @@ public static partial class LinkPreviewHtmlParser
 
         title ??= twitterTitle;
         title ??= TitlePattern().Match(head) is { Success: true } m ? Clean(m.Groups[1].Value, 200) : null;
-        icon ??= new Uri(pageUri, "/favicon.ico").ToString();
+        icon ??= DefaultFaviconUrl(pageUri);
         published ??= JsonLdDatePattern().Match(html) is { Success: true } jsonLd ? ParseDate(jsonLd.Groups[1].Value) : null;
         published ??= TimePattern().Match(html) is { Success: true } time ? ParseDate(time.Groups[1].Success ? time.Groups[1].Value : time.Groups[2].Value) : null;
 
-        return new LinkPreview(LinkPreviewStatus.Available, title, image, icon, description ?? metaDescription, published, pageType);
+        return new LinkPreview(LinkPreviewStatus.Available, title, image, icon, description ?? twitterDescription ?? metaDescription, published, pageType);
+    }
+
+    /// <summary>
+    /// Reads an RSS or Atom feed: its own title (the first <c>&lt;title&gt;</c>, which is the channel's or feed's)
+    /// and the site's root icon. A feed has no share image of its own.
+    /// </summary>
+    public static LinkPreview ParseFeed(string xml, Uri feedUri)
+    {
+        var title = FeedTitlePattern().Match(xml) is { Success: true } m ? Clean(m.Groups[1].Value, 200) : null;
+        return new LinkPreview(LinkPreviewStatus.Available, title, null, DefaultFaviconUrl(feedUri));
     }
 
     /// <summary>The day a date or date-time says, as written (not moved to UTC), or null when it isn't one.</summary>
@@ -126,6 +149,9 @@ public static partial class LinkPreviewHtmlParser
 
         return text.Length <= maxLength ? text : text[..maxLength];
     }
+
+    [GeneratedRegex(@"<title\b[^>]*>\s*(?:<!\[CDATA\[)?(.{0,1000}?)(?:\]\]>)?\s*</title>", RegexOptions.IgnoreCase | RegexOptions.Singleline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FeedTitlePattern();
 
     [GeneratedRegex(@"<(meta|link)\b[^>]*>", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex TagPattern();

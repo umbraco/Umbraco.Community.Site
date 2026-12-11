@@ -1,0 +1,300 @@
+@import "../base/media-queries.css";
+
+/* A card's public share page (Views/SeasonCard.cshtml). Across the top the member (photo beside the name), then
+   "Umbraco Wrapped: {year} in numbers"; below that the card and the numbers side by side from --md (stacked before
+   that, card first), then the profile link. */
+.dc-season-card-page {
+  --season-card-page-width: 74rem;
+
+  max-width: var(--season-card-page-width);
+  margin-inline: auto;
+  padding: var(--unit-lg) var(--unit);
+
+  @media (--sm) {
+    padding-block: var(--unit-xl);
+  }
+}
+
+/* No numbers to show: a narrower centred page, still wide enough for the name on one line beside the photo. */
+.dc-season-card-page--card-only {
+  max-width: var(--narrow-width);
+}
+
+.dc-season-card-page__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--unit-lg);
+}
+
+/* The photo beside the name, centred on it. */
+.dc-season-card-page__member {
+  display: flex;
+  align-items: center;
+  gap: var(--unit-md);
+  min-width: 0;
+}
+
+/* The member's profile photo: round with the pink ring of the profile hero's avatar, smaller. */
+.dc-season-card-page__avatar {
+  display: block;
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-white);
+  box-shadow: 0 0 0 4px var(--color-white), 0 0 0 8px var(--color-identity-pink);
+}
+
+.dc-season-card-page__avatar-link {
+  display: block;
+  flex: none;
+  border-radius: 50%;
+}
+
+#main-content .dc-season-card-page__title {
+  min-width: 0;
+  margin: 0;
+  line-height: var(--line-height-heading);
+  color: var(--color-identity-dark);
+}
+
+/* A name too long for the line breaks at spaces, in balanced lines; only one very long word is ever broken inside. */
+.dc-season-card-page__name {
+  display: block;
+  font-size: var(--font-size-h1);
+  font-weight: 800;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+#main-content .dc-season-card-page__wrapped {
+  margin: 0;
+  text-wrap: balance;
+  font-size: var(--font-size-large);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  color: var(--color-identity-blue);
+}
+
+/* The card and the numbers. From --md side by side, the numbers as tall as the card. */
+.dc-season-card-page__body {
+  display: grid;
+  gap: var(--unit-lg);
+
+  @media (--md) {
+    grid-template-columns: 26rem minmax(0, 1fr);
+    column-gap: var(--unit-xl);
+  }
+}
+
+.dc-season-card-page__card {
+  width: 100%;
+  max-width: 26rem;
+}
+
+.dc-season-card-page__stats {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+#main-content .dc-season-card-page__profile {
+  margin: 0;
+}
+
+/* The year in numbers: big, bold tiles, each in its own brand colour. Each pairing is AA or better: white on blue
+   and navy, navy on pink, yellow, green and orange. The words under each number carry the meaning, never the
+   colour.
+   Below --md: two columns of squares, a last odd tile across both. From --md the view sets the columns
+   (--stat-columns) and how far the last tile spans (--stat-span) so every row is full: one row of squares for up to
+   three tiles, otherwise rows stretched to the card's height (.is-filled). */
+.dc-season-card-page__stat-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--unit-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (--md) {
+    grid-template-columns: repeat(var(--stat-columns, 3), minmax(0, 14rem));
+  }
+}
+
+.dc-season-card-page__stat-list.is-filled {
+  @media (--md) {
+    flex: 1;
+    grid-template-columns: repeat(var(--stat-columns, 3), minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+  }
+}
+
+.dc-season-card-page__stat-list > li {
+  aspect-ratio: 1;
+}
+
+.dc-season-card-page__stat-list > li:last-child:nth-child(odd) {
+  grid-column: span 2;
+  aspect-ratio: auto;
+  min-height: 9rem;
+}
+
+@media (--md) {
+  .dc-season-card-page__stat-list > li:last-child:nth-child(odd) {
+    grid-column: span var(--stat-span, 1);
+    aspect-ratio: 1;
+    min-height: 0;
+  }
+
+  .dc-season-card-page__stat-list.is-filled > li,
+  .dc-season-card-page__stat-list.is-filled > li:last-child:nth-child(odd) {
+    grid-column: span var(--stat-span, 1);
+    aspect-ratio: auto;
+  }
+}
+
+.dc-season-card-page__stat {
+  --stat-surface: var(--color-identity-blue);
+  --stat-text: var(--color-white);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: var(--unit-sm);
+  border-radius: var(--radius-card);
+  background: var(--stat-surface);
+  color: var(--stat-text);
+}
+
+.dc-season-card-page__stat:nth-child(6n + 2) {
+  --stat-surface: var(--color-identity-pink);
+  --stat-text: var(--color-identity-dark);
+}
+
+.dc-season-card-page__stat:nth-child(6n + 3) {
+  --stat-surface: var(--color-identity-yellow);
+  --stat-text: var(--color-identity-dark);
+}
+
+.dc-season-card-page__stat:nth-child(6n + 4) {
+  --stat-surface: var(--color-green);
+  --stat-text: var(--color-identity-dark);
+}
+
+.dc-season-card-page__stat:nth-child(6n + 5) {
+  --stat-surface: var(--color-identity-dark);
+  --stat-text: var(--color-white);
+}
+
+.dc-season-card-page__stat:nth-child(6n) {
+  --stat-surface: var(--color-identity-orange);
+  --stat-text: var(--color-identity-dark);
+}
+
+.dc-season-card-page__stat-icon {
+  position: absolute;
+  top: var(--unit-sm);
+  right: var(--unit-sm);
+  font-size: var(--font-size-large);
+  line-height: 0;
+}
+
+.dc-season-card-page__stat-count {
+  font-size: clamp(var(--font-size-display-sm), 9vw, var(--font-size-display-lg));
+  font-weight: 800;
+  line-height: 1;
+  overflow-wrap: anywhere;
+
+  @media (--md) {
+    font-size: var(--font-size-display);
+  }
+
+  @media (--lg) {
+    font-size: var(--font-size-display-lg);
+  }
+}
+
+/* Balanced, so a longer label ("forum replies in the last 12 months") splits into even lines, not a lone word. */
+.dc-season-card-page__stat-label {
+  margin-top: var(--unit-xxs);
+  text-wrap: balance;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.25;
+}
+
+/* "What community animal are you?" above the member (SeasonCardInvitations): a small card-shaped tile beside the
+   invitation, stacked on phones. A "?" on a dashed outline for visitors, a paw on pink for members. */
+.dc-season-card-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--unit-sm);
+  margin-bottom: var(--unit-lg);
+  padding: var(--unit) var(--unit-md);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+
+  @media (--sm) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--unit-md);
+  }
+}
+
+.dc-season-card-cta__tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  aspect-ratio: 5 / 7;
+  border-radius: var(--unit-xs);
+  color: var(--color-identity-blue);
+}
+
+.dc-season-card-cta__tile--mystery {
+  border: 2px dashed var(--color-identity-blue);
+  font-size: var(--font-size-h3);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.dc-season-card-cta__tile--member {
+  background: var(--color-identity-pink);
+  color: var(--color-identity-dark);
+}
+
+.dc-season-card-cta__tile svg {
+  width: 60%;
+  height: auto;
+}
+
+.dc-season-card-cta__text {
+  min-width: 0;
+}
+
+#main-content .dc-season-card-cta__title {
+  margin: 0;
+  font-size: var(--font-size-h4);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-heading);
+  color: var(--color-identity-dark);
+  text-wrap: balance;
+}
+
+#main-content .dc-season-card-cta__intro {
+  max-width: var(--measure);
+  margin: var(--unit-xs) 0 0;
+}
+
+#main-content .dc-season-card-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--unit-sm) var(--unit-md);
+  margin: var(--unit) 0 0;
+}

@@ -1,10 +1,23 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<TextBlock, SettingsTextBlock>>
 
-@if (Model.Content.Text != null)
+@if (Model.Content.Text.IsEmptyHtmlString() && !Model.Content.HasIntro() && !Model.Settings.HasBg() && Model.Settings?.BackgroundImage == null)
+{
+    if (!string.IsNullOrWhiteSpace(Model.Settings?.BlockId))
+    {
+        <div class="dc-block-anchor" id="@Model.Settings.BlockId"></div>
+    }
+}
+else if (Model.Content.Text != null || Model.Content.HasIntro())
 {
     bool hasBg = Model.Settings.HasBg();
     bool bgIsDark = hasBg && Model.Settings.IsDark() || Model.Settings?.BackgroundImage != null;
     bool hasImage = Model.Settings?.BackgroundImage != null;
+    var html = Model.Content.Text?.ToHtmlString();
+    var hasIntro = Model.Content.HasIntro();
+    var beside = Model.Settings?.IntroBesideContent == true;
+    // Blocks without a title keep using a leading heading in the text as the title.
+    var split = beside && !hasIntro ? BlockIntroExtensions.SplitLeadingHeading(html) : null;
+    var introBeside = (beside && hasIntro) || split != null;
 
     <div class="dc-text-block justify-center @(hasBg ? "has-bg" : "transparent") @(hasImage ? "has-image" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)" id="@Model.Content.IdHash">
         @if (hasBg)
@@ -31,8 +44,21 @@
             </picture>
         }
 
-        <div class="dc-text-block__content" id="@Model.Settings?.BlockId">
-            @Html.Raw(Model.Content.Text.ToHtmlString())
+        <div class="dc-text-block__content @(introBeside ? BlockIntroExtensions.IntroBesideClass : null)" id="@Model.Settings?.BlockId">
+            @if (split is { } parts)
+            {
+                <div class="block-intro">@Html.Raw(parts.Heading)</div>
+                <div class="block-body">@Html.Raw(parts.Body)</div>
+            }
+            else if (hasIntro)
+            {
+                <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="Model.Content" />
+                <div class="block-body">@Html.Raw(html)</div>
+            }
+            else
+            {
+                @Html.Raw(html)
+            }
         </div>
     </div>
 }

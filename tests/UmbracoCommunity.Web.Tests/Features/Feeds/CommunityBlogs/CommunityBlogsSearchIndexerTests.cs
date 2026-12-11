@@ -15,9 +15,7 @@ public class CommunityBlogsSearchIndexerTests
             Excerpt: "An excerpt",
             CoverImageUrl: null,
             PublishedAt: new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
-            AuthorName: "Jane Doe",
-            AuthorAvatarUrl: null,
-            AuthorProfileUrl: null);
+            Authors: [new CommunityBlogAuthor("Jane Doe", null, null)]);
 
         var data = new CommunityBlogsData(new[] { post }, DateTimeOffset.UtcNow);
 
@@ -34,6 +32,35 @@ public class CommunityBlogsSearchIndexerTests
     }
 
     [Fact]
+    public void BuildValueSets_IndexesEveryAuthorName()
+    {
+        var post = new CommunityBlogPost(
+            Id: "post-3",
+            Title: "Written together",
+            Url: "https://example.com/together",
+            Excerpt: null,
+            CoverImageUrl: null,
+            PublishedAt: new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
+            Authors: [new CommunityBlogAuthor("Bernadet Goey", null, null), new CommunityBlogAuthor("Dutch Umbraco Alliance", null, null)]);
+
+        var vs = CommunityBlogsSearchIndexer.BuildValueSets(new CommunityBlogsData([post], DateTimeOffset.UtcNow)).Single();
+
+        Assert.Equal(["Bernadet Goey", "Dutch Umbraco Alliance"], vs.Values[CommunityBlogsSearchIndexer.FieldAuthor].Cast<string>());
+    }
+
+    [Fact]
+    public void BuildValueSets_IndexesTheSourceName()
+    {
+        var post = new CommunityBlogPost("post-4", "Joint", "https://24days.in/a", null, null,
+            new DateTimeOffset(2026, 12, 5, 0, 0, 0, TimeSpan.Zero), [],
+            new CommunityBlogSource("24days", "24 Days In Umbraco", null));
+
+        var vs = CommunityBlogsSearchIndexer.BuildValueSets(new CommunityBlogsData([post], DateTimeOffset.UtcNow)).Single();
+
+        Assert.Equal("24 Days In Umbraco", vs.Values[CommunityBlogsSearchIndexer.FieldSource].Single());
+    }
+
+    [Fact]
     public void BuildValueSets_NullOptionalFields_MapToEmptyStrings()
     {
         var post = new CommunityBlogPost(
@@ -43,9 +70,7 @@ public class CommunityBlogsSearchIndexerTests
             Excerpt: null,
             CoverImageUrl: null,
             PublishedAt: new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
-            AuthorName: null,
-            AuthorAvatarUrl: null,
-            AuthorProfileUrl: null);
+            Authors: []);
 
         var data = new CommunityBlogsData(new[] { post }, DateTimeOffset.UtcNow);
 
@@ -61,9 +86,9 @@ public class CommunityBlogsSearchIndexerTests
         var posts = new[]
         {
             new CommunityBlogPost("a", "A", "https://example.com/a", "x", null,
-                new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), "Au", null, null),
+                new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero), [new CommunityBlogAuthor("Au", null, null)]),
             new CommunityBlogPost("b", "B", "https://example.com/b", "y", null,
-                new DateTimeOffset(2026, 6, 2, 9, 30, 0, TimeSpan.Zero), "Bu", null, null),
+                new DateTimeOffset(2026, 6, 2, 9, 30, 0, TimeSpan.Zero), [new CommunityBlogAuthor("Bu", null, null)]),
         };
 
         var data = new CommunityBlogsData(posts, DateTimeOffset.UtcNow);

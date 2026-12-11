@@ -49,8 +49,17 @@ public sealed record PlatformActivity(
     string? ImageUrl,
     DateTimeOffset OccurredAt);
 
+/// <summary>
+/// One page of a member's older activity in one group, newest first, and whether the platform has more after it
+/// (<paramref name="NextCursor"/> is opaque: only passed back to ask for the next page).
+/// </summary>
+public sealed record PlatformActivityPage(IReadOnlyList<PlatformActivity> Items, string? NextCursor, bool HasMore);
+
 /// <summary>The member's forum counts over the last months, as the platform counts them (exact, not from a page of items).</summary>
 public sealed record PlatformForumStats(int TopicsCreated, int Replies, int Solutions);
+
+/// <summary>The member's GitHub counts over a window, as the platform counts them (exact, not from a page of items).</summary>
+public sealed record PlatformGitHubStats(int PullRequestsMerged, int IssuesOpened, int IssueComments, int Reviews);
 
 /// <summary>The activity sections of the profile page. All but <see cref="Other"/> can also be filtered on the platform.</summary>
 public static class PlatformActivityGroups
@@ -62,10 +71,16 @@ public static class PlatformActivityGroups
     public const string Videos = "videos";
     public const string Social = "social";
 
+    /// <summary>Pull requests the member got merged into Umbraco repositories on GitHub.</summary>
+    public const string PullRequests = "pullrequests";
+
+    /// <summary>Issues the member opened on Umbraco repositories on GitHub. Not among the timeline's highlights.</summary>
+    public const string Issues = "issues";
+
     /// <summary>Activity a member added by hand that has no section of its own.</summary>
     public const string Other = "other";
 
-    public static readonly IReadOnlyList<string> FromPlatform = [Blog, Forum, Packages, Meetups, Videos, Social];
+    public static readonly IReadOnlyList<string> FromPlatform = [Blog, Forum, Packages, PullRequests, Issues, Meetups, Videos, Social];
 
     public static readonly IReadOnlyList<string> All = [.. FromPlatform, Other];
 }

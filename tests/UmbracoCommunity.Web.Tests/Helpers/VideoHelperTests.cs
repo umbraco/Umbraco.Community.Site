@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.Web.Helpers;
 using Xunit;
 
@@ -17,7 +16,7 @@ public class VideoHelperTests
     [InlineData("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")]
     public void Finds_the_video_id(string url)
     {
-        VideoHelper.GetYouTubeVideoId(url).Should().Be("dQw4w9WgXcQ");
+        Assert.Equal("dQw4w9WgXcQ", VideoHelper.GetYouTubeVideoId(url));
     }
 
     [Theory]
@@ -27,14 +26,14 @@ public class VideoHelperTests
     [InlineData("not a url")]
     public void Rejects_anything_that_is_not_a_youtube_video(string url)
     {
-        VideoHelper.GetYouTubeVideoId(url).Should().BeNull();
+        Assert.Null(VideoHelper.GetYouTubeVideoId(url));
     }
 
     [Fact]
     public void Embeds_through_youtube_nocookie_without_the_js_api()
     {
-        "https://www.youtube.com/watch?v=dQw4w9WgXcQ".GetYouTubeLink(null)
-            .Should().Be("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+        Assert.Equal("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ".GetYouTubeLink(null));
     }
 
     [Theory]
@@ -42,7 +41,7 @@ public class VideoHelperTests
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90s")]
     public void Keeps_the_start_time(string url)
     {
-        url.GetYouTubeLink(null).Should().Be("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90");
+        Assert.Equal("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90", url.GetYouTubeLink(null));
     }
 
     [Theory]
@@ -52,7 +51,7 @@ public class VideoHelperTests
     [InlineData("https://www.youtube.com/watch?v=dQw4w9WgXcQ&start=45", 45)]
     public void Understands_youtube_start_time_formats(string url, int seconds)
     {
-        url.GetYouTubeLink(null).Should().Be($"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start={seconds}");
+        Assert.Equal($"https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start={seconds}", url.GetYouTubeLink(null));
     }
 
     [Theory]
@@ -61,12 +60,12 @@ public class VideoHelperTests
     [InlineData("https://youtu.be/dQw4w9WgXcQ?t=1x30")]
     public void Ignores_a_missing_or_unreadable_start_time(string url)
     {
-        url.GetYouTubeLink(null).Should().Be("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+        Assert.Equal("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ", url.GetYouTubeLink(null));
     }
 
     [Fact]
     public void Returns_empty_for_an_unsupported_url()
     {
-        "https://vimeo.com/123456".GetYouTubeLink(null).Should().BeEmpty();
+        Assert.Empty("https://vimeo.com/123456".GetYouTubeLink(null));
     }
 }

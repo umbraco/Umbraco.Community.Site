@@ -93,6 +93,30 @@ public sealed class CommunityBlogsApiClient
     }
 
     /// <summary>
+    /// Fetches one page of a group's activity on or before <paramref name="to"/> (roughly: the platform may draw the line
+    /// a little either side of that day), newest first, following <paramref name="cursor"/> (from an earlier page asked
+    /// for with the same <paramref name="to"/>). Used to page through a member's older activity.
+    /// </summary>
+    public async Task<ProfileActivitiesResponseDto> GetProfileActivitiesBeforeAsync(
+        string profileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken)
+    {
+        var requestUri = $"profiles/{Uri.EscapeDataString(profileId)}/activities"
+            + $"?group={Uri.EscapeDataString(group)}&limit={limit.ToString(CultureInfo.InvariantCulture)}"
+            + $"&to={to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            requestUri += $"&cursor={Uri.EscapeDataString(cursor)}";
+        }
+
+        using var response = await SendWithRetryAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, requestUri),
+            cancellationToken);
+
+        var envelope = await response.Content.ReadFromJsonAsync<ProfileActivitiesResponseDto>(CommunityBlogsJsonOptions.Default, cancellationToken);
+        return envelope ?? new ProfileActivitiesResponseDto([], new PaginationDto(null, false));
+    }
+
+    /// <summary>
     /// Fetches the exact forum counts (topics created, replies, accepted solutions) for a platform profile over the
     /// trailing <paramref name="months"/> UTC calendar months. Null when the platform returns no body.
     /// </summary>
@@ -104,6 +128,22 @@ public sealed class CommunityBlogsApiClient
             cancellationToken);
 
         return await response.Content.ReadFromJsonAsync<ProfileForumStatsDto>(CommunityBlogsJsonOptions.Default, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fetches the exact GitHub counts (merged pull requests, issues opened, issue comments, pull request reviews) for a
+    /// platform profile from <paramref name="from"/> to <paramref name="to"/>, both included. Null when the platform
+    /// returns no body.
+    /// </summary>
+    public async Task<ProfileGitHubStatsDto?> GetProfileGitHubStatsAsync(string profileId, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var requestUri = $"profiles/{Uri.EscapeDataString(profileId)}/github-stats" +
+            $"?from={from.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&to={to.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}";
+        using var response = await SendWithRetryAsync(
+            () => new HttpRequestMessage(HttpMethod.Get, requestUri),
+            cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<ProfileGitHubStatsDto>(CommunityBlogsJsonOptions.Default, cancellationToken);
     }
 
     /// <summary>Fetches one page of blog posts. <paramref name="cursor"/> null fetches the first page.</summary>

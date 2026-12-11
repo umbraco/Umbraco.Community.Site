@@ -95,10 +95,11 @@ public sealed class BlogAnnouncementDetector : IBlogAnnouncementDetector
         CancellationToken cancellationToken)
     {
         var known = await db.AnnouncedBlogPosts
-            .Select(p => new { p.PlatformPostId, p.Fingerprint })
+            .Select(p => new { p.PlatformPostId, p.Fingerprint, p.Url })
             .ToListAsync(cancellationToken);
         var knownIds = known.Select(k => k.PlatformPostId).ToHashSet();
         var knownFingerprints = known.Select(k => k.Fingerprint).ToHashSet(StringComparer.Ordinal);
+        var knownUrls = known.Select(k => NormalizeUrl(k.Url)).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var added = new List<AnnouncedBlogPost>();
         var skippedCount = 0;
@@ -116,6 +117,14 @@ public sealed class BlogAnnouncementDetector : IBlogAnnouncementDetector
             if (knownIds.Contains(platformPostId))
             {
                 trackedCandidates.Add((platformPostId, post));
+                continue;
+            }
+
+            // Same post under a new id — ignore silently (no row). The content platform used to send
+            // a post with several authors once per author, each with its own id; it now sends it
+            // once, under one of those ids, and with all the authors (so a new fingerprint too).
+            if (knownUrls.Contains(NormalizeUrl(post.Url)))
+            {
                 continue;
             }
 
@@ -148,6 +157,7 @@ public sealed class BlogAnnouncementDetector : IBlogAnnouncementDetector
 
             knownIds.Add(platformPostId);
             knownFingerprints.Add(fingerprint);
+            knownUrls.Add(NormalizeUrl(post.Url));
             if (!withinWindow)
             {
                 skippedCount++;
@@ -163,6 +173,8 @@ public sealed class BlogAnnouncementDetector : IBlogAnnouncementDetector
         return (added.Count - lostRaces.Count,
             skippedCount - lostRaces.Count(p => p.Status == AnnouncementStatus.SkippedTooOld));
     }
+
+    private static string NormalizeUrl(string url) => url.Trim().TrimEnd('/');
 
     /// <summary>
     /// Commits the ingest, recovering from the one collision the read-then-insert above can lose:

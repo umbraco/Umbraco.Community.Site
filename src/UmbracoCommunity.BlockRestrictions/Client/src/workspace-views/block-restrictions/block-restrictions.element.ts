@@ -66,21 +66,19 @@ import {
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_DOCUMENT_TYPE_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document-type";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
 import {
   UMB_NOTIFICATION_CONTEXT,
   type UmbNotificationContext,
 } from "@umbraco-cms/backoffice/notification";
 import {
-  setAuthConfig,
-  getRule,
-  saveRule,
-  deleteRule,
-  getElementTypes,
+  deleteRulesByDocTypeKey,
   getBlockDataTypes,
-  type ElementTypeInfo,
+  getElementTypes,
+  getRulesByDocTypeKey,
+  putRulesByDocTypeKey,
   type BlockDataTypeInfo,
-} from "../../api/client.js";
+  type ElementTypeInfo,
+} from "../../api/index.js";
 
 /**
  * The workspace view element, registered as "block-restrictions-workspace-view".
@@ -140,20 +138,16 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
   /** Umbraco's notification context — used to show success/error toast messages. */
   private _notificationContext?: UmbNotificationContext;
 
-  /** Whether the auth context has been consumed and the API client configured. */
-  private _authReady = false;
-
   // ─── Constructor & context consumption ─────────────────────────────────────
 
   /**
-   * Constructor — sets up three Umbraco context consumers:
+   * Constructor — sets up two Umbraco context consumers:
    *
    * 1. UMB_NOTIFICATION_CONTEXT — for showing toast notifications on save/error
-   * 2. UMB_AUTH_CONTEXT — for configuring the API client (base URL, credentials)
-   * 3. UMB_DOCUMENT_TYPE_WORKSPACE_CONTEXT — for getting the document type's key
+   * 2. UMB_DOCUMENT_TYPE_WORKSPACE_CONTEXT — for getting the document type's key
    *
-   * The auth and workspace contexts both call `_tryLoad()`, which waits for both
-   * to be ready before fetching data from the API.
+   * The workspace context calls `_tryLoad()` once the key is known. The API client needs no
+   * setup here: the backoffice entry point configures it once (see the note there on load order).
    */
   constructor() {
     super();
@@ -161,20 +155,6 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
     // Store the notification context for showing toasts later.
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
       this._notificationContext = context;
-    });
-
-    // Configure the API client from Umbraco's auth context (the auth cookie is sent with the request).
-    // Guard against null/undefined to prevent clobbering the module-level auth
-    // singleton during workspace transitions (which would cause 401s).
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      if (!authContext) return;
-      const config = authContext.getOpenApiConfiguration();
-      setAuthConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
-      this._authReady = true;
-      this._tryLoad();
     });
 
     // Get the document type key from the workspace context.
@@ -192,9 +172,9 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
 
   // ─── Data loading ──────────────────────────────────────────────────────────
 
-  /** Guards the API call until both auth and workspace contexts are available. */
+  /** Guards the API call until the workspace context has supplied the document type key. */
   private _tryLoad() {
-    if (this._authReady && this._docTypeKey) {
+    if (this._docTypeKey) {
       this._loadData();
     }
   }
@@ -203,7 +183,7 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
    * Fetches all data needed by the view in a single parallel batch.
    *
    * Three API calls are made simultaneously via Promise.all:
-   * 1. getRule() — the existing restriction rule for this document type (or null)
+   * 1. getRulesByDocTypeKey() — this document type's own rule (`hasRule: false` if it has none)
    * 2. getElementTypes() — all element types for the checklist
    * 3. getBlockDataTypes() — restricted block data types for the filter dropdown
    *
@@ -215,8 +195,8 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
     this._loading = true;
 
     try {
-      const [rule, elementTypes, blockDataTypes] = await Promise.all([
-        getRule(this._docTypeKey),
+      const [{ data: rule }, { data: elementTypes }, { data: blockDataTypes }] = await Promise.all([
+        getRulesByDocTypeKey({ path: { docTypeKey: this._docTypeKey } }),
         getElementTypes(),
         getBlockDataTypes(),
       ]);
@@ -224,7 +204,7 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
       this._elementTypes = elementTypes;
       this._blockDataTypes = blockDataTypes;
 
-      if (rule) {
+      if (rule.hasRule) {
         // A rule exists — populate the checklist with its allowed aliases.
         this._restrictionsEnabled = true;
         this._selectedAliases = new Set(rule.allowedBlockAliases);
@@ -422,13 +402,16 @@ export default class BlockRestrictionsElement extends UmbElementMixin(LitElement
     try {
       if (this._restrictionsEnabled) {
         // Save the rule with the currently selected aliases.
-        await saveRule(this._docTypeKey, [...this._selectedAliases]);
+        await putRulesByDocTypeKey({
+          path: { docTypeKey: this._docTypeKey },
+          body: { allowedBlockAliases: [...this._selectedAliases] },
+        });
         this._notificationContext?.peek("positive", {
           data: { message: "Block restrictions saved." },
         });
       } else {
         // Delete the rule — return to inheritance.
-        await deleteRule(this._docTypeKey);
+        await deleteRulesByDocTypeKey({ path: { docTypeKey: this._docTypeKey } });
         this._selectedAliases = new Set();
         this._notificationContext?.peek("positive", {
           data: { message: "Block restrictions removed. This document type will inherit from ancestors." },

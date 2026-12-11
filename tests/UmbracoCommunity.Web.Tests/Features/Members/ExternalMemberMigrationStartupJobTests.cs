@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -49,13 +48,13 @@ public class ExternalMemberMigrationStartupJobTests
     [Fact]
     public void Runs_on_startup_by_default()
     {
-        new ExternalMemberMigrationOptions().RunOnStartup.Should().BeTrue();
+        Assert.True(new ExternalMemberMigrationOptions().RunOnStartup);
     }
 
     [Fact]
     public void Only_runs_on_the_scheduling_publisher_or_a_single_server()
     {
-        CreateJob().ServerRoles.Should().BeEquivalentTo([ServerRole.Single, ServerRole.SchedulingPublisher]);
+        Assert.Equal(new[] { ServerRole.Single, ServerRole.SchedulingPublisher }.Order(), CreateJob().ServerRoles.Order());
     }
 
     [Fact]
@@ -63,13 +62,13 @@ public class ExternalMemberMigrationStartupJobTests
     {
         var job = CreateJob(runOnStartup: false);
 
-        job.Delay.Should().Be(Timeout.InfiniteTimeSpan);
+        Assert.Equal(Timeout.InfiniteTimeSpan, job.Delay);
 
         await job.RunJobAsync(CancellationToken.None);
 
         _scopeFactory.Verify(f => f.CreateScope(), Times.Never);
-        job.HasRun.Should().BeTrue();
-        job.Period.Should().Be(Timeout.InfiniteTimeSpan);
+        Assert.True(job.HasRun);
+        Assert.Equal(Timeout.InfiniteTimeSpan, job.Period);
     }
 
     [Theory]
@@ -85,8 +84,9 @@ public class ExternalMemberMigrationStartupJobTests
         await job.RunJobAsync(CancellationToken.None);
 
         _scopeFactory.Verify(f => f.CreateScope(), Times.Never);
-        job.HasRun.Should().BeFalse();
-        job.Period.Should().Be(retryPeriod).And.NotBe(Timeout.InfiniteTimeSpan);
+        Assert.False(job.HasRun);
+        Assert.Equal(retryPeriod, job.Period);
+        Assert.NotEqual(Timeout.InfiniteTimeSpan, job.Period);
     }
 
     [Theory]
@@ -99,8 +99,8 @@ public class ExternalMemberMigrationStartupJobTests
         await job.RunJobAsync(CancellationToken.None);
 
         _scopeFactory.Verify(f => f.CreateScope(), Times.Never);
-        job.HasRun.Should().BeFalse();
-        job.Period.Should().NotBe(Timeout.InfiniteTimeSpan);
+        Assert.False(job.HasRun);
+        Assert.NotEqual(Timeout.InfiniteTimeSpan, job.Period);
     }
 
     [Theory]
@@ -111,12 +111,12 @@ public class ExternalMemberMigrationStartupJobTests
         var job = CreateJob(role: role);
 
         var first = () => job.RunJobAsync(CancellationToken.None);
-        await first.Should().NotThrowAsync();
+        await first();
         await job.RunJobAsync(CancellationToken.None);
 
         _scopeFactory.Verify(f => f.CreateScope(), Times.Once);
-        job.HasRun.Should().BeTrue();
-        job.Period.Should().Be(Timeout.InfiniteTimeSpan);
+        Assert.True(job.HasRun);
+        Assert.Equal(Timeout.InfiniteTimeSpan, job.Period);
     }
 }
 
@@ -131,18 +131,18 @@ public class ExternalMemberMigrationLeaseTests
     [InlineData("host:abc|not a date")]
     public void Treats_a_missing_or_unreadable_claim_as_free(string? value)
     {
-        ExternalMemberMigrationLease.IsHeld(value, Now).Should().BeFalse();
+        Assert.False(ExternalMemberMigrationLease.IsHeld(value, Now));
     }
 
     [Fact]
     public void Honours_a_claim_that_has_not_expired()
     {
-        ExternalMemberMigrationLease.IsHeld($"host:abc|{Now.AddMinutes(5):O}", Now).Should().BeTrue();
+        Assert.True(ExternalMemberMigrationLease.IsHeld($"host:abc|{Now.AddMinutes(5):O}", Now));
     }
 
     [Fact]
     public void Ignores_an_expired_claim()
     {
-        ExternalMemberMigrationLease.IsHeld($"host:abc|{Now.AddSeconds(-1):O}", Now).Should().BeFalse();
+        Assert.False(ExternalMemberMigrationLease.IsHeld($"host:abc|{Now.AddSeconds(-1):O}", Now));
     }
 }

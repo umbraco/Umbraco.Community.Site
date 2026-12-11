@@ -1,5 +1,4 @@
 using System.Text.Json;
-using FluentAssertions;
 using UmbracoCommunity.BlogAnnouncements.Monitoring;
 using Xunit;
 
@@ -25,13 +24,15 @@ public class SlackHeartbeatAlerterTests
     {
         var root = BuildJson(TimeSpan.FromHours(3));
 
-        root.GetProperty("blocks")[0].GetProperty("text").GetProperty("text").GetString()
-            .Should().Be("Blog announcements have stopped");
+        Assert.Equal(
+            "Blog announcements have stopped",
+            root.GetProperty("blocks")[0].GetProperty("text").GetProperty("text").GetString());
 
         var detail = DetailText(root);
-        detail.Should().Contain("3 hours");
+        Assert.Contains("3 hours", detail);
+
         // The timestamp a responder needs to line up against deploys and logs.
-        detail.Should().Contain("2026-11-18 08:46");
+        Assert.Contains("2026-11-18 08:46", detail);
     }
 
     [Fact]
@@ -41,9 +42,9 @@ public class SlackHeartbeatAlerterTests
         // Without it the alert arrives as "This content can't be displayed".
         var root = BuildJson(TimeSpan.FromHours(3));
 
-        var text = root.GetProperty("text").GetString();
-        text.Should().Contain("Blog announcements have stopped");
-        text.Should().Contain("3 hours");
+        var text = root.GetProperty("text").GetString()!;
+        Assert.Contains("Blog announcements have stopped", text);
+        Assert.Contains("3 hours", text);
     }
 
     [Fact]
@@ -52,9 +53,10 @@ public class SlackHeartbeatAlerterTests
         // Slack's mrkdwn is *single asterisk* for bold; ** renders literally.
         var root = BuildJson(TimeSpan.FromHours(3));
 
-        root.GetProperty("blocks")[1].GetProperty("text").GetProperty("type").GetString()
-            .Should().Be("mrkdwn");
-        DetailText(root).Should().NotContain("**");
+        Assert.Equal(
+            "mrkdwn",
+            root.GetProperty("blocks")[1].GetProperty("text").GetProperty("type").GetString());
+        Assert.DoesNotContain("**", DetailText(root));
     }
 
     [Fact]
@@ -64,8 +66,8 @@ public class SlackHeartbeatAlerterTests
         var root = BuildJson(TimeSpan.FromHours(3));
 
         var header = root.GetProperty("blocks")[0];
-        header.GetProperty("type").GetString().Should().Be("header");
-        header.GetProperty("text").GetProperty("type").GetString().Should().Be("plain_text");
+        Assert.Equal("header", header.GetProperty("type").GetString());
+        Assert.Equal("plain_text", header.GetProperty("text").GetProperty("type").GetString());
     }
 
     [Theory]
@@ -75,6 +77,6 @@ public class SlackHeartbeatAlerterTests
     [InlineData(2880, "2 days")]
     public void BuildBody_DescribesAgeInPlainWords(int minutes, string expected)
     {
-        DetailText(BuildJson(TimeSpan.FromMinutes(minutes))).Should().Contain(expected);
+        Assert.Contains(expected, DetailText(BuildJson(TimeSpan.FromMinutes(minutes))));
     }
 }

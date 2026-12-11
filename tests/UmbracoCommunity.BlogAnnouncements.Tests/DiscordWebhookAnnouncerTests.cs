@@ -1,5 +1,4 @@
 using System.Text.Json;
-using FluentAssertions;
 using UmbracoCommunity.BlogAnnouncements.Delivery;
 using Xunit;
 
@@ -31,16 +30,36 @@ public class DiscordWebhookAnnouncerTests
         var root = BuildJson(Payload());
 
         var embed = root.GetProperty("embeds")[0];
-        embed.GetProperty("title").GetString().Should().Be("Hello World");
-        embed.GetProperty("url").GetString().Should().Be("https://blog.example/hello");
-        embed.GetProperty("description").GetString().Should().Be("An excerpt");
-        embed.GetProperty("image").GetProperty("url").GetString().Should().Be("https://cdn.example/c.png");
-        embed.GetProperty("author").GetProperty("name").GetString().Should().Be("Jane Dev");
-        embed.GetProperty("author").GetProperty("url").GetString().Should().Be("https://profile.example/jane");
-        embed.GetProperty("author").GetProperty("icon_url").GetString().Should().Be("https://cdn.example/a.png");
-        root.GetProperty("username").GetString().Should().Be("Community Blog Posts");
+        Assert.Equal("Hello World", embed.GetProperty("title").GetString());
+        Assert.Equal("https://blog.example/hello", embed.GetProperty("url").GetString());
+        Assert.Equal("An excerpt", embed.GetProperty("description").GetString());
+        Assert.Equal("https://cdn.example/c.png", embed.GetProperty("image").GetProperty("url").GetString());
+        Assert.Equal("Jane Dev", embed.GetProperty("author").GetProperty("name").GetString());
+        Assert.Equal("https://profile.example/jane", embed.GetProperty("author").GetProperty("url").GetString());
+        Assert.Equal("https://cdn.example/a.png", embed.GetProperty("author").GetProperty("icon_url").GetString());
+        Assert.Equal("Community Blog Posts", root.GetProperty("username").GetString());
         // Message identity is constant: no per-message avatar — the webhook's configured avatar shows.
-        root.TryGetProperty("avatar_url", out _).Should().BeFalse();
+        Assert.False(root.TryGetProperty("avatar_url", out _));
+    }
+
+    [Fact]
+    public void BuildBody_SeveralAuthors_UsesTheJoinedNamesAndLeavesOutAMissingProfileLink()
+    {
+        var root = BuildJson(Payload() with { AuthorName = "Bernadet Goey & Dutch Umbraco Alliance", AuthorProfileUrl = null });
+
+        var author = root.GetProperty("embeds")[0].GetProperty("author");
+        Assert.Equal("Bernadet Goey & Dutch Umbraco Alliance", author.GetProperty("name").GetString());
+        Assert.False(author.TryGetProperty("url", out _));
+    }
+
+    [Fact]
+    public void BuildBody_CutsAnAuthorLineLongerThanDiscordAllows()
+    {
+        var root = BuildJson(Payload() with { AuthorName = string.Join(", ", Enumerable.Repeat("Someone Long-Named", 30)) });
+
+        var name = root.GetProperty("embeds")[0].GetProperty("author").GetProperty("name").GetString()!;
+        Assert.Equal(DiscordWebhookAnnouncer.MaxEmbedAuthorNameLength, name.Length);
+        Assert.EndsWith("…", name);
     }
 
     [Fact]
@@ -48,9 +67,9 @@ public class DiscordWebhookAnnouncerTests
     {
         var root = BuildJson(Payload(avatar: null));
 
-        root.GetProperty("username").GetString().Should().Be("Community Blog Posts");
-        root.TryGetProperty("avatar_url", out _).Should().BeFalse();
-        root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _).Should().BeFalse();
+        Assert.Equal("Community Blog Posts", root.GetProperty("username").GetString());
+        Assert.False(root.TryGetProperty("avatar_url", out _));
+        Assert.False(root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _));
     }
 
     [Fact]
@@ -58,28 +77,28 @@ public class DiscordWebhookAnnouncerTests
     {
         var root = BuildJson(Payload());
         var timestamp = root.GetProperty("embeds")[0].GetProperty("timestamp").GetString();
-        DateTimeOffset.Parse(timestamp!).Should().Be(new DateTimeOffset(2026, 6, 11, 11, 45, 0, TimeSpan.Zero));
+        Assert.Equal(new DateTimeOffset(2026, 6, 11, 11, 45, 0, TimeSpan.Zero), DateTimeOffset.Parse(timestamp!));
     }
 
     [Fact]
     public void BuildBody_DropsSvgAvatarFromEmbedAuthorIcon()
     {
         var root = BuildJson(Payload(avatar: "https://cdn.example/avatar.svg"));
-        root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _).Should().BeFalse();
+        Assert.False(root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _));
     }
 
     [Fact]
     public void BuildBody_DropsSvgAvatarEvenWithQueryString()
     {
         var root = BuildJson(Payload(avatar: "https://cdn.example/avatar.svg?token=abc"));
-        root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _).Should().BeFalse();
+        Assert.False(root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _));
     }
 
     [Fact]
     public void BuildBody_OmitsImageWhenNoCover()
     {
         var root = BuildJson(Payload(cover: null));
-        root.GetProperty("embeds")[0].TryGetProperty("image", out _).Should().BeFalse();
+        Assert.False(root.GetProperty("embeds")[0].TryGetProperty("image", out _));
     }
 
     [Fact]
@@ -89,8 +108,7 @@ public class DiscordWebhookAnnouncerTests
             Payload(cover: "/community-blog-images/abc123.png"),
             publicBaseUrl: "https://community.umbraco.com");
 
-        root.GetProperty("embeds")[0].GetProperty("image").GetProperty("url").GetString()
-            .Should().Be("https://community.umbraco.com/community-blog-images/abc123.png");
+        Assert.Equal("https://community.umbraco.com/community-blog-images/abc123.png", root.GetProperty("embeds")[0].GetProperty("image").GetProperty("url").GetString());
     }
 
     [Fact]
@@ -100,21 +118,20 @@ public class DiscordWebhookAnnouncerTests
             Payload(avatar: "/community-blog-images/avatar456.jpg"),
             publicBaseUrl: "https://community.umbraco.com");
 
-        root.GetProperty("embeds")[0].GetProperty("author").GetProperty("icon_url").GetString()
-            .Should().Be("https://community.umbraco.com/community-blog-images/avatar456.jpg");
+        Assert.Equal("https://community.umbraco.com/community-blog-images/avatar456.jpg", root.GetProperty("embeds")[0].GetProperty("author").GetProperty("icon_url").GetString());
     }
 
     [Fact]
     public void BuildBody_DropsRootRelativeCoverWhenNoPublicBaseUrlConfigured()
     {
         var root = BuildJson(Payload(cover: "/community-blog-images/abc123.png"), publicBaseUrl: null);
-        root.GetProperty("embeds")[0].TryGetProperty("image", out _).Should().BeFalse();
+        Assert.False(root.GetProperty("embeds")[0].TryGetProperty("image", out _));
     }
 
     [Fact]
     public void BuildBody_DropsRootRelativeAvatarWhenNoPublicBaseUrlConfigured()
     {
         var root = BuildJson(Payload(avatar: "/community-blog-images/avatar456.jpg"), publicBaseUrl: null);
-        root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _).Should().BeFalse();
+        Assert.False(root.GetProperty("embeds")[0].GetProperty("author").TryGetProperty("icon_url", out _));
     }
 }

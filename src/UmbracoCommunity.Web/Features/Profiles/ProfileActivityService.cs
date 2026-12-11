@@ -29,8 +29,9 @@ public sealed class ProfileActivityService
     private readonly AppCaches _appCaches;
     private readonly IOptionsMonitor<ProfileActivityOptions> _options;
     private readonly ILogger<ProfileActivityService> _logger;
-    private readonly IPackageFirstVersionLookup? _firstVersions;
+    private readonly IPackageVersionLookup? _packageVersions;
     private readonly ICrossPostJudge? _crossPostJudge;
+    private readonly ProfileHistoryFillQueue? _historyQueue;
 
     public ProfileActivityService(
         IProfileSyncClient syncClient,
@@ -40,10 +41,12 @@ public sealed class ProfileActivityService
         AppCaches appCaches,
         IOptionsMonitor<ProfileActivityOptions> options,
         ILogger<ProfileActivityService> logger,
-        IPackageFirstVersionLookup? firstVersions = null,
-        ICrossPostJudge? crossPostJudge = null)
+        IPackageVersionLookup? packageVersions = null,
+        ICrossPostJudge? crossPostJudge = null,
+        ProfileHistoryFillQueue? historyQueue = null)
     {
-        _firstVersions = firstVersions;
+        _historyQueue = historyQueue;
+        _packageVersions = packageVersions;
         _crossPostJudge = crossPostJudge;
         _syncClient = syncClient;
         _activityEntryService = activityEntryService;
@@ -56,7 +59,7 @@ public sealed class ProfileActivityService
 
     public async Task<CommunityProfile> EnrichAsync(CommunityProfile profile, CancellationToken cancellationToken = default)
     {
-        var activity = await GetActivityAsync(profile.Slug, cancellationToken);
+        var activity = await GetActivityAsync(profile.Handle, cancellationToken);
         var identity = ProfileMvp.Apply(profile.Identity, activity?.MvpYears, _mvpDataService.GetAll());
         var enriched = ReferenceEquals(identity, profile.Identity) ? profile : profile with { Identity = identity };
 
@@ -74,11 +77,15 @@ public sealed class ProfileActivityService
                 SamePosts = activity.SamePosts,
                 JudgingProgress = activity.JudgingProgress,
                 Meetups = activity.Meetups,
+                PullRequests = activity.PullRequests,
+                Issues = activity.Issues,
+                Codegarden = activity.Codegarden,
+                PartialGroups = activity.PartialGroups,
             };
-            enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Slug, cancellationToken));
+            enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
 
-        return AddVerifiedActivity(enriched, await GetVerifiedActivityAsync(profile.Slug, cancellationToken), _activityEntryService.ImageUrl);
+        return AddVerifiedActivity(enriched, await GetVerifiedActivityAsync(profile.Handle, cancellationToken), _activityEntryService.ImageUrl);
     }
 
     /// <summary>
@@ -136,6 +143,8 @@ public sealed class ProfileActivityService
             Packages = profile.Packages.Where(p => Keep(p.Url)).ToList(),
             SocialPosts = profile.SocialPosts.Where(p => Keep(p.Url)).ToList(),
             Meetups = profile.Meetups.Where(m => Keep(m.Url)).ToList(),
+            PullRequests = profile.PullRequests.Where(p => Keep(p.Url)).ToList(),
+            Issues = profile.Issues.Where(i => Keep(i.Url)).ToList(),
         };
     }
 
@@ -191,7 +200,10 @@ public sealed class ProfileActivityService
                 .ToList(),
             OtherActivities = profile.OtherActivities
                 .Concat(InSection(PlatformActivityGroups.Other, [])
-                    .Select(e => new ProfileOtherActivity(ProfileActivityEntry.KindLabel(e.Kind), e.Title, e.Url, At(e), e.Description, ProfileActivityEntry.ActivityId(e.Id))))
+                    .Select(e => new ProfileOtherActivity(ProfileActivityEntry.KindLabel(e.Kind), e.Title, e.Url, At(e), e.Description, ProfileActivityEntry.ActivityId(e.Id))
+                    {
+                        IsTalk = e.Kind == ProfileActivityEntry.Talk,
+                    }))
                 .OrderByDescending(a => a.Date)
                 .ToList(),
             ActivityImages = images,
@@ -207,9 +219,27 @@ public sealed class ProfileActivityService
             _ => options.CacheMinutes,
         }));
 
+    /// <summary>The runtime cache key of the activity fetched for the profile with this handle (cleared when an account is deleted).</summary>
+    internal static string CacheKey(string handle) => CacheKeyPrefix + handle.ToLowerInvariant();
+
+    private const string HistoryCacheKeyPrefix = "ProfileActivityHistory:";
+
+    /// <summary>The runtime cache key of the older activity fetched for the profile with this handle (see <see cref="ProfileHistory"/>).</summary>
+    internal static string HistoryCacheKey(string handle) => HistoryCacheKeyPrefix + handle.ToLowerInvariant();
+
+    /// <summary>
+    /// Forgets the activity fetched for the profile with this handle, its older activity included, so the next visit
+    /// fetches it again (after an account is deleted, a link or activity is added, or the member's platform lookups resume).
+    /// </summary>
+    public static void ClearCaches(IAppPolicyCache cache, string handle)
+    {
+        cache.Clear(CacheKey(handle));
+        cache.Clear(HistoryCacheKey(handle));
+    }
+
     private async Task<ProfileActivity?> GetActivityAsync(string handle, CancellationToken cancellationToken)
     {
-        var key = CacheKeyPrefix + handle.ToLowerInvariant();
+        var key = CacheKey(handle);
         if (_appCaches.RuntimeCache.Get(key) is CachedActivity cached)
         {
             if (cached.Activity is not { JudgingProgress: not null } pending)
@@ -254,14 +284,35 @@ public sealed class ProfileActivityService
         var forumStatsTask = GetForumStatsAsync(platformProfile.Id, handle, cancellationToken);
 
         // Each section's newest items, to show; and, to count, everything in the last 12 months (see CountWindowAsync).
-        var windowStart = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-12).AddDays(1);
-        string[] platformGroups = [.. PlatformActivityGroups.FromPlatform, LinkedInGroup];
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var windowStart = today.AddMonths(-12).AddDays(1);
+
+        // The GitHub counts too, over the same window (both dates included).
+        var gitHubStatsTask = GetGitHubStatsAsync(platformProfile.Id, windowStart, today, handle, cancellationToken);
+
+        string[] platformGroups = [.. PlatformActivityGroups.FromPlatform, LinkedInGroup, CodegardenGroup];
         var fetched = await Task.WhenAll(platformGroups.Select(async group =>
         {
-            var newest = await _syncClient.GetActivitiesAsync(platformProfile.Id, group, limit, cancellationToken);
-            var window = await GetWindowAsync(platformProfile.Id, group, newest, limit, windowStart, handle, cancellationToken);
-            return (Group: group, Newest: newest, Window: window);
+            try
+            {
+                var newest = await _syncClient.GetActivitiesAsync(platformProfile.Id, group, limit, cancellationToken);
+                var window = await GetWindowAsync(platformProfile.Id, group, newest, limit, windowStart, handle, cancellationToken);
+                return (Group: group, Newest: newest, Window: window);
+            }
+            catch (Exception ex) when (IsNewerGroup(group) && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+            {
+                // The GitHub and Codegarden groups are newer than the rest: losing them must not lose the profile's other activity.
+                _logger.LogWarning(ex, "Could not load the {Group} activity of {Handle} from the content platform", group, handle);
+                return (Group: group, Newest: (IReadOnlyList<PlatformActivity>)[], Window: (IReadOnlyList<PlatformActivity>)[]);
+            }
         }));
+
+        // A group that gave as many items as asked for may have older ones than the profile holds: the timeline adds
+        // those from the full history (see ProfileHistory).
+        var partialGroups = fetched
+            .Where(g => g.Group != LinkedInGroup && g.Newest.Count >= limit)
+            .Select(g => g.Group)
+            .ToHashSet(StringComparer.Ordinal);
 
         // LinkedIn posts are social posts: their text is the post (they have no title), and they join the social section.
         var groups = fetched.Where(g => g.Group != LinkedInGroup).ToArray();
@@ -277,8 +328,8 @@ public sealed class ProfileActivityService
                 groups[socialIndex].Window.Concat(AsSocial(linkedIn.Window)).ToList());
         }
 
-        IReadOnlyList<PlatformActivity> Newest(string group) => Usable(groups.First(g => g.Group == group).Newest, limit);
-        IReadOnlyList<PlatformActivity> Window(string group) => Usable(groups.First(g => g.Group == group).Window, int.MaxValue);
+        IReadOnlyList<PlatformActivity> Newest(string group) => Usable(group, groups.First(g => g.Group == group).Newest, limit);
+        IReadOnlyList<PlatformActivity> Window(string group) => Usable(group, groups.First(g => g.Group == group).Window, int.MaxValue);
 
         // What the profile holds: everything from the last 12 months, plus the newest few of a quiet section, which may
         // be older (so a profile with little recent activity still has something to show).
@@ -286,10 +337,11 @@ public sealed class ProfileActivityService
             Newest(group).Concat(Window(group)).DistinctBy(a => a.Id).OrderByDescending(a => a.OccurredAt).ToList();
 
         var forumStats = await forumStatsTask;
-        var firstReleases = await FindFirstReleasesAsync(Held(PlatformActivityGroups.Packages), cancellationToken);
+        var gitHubStats = await gitHubStatsTask;
+        var releaseKinds = await FindReleaseKindsAsync(Held(PlatformActivityGroups.Packages), cancellationToken);
 
-        var shown = BuildActivity(platformProfile, Held, firstReleases);
-        var counted = BuildActivity(platformProfile, Window, firstReleases);
+        var shown = BuildActivity(platformProfile, Held, releaseKinds);
+        var counted = BuildActivity(platformProfile, Window, releaseKinds);
         var activityCounts = new Dictionary<string, int>
         {
             [PlatformActivityGroups.Blog] = counted.BlogPosts.Count,
@@ -300,8 +352,18 @@ public sealed class ProfileActivityService
             // which would drop answers from the first weeks of the rolling window.
             [PlatformActivityGroups.Forum] = counted.ForumPosts.Count(p => !p.IsSolution),
             [ProfileActivityGraph.SolvedKey] = counted.ForumPosts.Count(p => p.IsSolution),
-            [PlatformActivityGroups.Meetups] = counted.Meetups.Count,
+            // Codegardens attended are events, so they count with the meet-ups.
+            [PlatformActivityGroups.Meetups] = counted.Meetups.Count + counted.Codegarden.Count,
+            // The platform's exact GitHub counts when it has them (no cap), else what was listed in the window.
+            [PlatformActivityGroups.PullRequests] = gitHubStats?.PullRequestsMerged ?? counted.PullRequests.Count,
+            [PlatformActivityGroups.Issues] = gitHubStats?.IssuesOpened ?? counted.Issues.Count,
         };
+        if (gitHubStats != null)
+        {
+            // Issue comments and reviews are only ever counted, never listed.
+            activityCounts[ProfileActivityGraph.IssueCommentsKey] = gitHubStats.IssueComments;
+            activityCounts[ProfileActivityGraph.ReviewsKey] = gitHubStats.Reviews;
+        }
 
         var activity = shown with
         {
@@ -309,8 +371,143 @@ public sealed class ProfileActivityService
             ActivityCounts = activityCounts,
             SocialToJudge = shown.SocialPosts.Concat(counted.SocialPosts).DistinctBy(p => p.ActivityId ?? p.Url).ToList(),
             CountedSocialPosts = counted.SocialPosts,
+            PartialGroups = partialGroups,
         };
         return await ApplyJudgmentAsync(activity, cancellationToken);
+    }
+
+    /// <summary>
+    /// The profile's full activity (see <see cref="ProfileHistory"/>): <paramref name="profile"/> as <see cref="EnrichAsync"/>
+    /// returns it, choices not applied, with its older activity added when that is cached. Never fetches it here: when it
+    /// isn't cached, or is stale, a fill is queued (unless <paramref name="mayFill"/> is false, e.g. for a bot) and the
+    /// profile is returned with what it has (a stale copy is still used). Rejected sources are left out on every call.
+    /// </summary>
+    public async Task<ProfileFullActivity> GetFullActivityAsync(CommunityProfile profile, bool mayFill = true, CancellationToken cancellationToken = default)
+    {
+        var groups = ProfileHistory.GroupsToFill(profile);
+        if (groups.Count == 0)
+        {
+            return new ProfileFullActivity(profile, false);
+        }
+
+        var snapshot = _appCaches.RuntimeCache.Get(HistoryCacheKey(profile.Handle)) as ProfileHistorySnapshot;
+        var needsFill = snapshot == null || snapshot.FreshUntil <= DateTimeOffset.UtcNow || !groups.IsSubsetOf(snapshot.Groups);
+        if (needsFill && mayFill && _historyQueue != null)
+        {
+            _ = _historyQueue.Enqueue(profile.Handle, groups);
+        }
+
+        if (snapshot == null)
+        {
+            return new ProfileFullActivity(profile, _historyQueue?.IsPending(profile.Handle) == true);
+        }
+
+        var merged = WithoutRejectedSources(ProfileHistory.Merge(profile, snapshot), await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
+        return new ProfileFullActivity(merged, false);
+    }
+
+    /// <summary>
+    /// <see cref="GetFullActivityAsync"/>, but when the older activity isn't cached yet, waits up to <paramref name="wait"/>
+    /// for the queued fill (the member's own account page; the fill still goes through the queue and its limits).
+    /// </summary>
+    public async Task<ProfileFullActivity> WaitForFullActivityAsync(CommunityProfile profile, TimeSpan wait, CancellationToken cancellationToken = default)
+    {
+        var full = await GetFullActivityAsync(profile, cancellationToken: cancellationToken);
+        if (!full.IsFilling || _historyQueue == null)
+        {
+            return full;
+        }
+
+        var fill = _historyQueue.Enqueue(profile.Handle, ProfileHistory.GroupsToFill(profile));
+        await Task.WhenAny(fill, Task.Delay(wait, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        return await GetFullActivityAsync(profile, mayFill: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Fetches the activity of <paramref name="handle"/> in <paramref name="groups"/> that is older than the profile's
+    /// 12-month window (overlapping it by <see cref="ProfileHistory.WindowOverlapDays"/>), following the platform's cursor
+    /// to the end, <see cref="ProfileHistory.PageLimit"/> items a request with <see cref="ProfileHistory.DelayBetweenRequests"/>
+    /// between them, and caches it (see <see cref="ProfileHistory"/>). Called by <see cref="ProfileHistoryFillService"/>
+    /// only. A fill that fails or runs out of time part-way keeps what it fetched, briefly; a stale copy that held more is
+    /// kept instead.
+    /// </summary>
+    public async Task FillHistoryAsync(string handle, IReadOnlySet<string> groups, CancellationToken cancellationToken)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ProfileHistory.FillTimeout);
+        var token = timeout.Token;
+
+        var to = DateOnly.FromDateTime(DateTime.UtcNow).AddMonths(-12).AddDays(1 + ProfileHistory.WindowOverlapDays);
+        var fetched = groups.ToDictionary(g => g, _ => new List<PlatformActivity>(), StringComparer.Ordinal);
+        var requests = 0;
+        var complete = true;
+        PlatformProfile? platformProfile = null;
+        try
+        {
+            platformProfile = await _syncClient.FindProfileAsync(handle, token);
+            foreach (var group in platformProfile != null ? ProfileHistory.FillableGroups.Where(groups.Contains) : [])
+            {
+                string? cursor = null;
+                while (true)
+                {
+                    if (requests > 0)
+                    {
+                        await Task.Delay(ProfileHistory.DelayBetweenRequests, token);
+                    }
+
+                    var page = await _syncClient.GetActivitiesPageAsync(platformProfile!.Id, group, to, ProfileHistory.PageLimit, cursor, token);
+                    requests++;
+                    fetched[group].AddRange(page.Items);
+
+                    // A cursor that doesn't move on would never end.
+                    if (!page.HasMore || page.Items.Count == 0 || string.IsNullOrEmpty(page.NextCursor) || page.NextCursor == cursor)
+                    {
+                        break;
+                    }
+
+                    cursor = page.NextCursor;
+                }
+            }
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not fetch all older activity of {Handle} from the content platform; using what was fetched", handle);
+            complete = false;
+        }
+
+        IReadOnlyList<PlatformActivity> Items(string group) =>
+            fetched.TryGetValue(group, out var items) ? Usable(group, items.DistinctBy(a => a.Id).ToList(), int.MaxValue) : [];
+
+        var releaseKinds = groups.Contains(PlatformActivityGroups.Packages)
+            ? await FindReleaseKindsAsync(Items(PlatformActivityGroups.Packages), cancellationToken)
+            : new ReleaseKinds([], []);
+        var built = BuildActivity(platformProfile ?? new PlatformProfile(string.Empty, []), Items, releaseKinds);
+        var freshFor = complete ? ProfileHistory.FreshFor : TimeSpan.FromMinutes(Math.Max(1, _options.CurrentValue.FailureCacheMinutes));
+        var snapshot = new ProfileHistorySnapshot(groups, DateTimeOffset.UtcNow + freshFor, complete)
+        {
+            BlogPosts = built.BlogPosts,
+            Videos = built.Videos,
+            ForumPosts = built.ForumPosts,
+            Packages = built.Packages,
+            Meetups = built.Meetups,
+            Codegarden = built.Codegarden,
+            PullRequests = built.PullRequests,
+            Issues = built.Issues,
+        };
+
+        var key = HistoryCacheKey(handle);
+        if (!complete && _appCaches.RuntimeCache.Get(key) is ProfileHistorySnapshot previous && previous.Count > snapshot.Count && groups.IsSubsetOf(previous.Groups))
+        {
+            // The stale copy has more than this cut-off fill: keep using it, and try again soon.
+            snapshot = previous with { FreshUntil = snapshot.FreshUntil };
+        }
+
+        _appCaches.RuntimeCache.Insert(key, () => snapshot, ProfileHistory.KeptFor);
+        _logger.LogInformation(
+            "Fetched a member's older activity: {Requests} requests, {Items} items, {Groups} groups in {Milliseconds} ms (complete: {Complete})",
+            requests, snapshot.Count, groups.Count, started.ElapsedMilliseconds, complete);
     }
 
     /// <summary>
@@ -367,6 +564,13 @@ public sealed class ProfileActivityService
     /// </summary>
     private const string LinkedInGroup = "linkedin";
 
+    /// <summary>
+    /// The platform's group for the Codegarden conferences the member attended, in person or online: at most one item per
+    /// year, without a link. They are events, shown in the Events section (<see cref="PlatformActivityGroups.Meetups"/>)
+    /// with the meet-ups, so the group is not a section of its own in <see cref="PlatformActivityGroups.FromPlatform"/>.
+    /// </summary>
+    internal const string CodegardenGroup = "codegarden";
+
     /// <summary>The most items counted per section; a member with more is counted as having this many.</summary>
     private const int MaxCountedPerSection = 500;
 
@@ -402,15 +606,20 @@ public sealed class ProfileActivityService
         }
     }
 
-    private static IReadOnlyList<PlatformActivity> Usable(IReadOnlyList<PlatformActivity> items, int limit) =>
+    /// <summary>
+    /// The items that can be shown: with a title, and a web address to link to. Codegarden items have no address, so
+    /// for them none is needed (but one they do have must still be a web address).
+    /// </summary>
+    private static IReadOnlyList<PlatformActivity> Usable(string group, IReadOnlyList<PlatformActivity> items, int limit) =>
         items
-            .Where(a => !string.IsNullOrWhiteSpace(a.Title) && IsWebUrl(a.Url))
+            .Where(a => !string.IsNullOrWhiteSpace(a.Title)
+                && (IsWebUrl(a.Url) || (group == CodegardenGroup && a.Url == null)))
             .OrderByDescending(a => a.OccurredAt)
             .Take(limit)
             .ToList();
 
     private static ProfileActivity BuildActivity(
-        PlatformProfile platformProfile, Func<string, IReadOnlyList<PlatformActivity>> items, HashSet<string> firstReleases) =>
+        PlatformProfile platformProfile, Func<string, IReadOnlyList<PlatformActivity>> items, ReleaseKinds releaseKinds) =>
         new(
             MvpYears: platformProfile.MvpYears,
             BlogPosts: items(PlatformActivityGroups.Blog)
@@ -424,21 +633,84 @@ public sealed class ProfileActivityService
                 .ToList(),
             Packages: items(PlatformActivityGroups.Packages)
                 .DistinctBy(a => a.Url)
-                .Select(a => new ProfilePackage(a.Title!, a.Url!, [], Truncate(a.Summary), a.Id, a.OccurredAt, firstReleases.Contains(a.Id)))
+                .Select(a => new ProfilePackage(
+                    a.Title!, a.Url!, [], Truncate(a.Summary), a.Id, a.OccurredAt,
+                    IsNew: releaseKinds.First.Contains(a.Id),
+                    IsMajor: releaseKinds.Major.Contains(a.Id)))
                 .ToList(),
             SocialPosts: items(PlatformActivityGroups.Social)
                 .Select(a => new ProfileSocialPost(a.Platform ?? "Social", a.Url!, Truncate(a.Title)!, a.OccurredAt, a.Id))
                 .ToList(),
             // An RSVP, an attendance, hosting and speaking at the same event are one item, shown as the most
-            // notable of them (speaking, then hosting, then signing up). Items without a link can't be matched.
+            // notable of them (speaking, then hosting, then signing up), which still knows every role the member had
+            // there (so hosting an event they also spoke at counts as hosting). Items without a link can't be matched.
             Meetups: items(PlatformActivityGroups.Meetups)
                 .GroupBy(a => a.Url)
                 .SelectMany(g => g.Key == null
-                    ? g.AsEnumerable()
-                    : new[] { g.OrderByDescending(a => MeetupRank(a.Type)).ThenByDescending(a => a.OccurredAt).First() })
-                .OrderByDescending(a => a.OccurredAt)
-                .Select(a => new ProfileMeetup(MeetupAction(a.Type), a.Title!, null, a.OccurredAt, a.Url, a.Id))
-                .ToList());
+                    ? g.Select(a => (Shown: a, Roles: (IReadOnlyList<PlatformActivity>)[a]))
+                    : [(g.OrderByDescending(a => MeetupRank(a.Type)).ThenByDescending(a => a.OccurredAt).First(), g.ToList())])
+                .OrderByDescending(m => m.Shown.OccurredAt)
+                .Select(m => new ProfileMeetup(MeetupAction(m.Shown.Type), m.Shown.Title!, null, m.Shown.OccurredAt, m.Shown.Url, m.Shown.Id)
+                {
+                    Spoke = m.Roles.Any(a => MeetupRank(a.Type) == MeetupSpoke),
+                    Hosted = m.Roles.Any(a => MeetupRank(a.Type) == MeetupHosted),
+                })
+                .ToList())
+        {
+            PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),
+            Issues = GitHubItems(items(PlatformActivityGroups.Issues)),
+            Codegarden = CodegardenItems(items(CodegardenGroup)),
+        };
+
+    /// <summary>The groups added to the platform after the others, whose failing must not lose the rest of the activity.</summary>
+    private static bool IsNewerGroup(string group) =>
+        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues or CodegardenGroup;
+
+    /// <summary>
+    /// The Codegardens attended, newest first. The platform sends at most one per event; should it send two (in person
+    /// and online), the one in person is kept.
+    /// </summary>
+    private static IReadOnlyList<ProfileCodegarden> CodegardenItems(IReadOnlyList<PlatformActivity> items) =>
+        items
+            .GroupBy(a => a.Title!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(a => CodegardenAttendance(a) == InPerson).ThenByDescending(a => a.OccurredAt).First())
+            .OrderByDescending(a => a.OccurredAt)
+            .Select(a => new ProfileCodegarden(a.Title!.Trim(), CodegardenAttendance(a), a.OccurredAt, a.Id))
+            .ToList();
+
+    private const string InPerson = "In person";
+
+    /// <summary>
+    /// How the member took part in a Codegarden: from the type (<c>event:attended:in_person</c> or
+    /// <c>event:attended:online</c>), else the platform's own summary.
+    /// </summary>
+    internal static string? CodegardenAttendance(PlatformActivity activity) =>
+        activity.Type.EndsWith(":in_person", StringComparison.OrdinalIgnoreCase) ? InPerson
+        : activity.Type.EndsWith(":online", StringComparison.OrdinalIgnoreCase) ? "Online"
+        : string.IsNullOrWhiteSpace(activity.Summary) ? null
+        : activity.Summary.Trim();
+
+    private static IReadOnlyList<ProfileGitHubItem> GitHubItems(IReadOnlyList<PlatformActivity> items) =>
+        items
+            .DistinctBy(a => a.Url)
+            .Select(a => new ProfileGitHubItem(a.Title!, a.Url!, GitHubRepository(a.Url), a.OccurredAt, a.Id))
+            .ToList();
+
+    /// <summary>
+    /// The repository a GitHub pull request or issue address belongs to, as <c>owner/name</c>
+    /// (<c>https://github.com/umbraco/Umbraco-CMS/pull/123</c> → <c>umbraco/Umbraco-CMS</c>); null for any other address.
+    /// </summary>
+    internal static string? GitHubRepository(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return segments.Length >= 2 ? $"{segments[0]}/{segments[1]}" : null;
+    }
 
     /// <summary>The most packages asked NuGet about for one profile (the newest releases first), and how many at once.</summary>
     private const int MaxPackagesLookedUp = 40;
@@ -446,16 +718,18 @@ public sealed class ProfileActivityService
     private const int MaxConcurrentLookups = 4;
 
     /// <summary>
-    /// The ids of the release activities that are a package's very first release: the version released is the first
-    /// version NuGet lists for the package. A package NuGet can't be asked about, or that can't be reached, is
-    /// treated as a routine release.
+    /// The ids of the release activities that are a package's very first release (the version released is the first
+    /// version NuGet lists for the package) and of those that are a major release (see
+    /// <see cref="PackageReleases.IsMajorRelease"/>, against the versions NuGet lists). The content platform sends only
+    /// the version of each release, not the one before it, so NuGet's list is what tells them apart. A package NuGet
+    /// can't be asked about, or that can't be reached, is treated as a routine release.
     /// </summary>
-    private async Task<HashSet<string>> FindFirstReleasesAsync(IReadOnlyList<PlatformActivity> releases, CancellationToken cancellationToken)
+    private async Task<ReleaseKinds> FindReleaseKindsAsync(IReadOnlyList<PlatformActivity> releases, CancellationToken cancellationToken)
     {
-        var firstReleases = new HashSet<string>(StringComparer.Ordinal);
-        if (_firstVersions == null)
+        var kinds = new ReleaseKinds(new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+        if (_packageVersions == null)
         {
-            return firstReleases;
+            return kinds;
         }
 
         var byPackage = releases
@@ -464,12 +738,12 @@ public sealed class ProfileActivityService
             .Take(MaxPackagesLookedUp)
             .ToList();
         using var gate = new SemaphoreSlim(MaxConcurrentLookups);
-        var firstVersions = await Task.WhenAll(byPackage.Select(async g =>
+        var versionLists = await Task.WhenAll(byPackage.Select(async g =>
         {
             await gate.WaitAsync(cancellationToken);
             try
             {
-                return (Releases: g, First: await _firstVersions.GetFirstVersionAsync(g.Key, cancellationToken));
+                return (Releases: g, Versions: await _packageVersions.GetVersionsAsync(g.Key, cancellationToken));
             }
             finally
             {
@@ -477,16 +751,32 @@ public sealed class ProfileActivityService
             }
         }));
 
-        foreach (var (group, first) in firstVersions)
+        foreach (var (group, versions) in versionLists)
         {
-            foreach (var release in group.Where(r => PackageReleases.SameVersion(PackageReleases.VersionOf(r.Url), first)))
+            if (versions is not { Count: > 0 })
             {
-                firstReleases.Add(release.Id);
+                continue;
+            }
+
+            foreach (var release in group)
+            {
+                var version = PackageReleases.VersionOf(release.Url);
+                if (PackageReleases.SameVersion(version, versions[0]))
+                {
+                    kinds.First.Add(release.Id);
+                }
+                else if (PackageReleases.IsMajorRelease(version, versions))
+                {
+                    kinds.Major.Add(release.Id);
+                }
             }
         }
 
-        return firstReleases;
+        return kinds;
     }
+
+    /// <summary>The ids of the releases that are a package's first, and of those that are a major release.</summary>
+    private sealed record ReleaseKinds(HashSet<string> First, HashSet<string> Major);
 
     /// <summary>The months the forum counts cover; matches the 12-month activity graph.</summary>
     private const int ForumStatsMonths = 12;
@@ -500,6 +790,20 @@ public sealed class ProfileActivityService
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Could not load the forum counts of {Handle} from the content platform", handle);
+            return null;
+        }
+    }
+
+    private async Task<PlatformGitHubStats?> GetGitHubStatsAsync(
+        string platformProfileId, DateOnly from, DateOnly to, string handle, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _syncClient.GetGitHubStatsAsync(platformProfileId, from, to, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not load the GitHub counts of {Handle} from the content platform", handle);
             return null;
         }
     }
@@ -552,6 +856,15 @@ public sealed class ProfileActivityService
         IReadOnlyList<ProfileMeetup> Meetups)
     {
         public PlatformForumStats? ForumStats { get; init; }
+
+        public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
+
+        public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
+
+        public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+
+        /// <summary>See <see cref="CommunityProfile.PartialGroups"/>.</summary>
+        public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();
 
         public IReadOnlyDictionary<string, int>? ActivityCounts { get; init; }
 

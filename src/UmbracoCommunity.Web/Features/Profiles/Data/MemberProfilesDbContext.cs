@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
+using UmbracoCommunity.Web.Features.Profiles.Slugs;
+using UmbracoCommunity.Web.Features.SeasonCards.Data;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Data;
 
@@ -17,6 +19,9 @@ public class MemberProfilesDbContext : DbContext
     public DbSet<MemberActivityEntryEntity> MemberActivityEntries { get; set; } = null!;
     public DbSet<ProfileTimelinePreviewEntity> ProfileTimelinePreviews { get; set; } = null!;
     public DbSet<SocialPostJudgmentEntity> SocialPostJudgments { get; set; } = null!;
+    public DbSet<DeletedAccountEntity> DeletedAccounts { get; set; } = null!;
+    public DbSet<ProfileFeedItemEntity> ProfileFeedItems { get; set; } = null!;
+    public DbSet<SeasonCardEntity> SeasonCards { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -26,6 +31,7 @@ public class MemberProfilesDbContext : DbContext
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Slug).IsRequired().HasMaxLength(ProfileSlug.ColumnLength);
             entity.Property(e => e.DisplayName).IsRequired().HasMaxLength(200);
             entity.Property(e => e.DisplayNameOverride).HasMaxLength(200);
             entity.Property(e => e.Headline).HasMaxLength(200);
@@ -33,9 +39,11 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.GitHubBio).HasMaxLength(1000);
             entity.Property(e => e.GitHubCompany).HasMaxLength(200);
             entity.Property(e => e.PlatformProfileId).HasMaxLength(100);
+            entity.Property(e => e.PrivacyPolicyVersion).HasMaxLength(50);
 
             entity.HasIndex(e => e.MemberKey).IsUnique();
             entity.HasIndex(e => e.GitHubHandle);
+            entity.HasIndex(e => e.Slug);
 
             entity.HasMany(e => e.Feeds)
                 .WithOne(f => f.MemberProfile!)
@@ -47,6 +55,7 @@ public class MemberProfilesDbContext : DbContext
                 .HasForeignKey(p => p.MemberProfileId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
+
 
         modelBuilder.Entity<MemberPinnedItemEntity>(entity =>
         {
@@ -107,6 +116,51 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.PairKey).IsRequired().HasMaxLength(SocialPostJudgmentEntity.MaxPairKeyLength);
 
             entity.HasIndex(e => e.PairKey).IsUnique();
+        });
+
+        modelBuilder.Entity<DeletedAccountEntity>(entity =>
+        {
+            entity.ToTable("DeletedAccounts");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(DeletedAccountEntity.MaxGitHubHandleLength);
+            entity.Property(e => e.PlatformProfileId).HasMaxLength(DeletedAccountEntity.MaxPlatformProfileIdLength);
+
+            entity.HasIndex(e => e.GitHubHandle);
+        });
+
+        modelBuilder.Entity<ProfileFeedItemEntity>(entity =>
+        {
+            entity.ToTable("ProfileFeedItems");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.ActivityId).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxActivityIdLength);
+            entity.Property(e => e.Group).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxGroupLength);
+            entity.Property(e => e.IconKey).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxIconKeyLength);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(ProfileFeedItemEntity.MaxTitleLength);
+            entity.Property(e => e.Url).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+            entity.Property(e => e.Meta).HasMaxLength(ProfileFeedItemEntity.MaxMetaLength);
+            entity.Property(e => e.ImageUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+
+            entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
+            entity.HasIndex(e => new { e.DateUtc, e.Id });
+            entity.HasIndex(e => new { e.MemberKey, e.Group, e.DateUtc });
+        });
+
+        modelBuilder.Entity<SeasonCardEntity>(entity =>
+        {
+            entity.ToTable("SeasonCards");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.AnimalName).IsRequired().HasMaxLength(SeasonCardEntity.MaxAnimalNameLength);
+            entity.Property(e => e.Reason).IsRequired().HasMaxLength(SeasonCardEntity.MaxReasonLength);
+            entity.Property(e => e.Svg).IsRequired();
+            entity.Property(e => e.Story).HasMaxLength(SeasonCardEntity.MaxStoryLength);
+            entity.Property(e => e.ShareId).IsRequired().HasMaxLength(SeasonCardEntity.MaxShareIdLength);
+
+            // Each place (1, 2, 3) once per member and season, also when two requests save at the same moment.
+            entity.HasIndex(e => new { e.MemberKey, e.SeasonYear, e.Number }).IsUnique();
+            entity.HasIndex(e => e.ShareId).IsUnique();
         });
 
         modelBuilder.Entity<MemberFeedEntity>(entity =>

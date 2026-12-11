@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -11,6 +10,7 @@ using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
 using UmbracoCommunity.Web.Tests.Features.Profiles;
 using UmbracoCommunity.Web.ViewModelBuilders.Components;
@@ -21,7 +21,7 @@ namespace UmbracoCommunity.Web.Tests.ViewModelBuilders.Components;
 public class MenuViewModelBuilderTests : IDisposable
 {
     private const string Handle = "octocat";
-    private const string GitHubAvatarUrl = "https://github.com/octocat.png";
+    private const string GitHubAvatarUrl = "https://github.com/octocat.png?size=128";
     private const string UploadedAvatarUrl = "/media/abc123/octocat.png";
 
     private readonly MemberProfilesTestDatabase _database = new();
@@ -77,6 +77,8 @@ public class MenuViewModelBuilderTests : IDisposable
             memberManager,
             store,
             new ProfileAvatarUrlResolver(contentQuery.Object, urlProvider.Object, Mock.Of<Umbraco.Cms.Core.Media.IImageUrlGenerator>()),
+            // Only used by Build (the Umbraco Wrapped link, see SeasonCardInvitationsTests), which these tests don't call.
+            new SeasonCardInvitations(null!, null!, null!, null!, null!, NullLogger<SeasonCardInvitations>.Instance),
             NullLogger<MenuViewModelBuilder>.Instance);
     }
 
@@ -91,8 +93,8 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.IsSignedIn.Should().BeTrue();
-        viewModel.MemberAvatarUrl.Should().Be(UploadedAvatarUrl);
+        Assert.True(viewModel.IsSignedIn);
+        Assert.Equal(UploadedAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -105,7 +107,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -117,7 +119,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
     }
 
     [Fact]
@@ -132,9 +134,9 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.IsSignedIn.Should().BeTrue();
-        viewModel.MemberAvatarUrl.Should().Be(GitHubAvatarUrl);
-        viewModel.MemberDisplayName.Should().Be(Handle);
+        Assert.True(viewModel.IsSignedIn);
+        Assert.Equal(GitHubAvatarUrl, viewModel.MemberAvatarUrl);
+        Assert.Equal(Handle, viewModel.MemberDisplayName);
     }
 
     [Fact]
@@ -148,7 +150,7 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
-        viewModel.MemberDisplayName.Should().Be("Octo");
+        Assert.Equal("Octo", viewModel.MemberDisplayName);
     }
 
     [Fact]
@@ -162,7 +164,7 @@ public class MenuViewModelBuilderTests : IDisposable
         await builder.PopulateMemberAsync(viewModel, signInEnabled: true);
 
         // The test principal has no given-name claim, so the handle is the sign-in name.
-        viewModel.MemberDisplayName.Should().Be(Handle);
+        Assert.Equal(Handle, viewModel.MemberDisplayName);
     }
 
     [Theory]
@@ -178,10 +180,17 @@ public class MenuViewModelBuilderTests : IDisposable
 
         await builder.PopulateMemberAsync(viewModel, signInEnabled);
 
-        viewModel.IsSignedIn.Should().BeFalse();
-        viewModel.MemberAvatarUrl.Should().BeNull();
+        Assert.False(viewModel.IsSignedIn);
+        Assert.Null(viewModel.MemberAvatarUrl);
         memberManager.Verify(m => m.GetCurrentMemberAsync(), Times.Never);
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Never);
         factory.Verify(f => f.CreateDbContext(), Times.Never);
     }
+
+    [Theory]
+    [InlineData(false, null, "Octo — account")]
+    [InlineData(true, "/account/#season-card", "Octo — account, new: Umbraco Wrapped")]
+    [InlineData(false, "/account/#season-card", "Octo — account")]
+    public void The_avatar_label_says_when_there_is_something_new(bool hasNew, string? wrappedUrl, string expected) =>
+        Assert.Equal(expected, new MenuViewModel { MemberDisplayName = "Octo", HasNewWrapped = hasNew, WrappedUrl = wrappedUrl }.MemberAccountLabel);
 }

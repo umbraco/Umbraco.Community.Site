@@ -47,14 +47,24 @@ export class SessionizeSpeakerDialogElement extends DcDialogBaseElement {
     return icons[linkType] || iconLink;
   }
 
+  // Compare the host itself, not a substring of the URL, so e.g. "fox.com" or
+  // "evil.example/?x.com" isn't taken for an X profile.
+  #isTwitterHost(url: string): boolean {
+    let host: string;
+    try {
+      host = new URL(url).hostname.toLowerCase();
+    } catch {
+      return false;
+    }
+    return ["twitter.com", "x.com"].some(domain => host === domain || host.endsWith(`.${domain}`));
+  }
+
   #getLinkDisplayText(linkType: string, url: string, title: string): string {
     // Extract Twitter/X handle from URL
     const lowerTitle = title.toLowerCase();
-    const lowerUrl = url.toLowerCase();
     const isTwitterLink = lowerTitle.includes("twitter") ||
                           lowerTitle.includes("x (") ||
-                          lowerUrl.includes("twitter.com") ||
-                          lowerUrl.includes("x.com");
+                          this.#isTwitterHost(url);
 
     if (isTwitterLink) {
       try {

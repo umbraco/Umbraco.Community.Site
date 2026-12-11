@@ -4,48 +4,52 @@ using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.Members;
+using UmbracoCommunity.Web.Services;
 
 namespace UmbracoCommunity.Web.Features.Profiles.Controllers;
 
 /// <summary>
 /// Lets the signed-in member add activity to their own profile by hand, edit it and withdraw it again (see
 /// <see cref="ProfileActivityEntry"/>). An entry shows on the profile as soon as it is added; a moderator can remove it
-/// afterwards. Always scoped to the member <see cref="ProfileEditSubjectResolver"/> resolves (the signed-in member, or the member a
-/// profile admin edits), never trusting an id from the caller, and only for members who are
+/// afterwards. Always scoped to the current member, never trusting an id from the caller, and only for members who are
 /// offered it (see <see cref="ProfileAccessService.CanAddActivityAsync"/>). Every POST, PUT and DELETE must carry the
 /// antiforgery request token from <c>api/antiforgery/token</c> in the <c>RequestVerificationToken</c> header. An entry is
 /// added and edited as <c>multipart/form-data</c> (see <see cref="AddActivityEntryForm"/>) so it can carry a picture.
 /// </summary>
 [ApiController]
 [AutoValidateAntiforgeryToken]
-[ProfileEditAudit]
+[RequireMemberArea]
 [Route("api/profile/activity")]
 public class ProfileActivityEntryApiController : ControllerBase
 {
     private const string NotOfferedError = "Adding activity to your profile isn't available to you yet.";
     private const string NoProfileError = "Finish setting up your profile first.";
 
-    private readonly ProfileEditSubjectResolver _subjects;
+    private readonly IMemberManager _memberManager;
     private readonly MemberProfileStore _profileStore;
     private readonly ProfileAccessService _profileAccessService;
     private readonly ProfileActivityEntryService _activityEntryService;
     private readonly ProfileActivityImageStore _imageStore;
     private readonly ProfileActivityLinkLookupService _linkLookupService;
+    private readonly IMediaImageResizer _imageResizer;
 
     public ProfileActivityEntryApiController(
-        ProfileEditSubjectResolver subjects,
+        IMemberManager memberManager,
         MemberProfileStore profileStore,
         ProfileAccessService profileAccessService,
         ProfileActivityEntryService activityEntryService,
         ProfileActivityImageStore imageStore,
-        ProfileActivityLinkLookupService linkLookupService)
+        ProfileActivityLinkLookupService linkLookupService,
+        IMediaImageResizer imageResizer)
     {
         _linkLookupService = linkLookupService;
-        _subjects = subjects;
+        _memberManager = memberManager;
         _profileStore = profileStore;
         _profileAccessService = profileAccessService;
         _activityEntryService = activityEntryService;
         _imageStore = imageStore;
+        _imageResizer = imageResizer;
     }
 
     /// <summary>The member's entries that are shown, (legacy) waiting or removed by a moderator, newest first.</summary>
@@ -111,7 +115,8 @@ public class ProfileActivityEntryApiController : ControllerBase
             return failure!;
         }
 
-        return Ok(await _linkLookupService.LookUpAsync(profile.MemberKey, request?.Url, cancellationToken));
+        var details = await _linkLookupService.LookUpAsync(profile.MemberKey, request?.Url, cancellationToken);
+        return Ok(details.ImageUrl == null ? details : details with { ImageUrl = Picture(details.ImageUrl) });
     }
 
     /// <summary>
@@ -171,18 +176,18 @@ public class ProfileActivityEntryApiController : ControllerBase
 
     private async Task<(MemberProfileEntity? Profile, IActionResult? Failure)> ResolveProfileAsync(CancellationToken cancellationToken = default)
     {
-        var resolved = await _subjects.ResolveForApiAsync(Request, cancellationToken);
-        if (resolved.Subject is not { } subject)
+        var member = await _memberManager.GetCurrentMemberAsync();
+        if (member == null)
         {
-            return (null, resolved.FailureResult()!);
+            return (null, Unauthorized());
         }
 
-        if (!await _profileAccessService.CanAddActivityAsync(subject))
+        if (!await _profileAccessService.CanAddActivityAsync())
         {
             return (null, StatusCode(StatusCodes.Status403Forbidden, new { error = NotOfferedError }));
         }
 
-        var profile = await _profileStore.GetByMemberKeyAsync(subject.MemberKey, cancellationToken);
+        var profile = await _profileStore.GetByMemberKeyAsync(member.Key, cancellationToken);
         return profile?.OnboardingStatus == OnboardingStatus.Completed
             ? (profile, null)
             : (null, BadRequest(new { error = NoProfileError }));
@@ -230,6 +235,12 @@ public class ProfileActivityEntryApiController : ControllerBase
             entry.Description,
             entry.State.ToString(),
             entry.RejectionReason,
-            _activityEntryService.ImageUrl(entry),
-            pageImageUrl);
+            Picture(_activityEntryService.ImageUrl(entry)),
+            Picture(pageImageUrl));
+
+    /// <summary>
+    /// A picture as the editor shows it, on a timeline card or as a small preview: resized, while the stored copy stays
+    /// as it is. The client never sends these addresses back.
+    /// </summary>
+    private string? Picture(string? url) => _imageResizer.Resize(url, ProfileImageSizes.TimelineCardWidth);
 }

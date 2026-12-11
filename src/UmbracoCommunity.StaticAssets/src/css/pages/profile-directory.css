@@ -1,0 +1,222 @@
+@import "../base/media-queries.css";
+
+/* The profile directory (CommunityDirectoryPage.cshtml): a search form and a grid of white profile cards. */
+
+.profile-directory {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: var(--unit-md) var(--unit);
+
+  @media (--md) {
+    padding: var(--unit-lg) var(--unit) var(--unit-xl);
+  }
+}
+
+.profile-directory__header {
+  text-align: center;
+  margin-bottom: var(--unit-md);
+}
+
+.profile-directory__title {
+  margin: 0 0 var(--unit-xs);
+  font-size: var(--font-size-h1);
+  line-height: 1.1;
+  color: var(--color-blue);
+}
+
+.profile-directory__subtitle {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--color-dark);
+}
+
+.profile-directory__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--unit-sm);
+  max-width: 640px;
+  margin: 0 auto var(--unit-md);
+}
+
+.profile-directory__search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--unit-xxs);
+}
+
+.profile-directory__label {
+  color: var(--color-dark);
+  text-align: center;
+}
+
+.profile-directory__search input[type="search"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem var(--unit);
+  font-size: 1rem;
+  font-family: var(--font-family);
+  color: var(--color-blue);
+  background-color: var(--color-white);
+  border: 1px solid var(--color-dark-grey);
+  border-radius: var(--radius-control);
+  appearance: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 2px;
+  }
+
+  &::-webkit-search-cancel-button {
+    appearance: none;
+  }
+}
+
+.profile-directory__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.profile-directory__actions .btn {
+  min-height: 44px;
+  padding: 0 var(--unit);
+}
+
+/* While <dc-profile-directory> refreshes results as you type, the button is only needed without JavaScript. */
+dc-profile-directory.is-live .profile-directory__actions {
+  display: none;
+}
+
+.profile-directory__results[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.profile-directory__count,
+.profile-directory__empty {
+  margin: 0 0 var(--unit);
+  font-size: 1.0625rem;
+  color: var(--color-dark);
+  text-align: center;
+}
+
+.profile-directory__empty p {
+  margin: 0 0 var(--unit-xs);
+}
+
+.profile-directory__list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--unit);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (--sm) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  @media (--md) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.profile-directory__card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+  padding: var(--unit);
+  border-radius: var(--radius-card);
+  background: var(--color-white);
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--color-blue);
+    outline-offset: 3px;
+  }
+}
+
+.profile-directory__avatar {
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-page-surface);
+  box-shadow: 0 0 0 3px var(--color-identity-pink);
+}
+
+.profile-directory__avatar--mvp {
+  box-shadow: 0 0 0 3px var(--color-identity-yellow);
+}
+
+.profile-directory__card-body {
+  min-width: 0;
+}
+
+.profile-directory__name {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.profile-directory__link {
+  color: var(--color-blue);
+  text-decoration: none;
+
+  /* The whole card is the link. */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.profile-directory__card:hover .profile-directory__link {
+  text-decoration: underline;
+}
+
+.profile-directory__mvp {
+  display: inline-block;
+  margin: var(--unit-xxs) 0 0;
+  padding: 0.15em 0.7em;
+  border-radius: var(--radius-pill);
+  background: var(--color-identity-yellow);
+  color: var(--color-identity-dark);
+  font-size: var(--font-size-xs);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.profile-directory__headline {
+  margin: var(--unit-xxs) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  color: var(--color-dark);
+  overflow-wrap: anywhere;
+}
+
+.profile-directory__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--unit);
+  margin-top: var(--unit-lg);
+}
+
+.profile-directory__page-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-blue);
+}
+
+.profile-directory__page-link.is-disabled {
+  color: var(--color-dark-grey);
+  text-decoration: none;
+}

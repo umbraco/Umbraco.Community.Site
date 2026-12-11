@@ -18,6 +18,7 @@
           "Umb.Tiptap.Toolbar.SourceEditor",
           "Umb.Tiptap.Toolbar.Link",
           "Umb.Tiptap.Toolbar.Unlink",
+          "UmbracoCommunity.Tiptap.Toolbar.ProfileLink",
           "Umb.Tiptap.Toolbar.EmbeddedMedia",
           "Umb.Tiptap.Toolbar.MediaPicker",
           "Umb.Tiptap.Toolbar.BlockPicker",
@@ -65,7 +66,8 @@
       "Umb.Tiptap.Italic",
       "Umb.Tiptap.OrderedList",
       "Umb.Tiptap.Strike",
-      "Umb.Tiptap.TrailingNode"
+      "Umb.Tiptap.TrailingNode",
+      "UmbracoCommunity.Tiptap.ProfileLink"
     ],
     "maxImageSize": 500,
     "statusbar": [
@@ -85,6 +87,11 @@
         "contentElementTypeKey": "50fbd3fd-639c-47ea-bd12-5d86285bef6c",
         "label": "{umbLink: callToActionLink}",
         "settingsElementTypeKey": "0291ecfb-d694-4c19-9ec2-10370ed47948"
+      },
+      {
+        "contentElementTypeKey": "6dbeafa2-f882-4582-9400-1611b49f0966",
+        "label": "Icon",
+        "displayInline": true
       }
     ]
   },
@@ -97,10 +104,13 @@
       "Udi": "umb://document-type/50fbd3fd639c47eabd125d86285bef6c"
     },
     {
+      "Udi": "umb://document-type/6dbeafa2f882458294001611b49f0966"
+    },
+    {
       "Udi": "umb://stylesheet/styles.css",
       "Mode": "Exist"
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
-  "__version": "19.0.0-rc1"
+  "__version": "19.0.0-rc2"
 }

@@ -6,7 +6,8 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// Talks to the external content platform about a profile. Reads a member's public activity from it
 /// (<see cref="FindProfileAsync"/>, <see cref="GetActivitiesAsync"/>) and asks it about a member's links
 /// (<see cref="VerifyLinksAsync"/>); the platform has no endpoints
-/// yet for profile-claim, feed and activity notifications, so <see cref="PlatformProfileSyncClient"/> only logs those.
+/// yet for feed and activity notifications, so <see cref="PlatformProfileSyncClient"/> only logs those. The registered
+/// implementation is <see cref="PausableProfileSyncClient"/>, which skips members who started over after deleting their account.
 /// </summary>
 public interface IProfileSyncClient
 {
@@ -30,10 +31,24 @@ public interface IProfileSyncClient
     Task<IReadOnlyList<PlatformActivity>> GetActivitiesSinceAsync(string platformProfileId, string group, DateOnly from, int maxItems, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// One page of a group's activity on or before <paramref name="to"/>, newest first. Pass the
+    /// <see cref="PlatformActivityPage.NextCursor"/> of the page before (asked for with the same <paramref name="to"/>)
+    /// as <paramref name="cursor"/> for the next one, or null for the first. Used to show a member's older activity.
+    /// Throws when the platform cannot be reached or errors.
+    /// </summary>
+    Task<PlatformActivityPage> GetActivitiesPageAsync(string platformProfileId, string group, DateOnly to, int limit, string? cursor, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// The exact forum counts for a platform profile over the last <paramref name="months"/> months (1 to 24), or null
     /// when the platform is not configured. Throws when the platform cannot be reached or errors.
     /// </summary>
     Task<PlatformForumStats?> GetForumStatsAsync(string platformProfileId, int months, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The exact GitHub counts for a platform profile from <paramref name="from"/> to <paramref name="to"/>, both
+    /// included, or null when the platform is not configured. Throws when the platform cannot be reached or errors.
+    /// </summary>
+    Task<PlatformGitHubStats?> GetGitHubStatsAsync(string platformProfileId, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Asks whether the platform already ties each of <paramref name="urls"/> to the profile of the GitHub user
@@ -41,8 +56,6 @@ public interface IProfileSyncClient
     /// configured. Throws when the platform cannot be reached or errors.
     /// </summary>
     Task<IReadOnlyList<PlatformLinkCheck>> VerifyLinksAsync(string handle, IReadOnlyList<string> urls, CancellationToken cancellationToken = default);
-
-    Task NotifyProfileClaimedAsync(string handle, string? platformProfileId, CancellationToken cancellationToken = default);
 
     Task NotifyFeedAddedAsync(string handle, string platform, string url, CancellationToken cancellationToken = default);
 

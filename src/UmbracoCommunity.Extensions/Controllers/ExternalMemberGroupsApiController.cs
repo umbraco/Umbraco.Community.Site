@@ -33,7 +33,7 @@ public sealed class ExternalMemberGroupsApiController : UmbracoCommunityExtensio
 
     [HttpGet("members/{memberKey:guid}/external-groups")]
     [ProducesResponseType<ExternalMemberGroups>(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ExternalMemberGroups>> GetExternalMemberGroups(Guid memberKey)
     {
         var groups = await _service.GetAsync(memberKey);
@@ -43,7 +43,8 @@ public sealed class ExternalMemberGroupsApiController : UmbracoCommunityExtensio
     [HttpPut("members/{memberKey:guid}/external-groups")]
     [ProducesResponseType<ExternalMemberGroups>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<ExternalMemberGroups>> SetExternalMemberGroups(
         Guid memberKey,
         UpdateExternalMemberGroupsRequest request)
@@ -57,12 +58,10 @@ public sealed class ExternalMemberGroupsApiController : UmbracoCommunityExtensio
         {
             ExternalMemberGroupsUpdateStatus.Success => result.Groups!,
             ExternalMemberGroupsUpdateStatus.MemberNotFound => ExternalMemberNotFound(),
-            ExternalMemberGroupsUpdateStatus.UnknownGroups => BadRequest(new ProblemDetails
-            {
-                Title = "Unknown member group",
-                Detail = $"These member groups don't exist: {string.Join(", ", result.UnknownGroupKeys)}. Nothing was changed.",
-                Status = StatusCodes.Status400BadRequest,
-            }),
+            ExternalMemberGroupsUpdateStatus.UnknownGroups => Problem(
+                title: "Unknown member group",
+                detail: $"These member groups don't exist: {string.Join(", ", result.UnknownGroupKeys)}. Nothing was changed.",
+                statusCode: StatusCodes.Status400BadRequest),
             _ => Problem(
                 title: "Could not change the member groups",
                 detail: "Nothing was changed. See the log for details.",
@@ -70,11 +69,9 @@ public sealed class ExternalMemberGroupsApiController : UmbracoCommunityExtensio
         };
     }
 
-    private NotFoundObjectResult ExternalMemberNotFound() =>
-        NotFound(new ProblemDetails
-        {
-            Title = "External member not found",
-            Detail = "There is no external-only member with this key. Content-based members are edited in the normal member editor.",
-            Status = StatusCodes.Status404NotFound,
-        });
+    private ObjectResult ExternalMemberNotFound() =>
+        Problem(
+            title: "External member not found",
+            detail: "There is no external-only member with this key. Content-based members are edited in the normal member editor.",
+            statusCode: StatusCodes.Status404NotFound);
 }

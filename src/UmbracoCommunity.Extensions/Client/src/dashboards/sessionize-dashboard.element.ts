@@ -7,9 +7,8 @@ import {
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { UMB_AUTH_CONTEXT } from "@umbraco-cms/backoffice/auth";
-import { client } from "../api/client.gen.js";
-import { UmbracoCommunityExtensionsService } from "../api/sdk.gen.js";
+import { postRefreshSessionizeCache } from "../api/sdk.gen.js";
+import { problemDetail, problemTitle } from "../utils/problem-details.js";
 
 @customElement("sessionize-dashboard")
 export class SessionizeDashboardElement extends UmbElementMixin(LitElement) {
@@ -23,14 +22,6 @@ export class SessionizeDashboardElement extends UmbElementMixin(LitElement) {
 
     this.consumeContext(UMB_NOTIFICATION_CONTEXT, (notificationContext) => {
       this.#notificationContext = notificationContext;
-    });
-
-    this.consumeContext(UMB_AUTH_CONTEXT, (authContext) => {
-      const config = authContext?.getOpenApiConfiguration();
-      client.setConfig({
-        baseUrl: config?.base ?? "",
-        credentials: config?.credentials ?? "same-origin",
-      });
     });
   }
 
@@ -49,11 +40,7 @@ export class SessionizeDashboardElement extends UmbElementMixin(LitElement) {
     this._isClearingCache = true;
 
     try {
-      const { data, error } = await UmbracoCommunityExtensionsService.postRefreshSessionizeCache();
-
-      if (error) {
-        throw new Error(String(error));
-      }
+      const { data } = await postRefreshSessionizeCache();
 
       this.#showNotification(
         "positive",
@@ -62,7 +49,11 @@ export class SessionizeDashboardElement extends UmbElementMixin(LitElement) {
       );
     } catch (error) {
       console.error("Failed to clear Sessionize cache", error);
-      this.#showNotification("danger", "Failed to clear Sessionize cache", String(error));
+      this.#showNotification(
+        "danger",
+        "Failed to clear Sessionize cache",
+        problemDetail(error) ?? problemTitle(error) ?? String(error)
+      );
     } finally {
       this._isClearingCache = false;
     }

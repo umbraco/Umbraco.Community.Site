@@ -64,9 +64,8 @@ public class FeedSubmissionApiController : ControllerBase
                 .Select(post => post with
                 {
                     CoverImageUrl = _imageProxy.CreateProxyUrl(ResolveToAbsolute(post.CoverImageUrl)),
-                    Author = post.Author is null
-                        ? null
-                        : post.Author with { AvatarUrl = _imageProxy.CreateProxyUrl(ResolveToAbsolute(post.Author.AvatarUrl)) },
+                    Author = ProxyAvatar(post.Author),
+                    Authors = post.Authors?.Select(ProxyAvatar).OfType<PublicAuthorDto>().ToList(),
                 })
                 .ToList();
 
@@ -166,6 +165,7 @@ public class FeedSubmissionApiController : ControllerBase
     /// for the SSRF guard on the caller-supplied URL.
     /// </summary>
     [HttpGet("image-proxy")]
+    [EnableRateLimiting(FeedSubmissionRateLimiting.ImageProxyPolicyName)]
     public async Task<IActionResult> ImageProxy([FromQuery] string token, CancellationToken cancellationToken)
     {
         var result = await _imageProxy.FetchAsync(token, cancellationToken);
@@ -209,6 +209,12 @@ public class FeedSubmissionApiController : ControllerBase
     /// </summary>
     private bool IsConfigured() =>
         !string.IsNullOrWhiteSpace(_options.CurrentValue.ApiBaseUrl) && !string.IsNullOrWhiteSpace(_options.CurrentValue.ApiKey);
+
+    /// <summary>The author with its avatar served through the image proxy, like the cover.</summary>
+    private PublicAuthorDto? ProxyAvatar(PublicAuthorDto? author)
+        => author is null
+            ? null
+            : author with { AvatarUrl = _imageProxy.CreateProxyUrl(ResolveToAbsolute(author.AvatarUrl)) };
 
     private string? ResolveToAbsolute(string? url)
     {

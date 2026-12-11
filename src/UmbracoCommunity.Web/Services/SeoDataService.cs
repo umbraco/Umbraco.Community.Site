@@ -7,6 +7,7 @@ using Umbraco.Cms.Core.Routing;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Models;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Features.Sessionize.Infrastructure;
 using UmbracoCommunity.Web.Models.PublishedModels;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
@@ -93,7 +94,26 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
         // binds to it, so the node-derived title above is identical for all of them too.
         await ApplyCommunityProfileOverridesAsync(viewModel, currentPage);
 
+        ApplyProfileDirectoryOverrides(viewModel, currentPage);
+        // A season card's share page is routed to that same node (see SeasonCardContentFinder).
+        ApplySeasonCardOverrides(viewModel, currentPage);
+
         return viewModel;
+    }
+
+    /// <summary>
+    /// The profile directory is only indexed once the tenant shows the profile sections to everyone. Until then it lists no
+    /// one and stays out of search engines. Profiles aren't in the sitemap, so this page is how search engines find them.
+    /// </summary>
+    private static void ApplyProfileDirectoryOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)
+    {
+        if (currentPage is not CommunityDirectoryPage
+            || currentPage.GetSiteSettings()?.ShowEnrichedProfileSections == true)
+        {
+            return;
+        }
+
+        viewModel.Robots = "noindex, follow";
     }
 
     private void ApplyDocumentationOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)
@@ -196,7 +216,7 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
 
         viewModel.CanonicalUrl = $"{request.Scheme}://{request.Host}{path}";
 
-        // Same rules as the page itself: a hidden profile is loaded only for its owner and for DevRel.
+        // Same rules as the page itself: a hidden profile is loaded only for its owner.
         var viewable = await _profileAccessService.GetViewableProfileAsync(handle);
         if (viewable.Profile is null)
         {
@@ -204,14 +224,6 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
         }
 
         viewModel.MetaTitle = viewable.Profile.Identity.DisplayName;
-
-        // A DevRel member's view of someone else's profile is not what the public sees, so it must not be indexed.
-        var isDevRelView = await _profileAccessService.IsDevRelViewAsync(handle);
-        if (isDevRelView)
-        {
-            viewModel.Robots = "noindex, follow";
-            return;
-        }
 
         // The owner's preview of their hidden profile must not be indexed.
         if (viewable.IsHiddenPreview)
@@ -231,10 +243,32 @@ internal class SeoDataService : ViewModelBuilderBase, ISeoDataService
 
         // Share previews and structured data are for the page everyone sees, which is only the case
         // once the tenant has opened the profile sections to everyone.
-        if (ProfileSeo.IsPubliclyVisible(viewable, access, isDevRelView))
+        if (ProfileSeo.IsPubliclyVisible(viewable, access))
         {
             ApplyPublicProfileSeo(viewModel, viewable.Profile);
         }
+    }
+
+    private void ApplySeasonCardOverrides(MetaTagsViewModel viewModel, IPublishedContent currentPage)
+    {
+        if (currentPage is not CommunityProfilePage
+            || _httpContextAccessor.HttpContext is not { } httpContext
+            || httpContext.Items[SeasonCardContentFinder.ShareItemKey] is not SeasonCardShare share)
+        {
+            return;
+        }
+
+        var request = httpContext.Request;
+        viewModel.MetaTitle = SeasonCardText.ShareTitle(share.DisplayName, share.SeasonYear, share.AnimalName);
+        viewModel.MetaDescription = share.Reason;
+        viewModel.CanonicalUrl = $"{request.Scheme}://{request.Host}{request.Path}";
+
+        // Shared on purpose, but not for search engines (and never in the sitemap).
+        viewModel.Robots = "noindex, follow";
+        viewModel.OpenGraphType = "website";
+        viewModel.TwitterCard = "summary_large_image";
+        viewModel.OpenGraphImageUrl = _urlUtilities.MakeAbsoluteUrl(SeasonCardRoutes.ImagePath(share.ShareId)) ?? string.Empty;
+        viewModel.OpenGraphImageSize = (SeasonCardImageRenderer.Width, SeasonCardImageRenderer.Height);
     }
 
     private void ApplyPublicProfileSeo(MetaTagsViewModel viewModel, CommunityProfile profile)

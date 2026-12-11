@@ -15,6 +15,7 @@ using UmbracoCommunity.BlogAnnouncements.Delivery;
 using UmbracoCommunity.BlogAnnouncements.Detection;
 using UmbracoCommunity.BlogAnnouncements.Infrastructure;
 using UmbracoCommunity.BlogAnnouncements.Monitoring;
+using UmbracoCommunity.BlogAnnouncements.Suppression;
 using Umbraco.Extensions;
 
 namespace UmbracoCommunity.BlogAnnouncements;
@@ -83,6 +84,11 @@ public sealed class RegisterBlogAnnouncements : IComposer
         // Dashboard query + manual-dispatch service. Singleton so its in-flight guard is shared
         // across requests; it opens a fresh DbContext per call via the factory.
         builder.Services.AddSingleton<BlogAnnouncementDashboardService>();
+
+        // Suppressed-post ids for the host (RSS feed, blog listings, search). Singleton cache,
+        // reloaded once a minute and updated by the dashboard service on suppress/unsuppress.
+        builder.Services.AddSingleton<SuppressedBlogPosts>();
+        builder.Services.AddSingleton<ISuppressedBlogPosts>(sp => sp.GetRequiredService<SuppressedBlogPosts>());
 
         // Stale-pipeline alerting. This runs on Umbraco's own recurring-job runner rather than as
         // an Automate automation on purpose: the failure it watches for is Automate's engine not

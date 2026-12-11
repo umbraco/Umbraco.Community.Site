@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
+using UmbracoCommunity.Web.Features.WebBotAuth;
 
 namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 
@@ -33,6 +34,15 @@ public sealed class FeedSubmissionImageProxyService
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// How long one token is handed out again for the same image. Each <see cref="IDataProtector.Protect(byte[])"/>
+    /// call gives a different token, so without reuse every response that lists an image (such as a member's links,
+    /// reloaded after each reorder) gave it a new URL: the browser's cache never matched, every icon was fetched again
+    /// and a few reorders used up the per-IP rate limit, blanking the icons. Half the lifetime, so a reused token
+    /// always has at least 12 hours left.
+    /// </summary>
+    private static readonly TimeSpan TokenReuse = TokenLifetime / 2;
+
     private static readonly HashSet<string> AllowedContentTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp", "image/tiff", "image/svg+xml",
@@ -59,7 +69,8 @@ public sealed class FeedSubmissionImageProxyService
     /// <summary>
     /// Builds the proxied URL for an absolute image URL that just appeared in a preview response — a signed
     /// token carrying the source URL, so <see cref="FetchAsync"/> can later verify it without any shared state.
-    /// Returns null unchanged if <paramref name="absoluteUrl"/> is null/empty.
+    /// Returns null unchanged if <paramref name="absoluteUrl"/> is null/empty. The same image gets the same URL for
+    /// <see cref="TokenReuse"/> (per app instance), so the browser can cache it.
     /// </summary>
     public string? CreateProxyUrl(string? absoluteUrl)
     {
@@ -68,8 +79,12 @@ public sealed class FeedSubmissionImageProxyService
             return null;
         }
 
-        var token = _protector.Protect(absoluteUrl, TokenLifetime);
-        return $"/api/feed-submission/image-proxy?token={Uri.EscapeDataString(token)}";
+        return _cache.GetOrCreate($"feed-submission-image-url:{absoluteUrl}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TokenReuse;
+            var token = _protector.Protect(absoluteUrl, TokenLifetime);
+            return $"/api/feed-submission/image-proxy?token={Uri.EscapeDataString(token)}";
+        });
     }
 
     /// <summary>Returns the image bytes and content type for the URL encoded in <paramref name="token"/>, or null if it can't be safely fetched.</summary>
@@ -117,9 +132,17 @@ public sealed class FeedSubmissionImageProxyService
     {
         try
         {
-            using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
+                // Host only: the path can name a member. "signed"/Cloudflare details show whether Cloudflare's bot
+                // protection turned away our verified-bot request (see WebBotAuthDiagnostics).
+                _logger.LogInformation(
+                    "Image proxy for {Host} failed: it answered {StatusCode} ({Via}).",
+                    uri.Host,
+                    (int)response.StatusCode,
+                    WebBotAuthDiagnostics.Describe(request, response));
                 return null;
             }
 
@@ -131,6 +154,11 @@ public sealed class FeedSubmissionImageProxyService
             var contentType = response.Content.Headers.ContentType?.MediaType;
             if (contentType is null || !AllowedContentTypes.Contains(contentType))
             {
+                _logger.LogInformation(
+                    "Image proxy for {Host} failed: it answered with {ContentType}, not an image ({Via}).",
+                    uri.Host,
+                    contentType ?? "no content type",
+                    WebBotAuthDiagnostics.Describe(request, response));
                 return null;
             }
 
@@ -177,7 +205,8 @@ public sealed class FeedSubmissionImageProxyService
             startInfo.ArgumentList.Add("--resolve");
             startInfo.ArgumentList.Add($"{uri.Host}:{(uri.IsDefaultPort ? (uri.Scheme == Uri.UriSchemeHttps ? 443 : 80) : uri.Port)}:{address}");
             startInfo.ArgumentList.Add("-A");
-            startInfo.ArgumentList.Add("UmbracoCommunitySite/1.0 (+https://community.umbraco.com)");
+            // The same identity as the HttpClient path; curl can't carry the Web Bot Auth signature, though.
+            startInfo.ArgumentList.Add(WebBotAuthIdentity.UserAgent);
             startInfo.ArgumentList.Add("-o");
             startInfo.ArgumentList.Add(tempFile);
             startInfo.ArgumentList.Add("-w");

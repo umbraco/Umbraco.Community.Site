@@ -37,73 +37,105 @@
 
     @if (Model.HasQuery)
     {
-        if (Model.Results.Count == 0)
+        if (Model.TotalFound == 0)
         {
             <p class="search-page__empty">No results for <strong>@Model.Query</strong>.</p>
             @await Html.PartialAsync("Partials/Components/PageSuggestions", new PageSuggestionsViewModel("Perhaps one of these will help?", Model.Suggestions))
         }
         else
         {
-            <p class="search-page__count">
-                Your search for <em>@Model.Query</em> returned @Model.TotalResults result@(Model.TotalResults == 1 ? "" : "s").
-            </p>
+            if (Model.People.Count > 0)
+            {
+                <section class="search-page__people" aria-labelledby="search-page-people-title">
+                    <h2 id="search-page-people-title" class="search-page__people-title">People</h2>
+                    <ul class="search-page__people-list">
+                        @foreach (var person in Model.People)
+                        {
+                            <li class="search-page__person">
+                                <img class="search-page__person-avatar" src="@person.AvatarUrl" alt="" width="56" height="56" loading="lazy" decoding="async" />
+                                <div class="search-page__person-body">
+                                    <h3 class="search-page__person-name">
+                                        <a class="search-page__person-link" href="@person.ProfileUrl">@person.Name</a>
+                                    </h3>
+                                    <p class="search-page__person-kind">Community profile</p>
+                                    @if (!string.IsNullOrWhiteSpace(person.Headline))
+                                    {
+                                        <p class="search-page__person-headline">@person.Headline</p>
+                                    }
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
 
-            <ul class="search-page__results">
-                @foreach (var item in Model.Results)
-                {
-                    <li class="search-page__result @(item.IsExternal ? "is-external" : "")">
-                        <h2 class="search-page__result-title">
-                            @item.Name
+            if (Model.Results.Count == 0)
+            {
+                <p class="search-page__empty">No pages match <strong>@Model.Query</strong>.</p>
+            }
+            else
+            {
+                <p class="search-page__count">
+                    Your search for <em>@Model.Query</em> returned @Model.TotalResults result@(Model.TotalResults == 1 ? "" : "s").
+                </p>
+
+                <ul class="search-page__results">
+                    @foreach (var item in Model.Results)
+                    {
+                        <li class="search-page__result @(item.IsExternal ? "is-external" : "")">
+                            <h2 class="search-page__result-title">
+                                @item.Name
+                                @if (item.IsExternal)
+                                {
+                                    <span class="search-page__result-external" aria-label="Opens an external site">External link ↗</span>
+                                }
+                            </h2>
+                            @if (!string.IsNullOrWhiteSpace(item.Description))
+                            {
+                                <p class="search-page__result-description">@item.Description</p>
+                            }
                             @if (item.IsExternal)
                             {
-                                <span class="search-page__result-external" aria-label="Opens an external site">External link ↗</span>
+                                <a class="search-page__result-url" href="@item.Url" target="_blank" rel="noopener noreferrer">@item.Url</a>
                             }
-                        </h2>
-                        @if (!string.IsNullOrWhiteSpace(item.Description))
+                            else
+                            {
+                                <a class="search-page__result-url" href="@item.Url">@item.Url</a>
+                            }
+                        </li>
+                    }
+                </ul>
+
+                @if (Model.TotalPages > 1)
+                {
+                    <nav class="search-page__pagination" aria-label="Search results pages">
+                        @if (Model.HasPreviousPage)
                         {
-                            <p class="search-page__result-description">@item.Description</p>
-                        }
-                        @if (item.IsExternal)
-                        {
-                            <a class="search-page__result-url" href="@item.Url" target="_blank" rel="noopener noreferrer">@item.Url</a>
+                            <a class="search-page__pagination-link" href="@Model.GetPageUrl(1)" rel="first">First</a>
+                            <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.CurrentPage - 1)" rel="prev">Previous</a>
                         }
                         else
                         {
-                            <a class="search-page__result-url" href="@item.Url">@item.Url</a>
+                            <span class="search-page__pagination-link is-disabled" aria-disabled="true">First</span>
+                            <span class="search-page__pagination-link is-disabled" aria-disabled="true">Previous</span>
                         }
-                    </li>
+
+                        <span class="search-page__pagination-current" aria-current="page">
+                            Page @Model.CurrentPage of @Model.TotalPages
+                        </span>
+
+                        @if (Model.HasNextPage)
+                        {
+                            <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.CurrentPage + 1)" rel="next">Next</a>
+                            <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.TotalPages)" rel="last">Last</a>
+                        }
+                        else
+                        {
+                            <span class="search-page__pagination-link is-disabled" aria-disabled="true">Next</span>
+                            <span class="search-page__pagination-link is-disabled" aria-disabled="true">Last</span>
+                        }
+                    </nav>
                 }
-            </ul>
-
-            @if (Model.TotalPages > 1)
-            {
-                <nav class="search-page__pagination" aria-label="Search results pages">
-                    @if (Model.HasPreviousPage)
-                    {
-                        <a class="search-page__pagination-link" href="@Model.GetPageUrl(1)" rel="first">First</a>
-                        <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.CurrentPage - 1)" rel="prev">Previous</a>
-                    }
-                    else
-                    {
-                        <span class="search-page__pagination-link is-disabled" aria-disabled="true">First</span>
-                        <span class="search-page__pagination-link is-disabled" aria-disabled="true">Previous</span>
-                    }
-
-                    <span class="search-page__pagination-current" aria-current="page">
-                        Page @Model.CurrentPage of @Model.TotalPages
-                    </span>
-
-                    @if (Model.HasNextPage)
-                    {
-                        <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.CurrentPage + 1)" rel="next">Next</a>
-                        <a class="search-page__pagination-link" href="@Model.GetPageUrl(Model.TotalPages)" rel="last">Last</a>
-                    }
-                    else
-                    {
-                        <span class="search-page__pagination-link is-disabled" aria-disabled="true">Next</span>
-                        <span class="search-page__pagination-link is-disabled" aria-disabled="true">Last</span>
-                    }
-                </nav>
             }
 
             @await Html.PartialAsync("Partials/Components/PageSuggestions", new PageSuggestionsViewModel("Related results", Model.RelatedResults))

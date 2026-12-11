@@ -6,7 +6,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Models;
 /// the later platform-backed provider, so the view never changes between phases.
 /// </summary>
 /// <remarks>
-/// <para><see cref="Slug"/> is the member's GitHub handle (the public URL token).
+/// <para><see cref="Handle"/> is the member's GitHub handle, the key activity, matches and MVP years are found by. The
+/// profile's address can differ (see <c>MemberProfileEntity.Slug</c>); it is resolved to the handle before this is loaded.
 /// <see cref="PlatformId"/> is the external platform's internal GUID, kept for linking back and
 /// the later claim flow.</para>
 /// <para>All collections are non-null (empty when absent) so the view can render
@@ -15,7 +16,7 @@ namespace UmbracoCommunity.Web.Features.Profiles.Models;
 /// (<c>ActivityId</c>), which is what a member's hidden and pinned items refer to.</para>
 /// </remarks>
 public sealed record CommunityProfile(
-    string Slug,
+    string Handle,
     string? PlatformId,
     ProfileIdentity Identity,
     IReadOnlyList<ProfileBlogPost> BlogPosts,
@@ -29,6 +30,9 @@ public sealed record CommunityProfile(
 {
     /// <summary>What the member has chosen the activity sections show. Applied by <see cref="ProfileDisplay.Apply"/>.</summary>
     public ProfileDisplayChoices DisplayChoices { get; init; } = ProfileDisplayChoices.None;
+
+    /// <summary>What the member has chosen their timeline's highlights are made of (see <see cref="ProfileHighlights"/>).</summary>
+    public ProfileHighlightChoices HighlightChoices { get; init; } = ProfileHighlightChoices.Default;
 
     /// <summary>
     /// The member's forum counts over the last 12 months (topics, replies, accepted solutions) as the platform counts them,
@@ -55,6 +59,15 @@ public sealed record CommunityProfile(
     /// </summary>
     public ProfileJudgingProgress? JudgingProgress { get; init; }
 
+    /// <summary>Pull requests the member got merged into Umbraco repositories on GitHub, newest first.</summary>
+    public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
+
+    /// <summary>Issues the member opened on Umbraco repositories on GitHub, newest first.</summary>
+    public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
+
+    /// <summary>The Codegarden conferences the member attended, newest first, one per year.</summary>
+    public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+
     /// <summary>Activity the member added by hand that has no section of its own (a talk, a contribution, a podcast, anything else).</summary>
     public IReadOnlyList<ProfileOtherActivity> OtherActivities { get; init; } = [];
 
@@ -63,6 +76,12 @@ public sealed record CommunityProfile(
     /// (see <see cref="ProfileActivityImageStore"/>). Shown on the item's timeline card instead of whatever its page offers.
     /// </summary>
     public IReadOnlyDictionary<string, string> ActivityImages { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// The platform groups whose activity the profile may not hold all of (the platform gave as many items as asked for),
+    /// so they may have older items. The timeline adds those from the cached full history (see <see cref="ProfileHistory"/>).
+    /// </summary>
+    public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();
 
     /// <summary>
     /// The member's pinned activities, in their order. Empty until <see cref="ProfileDisplay.Apply"/> has run,
@@ -91,9 +110,6 @@ public sealed record ProfileIdentity(
 {
     /// <summary>True when the newest of <see cref="MvpYears"/> is the current MVP year. Set by <see cref="ProfileMvp"/>.</summary>
     public bool IsCurrentMvp { get; init; }
-
-    /// <summary>True when <see cref="Headline"/> is the company from the member's GitHub profile, not something they wrote.</summary>
-    public bool HeadlineIsCompany { get; init; }
 }
 
 /// <summary>A blog post or article the member has written, from any source.</summary>
@@ -129,6 +145,7 @@ public sealed record ProfileForumPost(
 
 /// <summary>A released package and its published versions (newest first).</summary>
 /// <param name="IsNew">True when this is the package's first release ever (its first version), not a routine one.</param>
+/// <param name="IsMajor">True when this release is a major version (e.g. 4.x to 5.0.0, see <see cref="PackageReleases.IsMajorRelease"/>).</param>
 /// <param name="Date">When the package was last active (its latest release, or the date the member gave). Null when not known.</param>
 public sealed record ProfilePackage(
     string Name,
@@ -137,7 +154,8 @@ public sealed record ProfilePackage(
     string? Description = null,
     string? ActivityId = null,
     DateTimeOffset? Date = null,
-    bool IsNew = false);
+    bool IsNew = false,
+    bool IsMajor = false);
 
 /// <summary>A talk given by the member, sourced from Sessionize.</summary>
 public sealed record ProfileTalk(
@@ -148,22 +166,22 @@ public sealed record ProfileTalk(
     string? Description = null);
 
 /// <summary>A badge earned by the member (e.g. from the forum profile).</summary>
+/// <param name="IconUrl">The badge's picture on this site (e.g. through the image proxy), or null to show the generic badge icon.</param>
+/// <param name="BadgeType">"Gold", "Silver" or "Bronze" for a forum badge, or null.</param>
+/// <param name="Url">The badge's page (for a forum badge, built by <c>ForumProfileUrl.BadgeUrl</c>), or null for no link.</param>
 public sealed record ProfileBadge(
     string Name,
     string? IconUrl,
     string? Description,
-    DateTimeOffset? AwardedAt);
+    DateTimeOffset? AwardedAt,
+    string? BadgeType = null,
+    string? Url = null);
 
 /// <summary>A link to the member's presence on an external platform.</summary>
-/// <param name="IsHiddenByMember">
-/// True when the member hid the link. Such a link is only included on a DevRel view that shows everything
-/// (see <see cref="ProfileAccessService.GetViewableProfileAsync"/>).
-/// </param>
 public sealed record ProfileSocialLink(
     string Platform,
     string Url,
-    string? FaviconUrl = null,
-    bool IsHiddenByMember = false);
+    string? FaviconUrl = null);
 
 /// <summary>A post the member made on a social platform (LinkedIn, Mastodon, Bluesky).</summary>
 public sealed record ProfileSocialPost(
@@ -184,7 +202,40 @@ public sealed record ProfileMeetup(
     string? Group,
     DateTimeOffset Date,
     string? Url = null,
+    string? ActivityId = null)
+{
+    /// <summary>True when the member spoke at the event (the <see cref="Action"/> then says so).</summary>
+    public bool Spoke { get; init; }
+
+    /// <summary>True when the member hosted the event, even when <see cref="Action"/> says they spoke at it.</summary>
+    public bool Hosted { get; init; }
+}
+
+/// <summary>A pull request or issue on GitHub.</summary>
+/// <param name="Repository">The repository as <c>owner/name</c>, e.g. <c>umbraco/Umbraco-CMS</c>; null when the address doesn't say.</param>
+public sealed record ProfileGitHubItem(
+    string Title,
+    string Url,
+    string? Repository,
+    DateTimeOffset Date,
     string? ActivityId = null);
+
+/// <summary>
+/// A Codegarden the member attended. Shown as "Attended {EventName}" with <paramref name="Attendance"/> as its meta line.
+/// It has no page of its own to link to.
+/// </summary>
+/// <param name="EventName">The event, e.g. "Codegarden 2025".</param>
+/// <param name="Attendance">How they took part: "In person" or "Online"; null when the platform doesn't say.</param>
+/// <param name="Date">The event's first day.</param>
+public sealed record ProfileCodegarden(
+    string EventName,
+    string? Attendance,
+    DateTimeOffset Date,
+    string? ActivityId = null)
+{
+    /// <summary>What the timeline and Featured block show, e.g. "Attended Codegarden 2025".</summary>
+    public string Title => $"Attended {EventName}";
+}
 
 /// <summary>A piece of activity the member added by hand; <paramref name="Kind"/> says what it is (e.g. "Talk").</summary>
 public sealed record ProfileOtherActivity(
@@ -193,7 +244,11 @@ public sealed record ProfileOtherActivity(
     string Url,
     DateTimeOffset Date,
     string? Description = null,
-    string? ActivityId = null);
+    string? ActivityId = null)
+{
+    /// <summary>True when it is a talk the member gave (added as the "Talk" kind).</summary>
+    public bool IsTalk { get; init; }
+}
 
 /// <summary>How far the check of social posts for copies has got: <paramref name="Done"/> of <paramref name="Total"/> pairs.</summary>
 public sealed record ProfileJudgingProgress(int Done, int Total)

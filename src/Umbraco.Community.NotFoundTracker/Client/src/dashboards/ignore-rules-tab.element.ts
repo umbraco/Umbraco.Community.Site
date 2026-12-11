@@ -2,8 +2,9 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { UmbElementMixin } from "@umbraco-cms/backoffice/element-api";
 import { UMB_MODAL_MANAGER_CONTEXT, type UmbModalManagerContext, umbConfirmModal } from "@umbraco-cms/backoffice/modal";
-import { NotFoundTrackerApi } from "../api/not-found-tracker-api.js";
-import type { IgnoreRuleItem } from "../api/types.js";
+import { deleteIgnoreRulesById, getIgnoreRules, postIgnoreRulesReseedAutoPreset } from "../api/sdk.gen.js";
+import type { IgnoreRuleItem } from "../api/types.gen.js";
+import { apiErrorMessage, isForbidden } from "../api-errors.js";
 import { ADD_IGNORE_RULE_MODAL } from "./modals/add-ignore-rule-modal.token.js";
 
 const MATCH_LABELS = ["Exact", "Prefix"];
@@ -65,9 +66,10 @@ export class IgnoreRulesTabElement extends UmbElementMixin(LitElement) {
     this.loading = true;
     this.error = null;
     try {
-      this.rules = await NotFoundTrackerApi.listIgnoreRules();
+      const { data } = await getIgnoreRules();
+      this.rules = data;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = apiErrorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -104,10 +106,12 @@ export class IgnoreRulesTabElement extends UmbElementMixin(LitElement) {
       return; // cancelled
     }
     try {
-      await NotFoundTrackerApi.deleteIgnoreRule(rule.id);
+      await deleteIgnoreRulesById({ path: { id: rule.id } });
       await this.load();
     } catch (e) {
-      this.error = `Delete failed: ${(e as Error).message}`;
+      this.error = `Delete failed: ${
+        isForbidden(e) ? "You don't have access to rules for that site." : apiErrorMessage(e)
+      }`;
     }
   }
 
@@ -123,10 +127,10 @@ export class IgnoreRulesTabElement extends UmbElementMixin(LitElement) {
   private async reseed() {
     if (!confirm("Re-seed the built-in auto-preset? This inserts any missing default rules and reconciles config-seeded rules.")) return;
     try {
-      await NotFoundTrackerApi.reseedAutoPreset();
+      await postIgnoreRulesReseedAutoPreset();
       await this.load();
     } catch (e) {
-      alert(`Re-seed failed: ${(e as Error).message}`);
+      alert(`Re-seed failed: ${isForbidden(e) ? "Re-seeding needs access to every site." : apiErrorMessage(e)}`);
     }
   }
 

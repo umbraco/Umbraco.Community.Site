@@ -13,10 +13,30 @@
   "CompositionContentTypes": [
     "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7"
   ],
-  "PropertyGroups": [],
+  "PropertyGroups": [
+    {
+      "Key": "5c2e8f1a-3b7d-4e96-a1c4-8d0f6b2e9a37",
+      "Name": "Settings",
+      "Alias": "settings",
+      "PropertyTypes": [
+        {
+          "Key": "e4a17c90-62d5-4b3a-9f08-1c7d3a5b8e26",
+          "Alias": "keepColumnsNarrow",
+          "DataType": "umb://data-type/d0708ebfa17a4b1792b42ffbf9962c8d",
+          "ValueType": "System.Boolean",
+          "Description": "By default the columns share the full width of the block, however many there are. Turn on to keep them narrow and centred when there are fewer than four.",
+          "Name": "Keep columns narrow"
+        }
+      ]
+    }
+  ],
   "PropertyTypes": [],
   "Udi": "umb://document-type/0f95e9d4c3064a91a754b0b6e8427f24",
   "Dependencies": [
+    {
+      "Udi": "umb://data-type/d0708ebfa17a4b1792b42ffbf9962c8d",
+      "Ordering": true
+    },
     {
       "Udi": "umb://document-type-container/ecbcd002e8104ebfb6f7357565071506",
       "Ordering": true

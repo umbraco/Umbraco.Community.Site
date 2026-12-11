@@ -17,6 +17,27 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.DeletedAccountEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<DateTime>("DeletedUtc");
+
+                    b.Property<string>("GitHubHandle")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<string>("PlatformProfileId")
+                        .HasMaxLength(100);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GitHubHandle");
+
+                    b.ToTable("DeletedAccounts", (string)null);
+                });
+
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -158,6 +179,13 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.PrimitiveCollection<string>("HiddenSections")
                         .IsRequired();
 
+                    b.PrimitiveCollection<string>("HighlightSections");
+
+                    b.PrimitiveCollection<string>("HighlightedActivityIds")
+                        .IsRequired();
+
+                    b.Property<bool>("IsListedInDirectory");
+
                     b.Property<bool>("IsProfileVisible");
 
                     b.Property<Guid>("MemberKey");
@@ -171,8 +199,24 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.Property<int>("OnboardingStatus");
 
+                    b.Property<bool>("PlatformLookupPaused");
+
                     b.Property<string>("PlatformProfileId")
                         .HasMaxLength(100);
+
+                    b.Property<DateTime?>("PrivacyPolicyAcceptedUtc");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .HasMaxLength(50);
+
+                    b.PrimitiveCollection<string>("ShownForumBadgeIds")
+                        .IsRequired();
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<bool>("SlugNeedsChoosing");
 
                     b.Property<DateTime>("UpdatedUtc");
 
@@ -182,6 +226,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.HasIndex("MemberKey")
                         .IsUnique();
+
+                    b.HasIndex("Slug");
 
                     b.ToTable("MemberProfiles", (string)null);
                 });
@@ -276,6 +322,58 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.ToTable("MemberActivityEntries", (string)null);
                 });
 
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileFeedItemEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<string>("ActivityId")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<DateTime>("DateUtc");
+
+                    b.Property<DateTime>("FirstSeenUtc");
+
+                    b.Property<string>("Group")
+                        .IsRequired()
+                        .HasMaxLength(50);
+
+                    b.Property<string>("IconKey")
+                        .IsRequired()
+                        .HasMaxLength(50);
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048);
+
+                    b.Property<bool>("InFeed");
+
+                    b.Property<Guid>("MemberKey");
+
+                    b.Property<string>("Meta")
+                        .HasMaxLength(200);
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500);
+
+                    b.Property<DateTime>("UpdatedUtc");
+
+                    b.Property<string>("Url")
+                        .HasMaxLength(2048);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DateUtc", "Id");
+
+                    b.HasIndex("MemberKey", "ActivityId")
+                        .IsUnique();
+
+                    b.HasIndex("MemberKey", "Group", "DateUtc");
+
+                    b.ToTable("ProfileFeedItems", (string)null);
+                });
+
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.ProfileTimelinePreviewEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -325,6 +423,48 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("SocialPostJudgments", (string)null);
+                });
+
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.SeasonCards.Data.SeasonCardEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<string>("AnimalName")
+                        .IsRequired()
+                        .HasMaxLength(60);
+
+                    b.Property<DateTime>("CreatedUtc");
+
+                    b.Property<Guid>("MemberKey");
+
+                    b.Property<int>("Number");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200);
+
+                    b.Property<int>("SeasonYear");
+
+                    b.Property<string>("ShareId")
+                        .IsRequired()
+                        .HasMaxLength(32);
+
+                    b.Property<string>("Story")
+                        .HasMaxLength(600);
+
+                    b.Property<string>("Svg")
+                        .IsRequired();
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShareId")
+                        .IsUnique();
+
+                    b.HasIndex("MemberKey", "SeasonYear", "Number")
+                        .IsUnique();
+
+                    b.ToTable("SeasonCards", (string)null);
                 });
 
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.MemberFeedEntity", b =>

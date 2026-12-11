@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -35,9 +34,29 @@ public class BlogAnnouncementDetectorTests : IDisposable
         DateTimeOffset publishedAt,
         string title = "A Post",
         string? author = "Jane",
-        string url = "https://blog.example/a",
+        string? url = null,
         string? avatar = "https://cdn/a.png")
-        => new(id, title, url, "excerpt", "https://cdn/c.png", publishedAt, author, avatar, "https://profile/jane");
+        // Each post has its own URL unless a test says otherwise: a known URL under a new id is ignored.
+        => new(id, title, url ?? $"https://blog.example/{id}", "excerpt", "https://cdn/c.png", publishedAt, author, avatar, "https://profile/jane");
+
+    // Every stored column of a tracked post except its Attempts navigation, for comparing rows by value.
+    private static object WithoutAttempts(AnnouncedBlogPost p) => new
+    {
+        p.PlatformPostId,
+        p.Url,
+        p.Title,
+        p.PublishedAtUtc,
+        p.Fingerprint,
+        p.FirstSeenUtc,
+        p.AnnouncedUtc,
+        p.Status,
+        p.ClaimedUtc,
+        p.AuthorName,
+        p.AuthorAvatarUrl,
+        p.AuthorProfileUrl,
+        p.Excerpt,
+        p.CoverImageUrl,
+    };
 
     [Fact]
     public async Task NewWithinWindow_DryRun_LeavesPendingAndRecordsDryRunAttempt()
@@ -49,14 +68,14 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Pending);
-        row.AnnouncedUtc.Should().BeNull();
-        (await db.AnnouncementAttempts.SingleAsync()).Outcome.Should().Be("DryRun");
+        Assert.Equal(AnnouncementStatus.Pending, row.Status);
+        Assert.Null(row.AnnouncedUtc);
+        Assert.Equal("DryRun", (await db.AnnouncementAttempts.SingleAsync()).Outcome);
         var run = await db.AnnouncementRuns.SingleAsync();
-        run.DryRun.Should().BeTrue();
-        run.New.Should().Be(1);
-        run.Announced.Should().Be(0);
-        announcer.Calls.Should().Be(1);
+        Assert.True(run.DryRun);
+        Assert.Equal(1, run.New);
+        Assert.Equal(0, run.Announced);
+        Assert.Equal(1, announcer.Calls);
     }
 
     [Fact]
@@ -69,10 +88,10 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Announced);
-        row.AnnouncedUtc.Should().Be(Now.UtcDateTime);
-        (await db.AnnouncementAttempts.SingleAsync()).Outcome.Should().Be("Success");
-        (await db.AnnouncementRuns.SingleAsync()).Announced.Should().Be(1);
+        Assert.Equal(AnnouncementStatus.Announced, row.Status);
+        Assert.Equal(Now.UtcDateTime, row.AnnouncedUtc);
+        Assert.Equal("Success", (await db.AnnouncementAttempts.SingleAsync()).Outcome);
+        Assert.Equal(1, (await db.AnnouncementRuns.SingleAsync()).Announced);
     }
 
     [Fact]
@@ -84,9 +103,9 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await detector.DetectAndAnnounceAsync(Data(Post(Guid.NewGuid().ToString(), Now.AddDays(-30))));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.SkippedTooOld);
-        announcer.Calls.Should().Be(0);
-        (await db.AnnouncementRuns.SingleAsync()).Skipped.Should().Be(1);
+        Assert.Equal(AnnouncementStatus.SkippedTooOld, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(0, announcer.Calls);
+        Assert.Equal(1, (await db.AnnouncementRuns.SingleAsync()).Skipped);
     }
 
     [Fact]
@@ -101,8 +120,49 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await detector.DetectAndAnnounceAsync(Data(posts));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Announced)).Should().Be(2);
-        (await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Pending)).Should().Be(3);
+        Assert.Equal(2, await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Announced));
+        Assert.Equal(3, await db.AnnouncedBlogPosts.CountAsync(p => p.Status == AnnouncementStatus.Pending));
+    }
+
+    [Fact]
+    public async Task MergedMultiAuthorPost_UnderAnAlreadyAnnouncedId_IsNotAnnouncedAgain()
+    {
+        const string url = "https://24days.in/umbraco-cms/2026/someone-should-organise/";
+        var firstAuthorsId = "d7f6ab2c-56f4-405e-b573-9a3a2d6f3512";
+        var secondAuthorsId = "06a42788-0000-4000-8000-000000000001";
+
+        // Before: the platform sent the post once per author, each under its own id (both rows
+        // tracked and announced by the site before it ignored a known URL under a new id).
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var detector = CreateDetector(announcer, new BlogAnnouncementsOptions { DryRun = false });
+        await detector.DetectAndAnnounceAsync(Data(Post(firstAuthorsId, Now.AddDays(-1), author: "Bernadet Goey", url: url)));
+        await detector.DetectAndAnnounceAsync(Data(Post(secondAuthorsId, Now.AddDays(-1), author: "Dutch Umbraco Alliance", url: url + "?split")));
+        Assert.Equal(2, announcer.Calls);
+
+        // After: one post under the first author's id, with every author.
+        await detector.DetectAndAnnounceAsync(Data(
+            Post(firstAuthorsId, Now.AddDays(-1), author: "Bernadet Goey & Dutch Umbraco Alliance", url: url)));
+
+        Assert.Equal(2, announcer.Calls);
+        await using var db = _factory.CreateDbContext();
+        var row = await db.AnnouncedBlogPosts.SingleAsync(p => p.PlatformPostId == Guid.Parse(firstAuthorsId));
+        Assert.Equal(AnnouncementStatus.Announced, row.Status);
+        Assert.Equal("Bernadet Goey & Dutch Umbraco Alliance", row.AuthorName);
+    }
+
+    [Fact]
+    public async Task KnownUrlUnderANewId_IsIgnored()
+    {
+        var announcer = new RecordingAnnouncer(DeliveryResult.Ok(204));
+        var detector = CreateDetector(announcer, new BlogAnnouncementsOptions { DryRun = false });
+        await detector.DetectAndAnnounceAsync(Data(Post(Guid.NewGuid().ToString(), Now.AddDays(-1), author: "Jane", url: "https://blog.example/post/")));
+
+        // Same post (trailing slash aside), new id and a different author line, so a new fingerprint.
+        await detector.DetectAndAnnounceAsync(Data(Post(Guid.NewGuid().ToString(), Now.AddDays(-1), author: "Jane & Joe", url: "https://blog.example/post")));
+
+        Assert.Equal(1, announcer.Calls);
+        await using var db = _factory.CreateDbContext();
+        Assert.Equal(1, await db.AnnouncedBlogPosts.CountAsync());
     }
 
     [Fact]
@@ -119,9 +179,9 @@ public class BlogAnnouncementDetectorTests : IDisposable
         var live = CreateDetector(announcer, new BlogAnnouncementsOptions { DryRun = false });
         await live.DetectAndAnnounceAsync(Data(Post(id, Now.AddDays(-1), avatar: "https://github.example/fixed.png")));
 
-        announcer.Payloads.Single().AvatarUrl.Should().Be("https://github.example/fixed.png");
+        Assert.Equal("https://github.example/fixed.png", announcer.Payloads.Single().AvatarUrl);
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).AuthorAvatarUrl.Should().Be("https://github.example/fixed.png");
+        Assert.Equal("https://github.example/fixed.png", (await db.AnnouncedBlogPosts.SingleAsync()).AuthorAvatarUrl);
     }
 
     [Fact]
@@ -145,8 +205,8 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using var verify = _factory.CreateDbContext();
         var after = await verify.AnnouncedBlogPosts.AsNoTracking().SingleAsync();
-        after.Should().BeEquivalentTo(before, o => o.Excluding(p => p.Attempts));
-        (await verify.AnnouncementAttempts.CountAsync()).Should().Be(1); // only the original delivery
+        Assert.Equal(WithoutAttempts(before), WithoutAttempts(after));
+        Assert.Equal(1, await verify.AnnouncementAttempts.CountAsync()); // only the original delivery
     }
 
     [Fact]
@@ -163,11 +223,11 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Title.Should().Be("Corrected Title");
-        row.Fingerprint.Should().Be(AnnouncementFingerprint.Compute("Jane", "Corrected Title", publishedAt));
-        row.Status.Should().Be(AnnouncementStatus.Announced); // untouched by the metadata refresh
-        row.AnnouncedUtc.Should().Be(Now.UtcDateTime);
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(1);
+        Assert.Equal("Corrected Title", row.Title);
+        Assert.Equal(AnnouncementFingerprint.Compute("Jane", "Corrected Title", publishedAt), row.Fingerprint);
+        Assert.Equal(AnnouncementStatus.Announced, row.Status); // untouched by the metadata refresh
+        Assert.Equal(Now.UtcDateTime, row.AnnouncedUtc);
+        Assert.Equal(1, await db.AnnouncementAttempts.CountAsync());
     }
 
     [Fact]
@@ -182,8 +242,9 @@ public class BlogAnnouncementDetectorTests : IDisposable
         var oldest = Post(Guid.NewGuid().ToString(), Now.AddDays(-2), title: "Oldest");
         await detector.DetectAndAnnounceAsync(Data(newest, middle, oldest));
 
-        announcer.Payloads.Select(p => p.Title).Should().Equal("Oldest", "Middle", "Newest");
-        announcer.Payloads.Select(p => p.PublishedAt).Should().BeInAscendingOrder();
+        Assert.Equal(new[] { "Oldest", "Middle", "Newest" }, announcer.Payloads.Select(p => p.Title));
+        var publishedAt = announcer.Payloads.Select(p => p.PublishedAt).ToList();
+        Assert.Equal(publishedAt.Order(), publishedAt);
     }
 
     [Fact]
@@ -198,8 +259,8 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await detector2.DetectAndAnnounceAsync(Data(Post(id, Now.AddDays(-1))));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.CountAsync()).Should().Be(1);
-        announcer2.Calls.Should().Be(0); // already Announced — nothing left to deliver
+        Assert.Equal(1, await db.AnnouncedBlogPosts.CountAsync());
+        Assert.Equal(0, announcer2.Calls); // already Announced — nothing left to deliver
     }
 
     [Fact]
@@ -215,7 +276,7 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await detector.DetectAndAnnounceAsync(Data(a, b));
 
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.CountAsync()).Should().Be(1);
+        Assert.Equal(1, await db.AnnouncedBlogPosts.CountAsync());
     }
 
     [Fact]
@@ -228,7 +289,7 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using (var db = _factory.CreateDbContext())
         {
-            (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Failed);
+            Assert.Equal(AnnouncementStatus.Failed, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
         }
 
         var succeeding = new RecordingAnnouncer(DeliveryResult.Ok(204));
@@ -237,8 +298,8 @@ public class BlogAnnouncementDetectorTests : IDisposable
         await detector2.DetectAndAnnounceAsync(Data(Post(id, Now.AddDays(-1))));
 
         await using var db2 = _factory.CreateDbContext();
-        (await db2.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Announced);
-        succeeding.Calls.Should().Be(1);
+        Assert.Equal(AnnouncementStatus.Announced, (await db2.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(1, succeeding.Calls);
     }
 
     /// <summary>
@@ -264,14 +325,14 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await detector.DetectAndAnnounceAsync(Data(Post(id, Now.AddDays(-1))));
 
-        firstCycle.Calls.Should().Be(1);
-        interloper.Calls.Should().Be(0, "the concurrent cycle should have found the post claimed");
+        Assert.Equal(1, firstCycle.Calls);
+        Assert.Equal(0, interloper.Calls); // the concurrent cycle should have found the post claimed
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Announced);
-        row.ClaimedUtc.Should().BeNull("a settled row holds no claim");
-        (await db.AnnouncementAttempts.CountAsync()).Should().Be(1);
+        Assert.Equal(AnnouncementStatus.Announced, row.Status);
+        Assert.Null(row.ClaimedUtc); // a settled row holds no claim
+        Assert.Equal(1, await db.AnnouncementAttempts.CountAsync());
     }
 
     [Fact]
@@ -284,8 +345,8 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Pending);
-        row.ClaimedUtc.Should().BeNull();
+        Assert.Equal(AnnouncementStatus.Pending, row.Status);
+        Assert.Null(row.ClaimedUtc);
     }
 
     /// <summary>
@@ -318,11 +379,11 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await detector.AnnounceQueuedAsync(0, 0, 0);
 
-        announcer.Calls.Should().Be(1);
+        Assert.Equal(1, announcer.Calls);
         await using var db = _factory.CreateDbContext();
         var row = await db.AnnouncedBlogPosts.SingleAsync();
-        row.Status.Should().Be(AnnouncementStatus.Announced);
-        row.ClaimedUtc.Should().BeNull();
+        Assert.Equal(AnnouncementStatus.Announced, row.Status);
+        Assert.Null(row.ClaimedUtc);
     }
 
     [Fact]
@@ -350,9 +411,9 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await detector.AnnounceQueuedAsync(0, 0, 0);
 
-        announcer.Calls.Should().Be(0);
+        Assert.Equal(0, announcer.Calls);
         await using var db = _factory.CreateDbContext();
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Claimed);
+        Assert.Equal(AnnouncementStatus.Claimed, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
     }
 
     /// <summary>
@@ -387,13 +448,13 @@ public class BlogAnnouncementDetectorTests : IDisposable
 
         await detector.DetectAndAnnounceAsync(Data(Post(id.ToString(), Now.AddDays(-1))));
 
-        interceptor.Fired.Should().BeTrue("the test must actually have injected the racing insert");
+        Assert.True(interceptor.Fired, "the test must actually have injected the racing insert");
 
         await using var db = _factory.CreateRawDbContext();
-        (await db.AnnouncedBlogPosts.CountAsync()).Should().Be(1, "the duplicate insert must not have landed");
+        Assert.Equal(1, await db.AnnouncedBlogPosts.CountAsync()); // the duplicate insert must not have landed
         // The other cycle's row is still delivered — it was Pending and this cycle claimed it.
-        (await db.AnnouncedBlogPosts.SingleAsync()).Status.Should().Be(AnnouncementStatus.Announced);
-        (await db.AnnouncementRuns.SingleAsync()).New.Should().Be(0, "the row was the other cycle's to count");
+        Assert.Equal(AnnouncementStatus.Announced, (await db.AnnouncedBlogPosts.SingleAsync()).Status);
+        Assert.Equal(0, (await db.AnnouncementRuns.SingleAsync()).New); // the row was the other cycle's to count
     }
 
     public void Dispose() => _factory.Dispose();

@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -79,14 +78,14 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(token),
         });
 
-        Validate(field, context).Should().BeEmpty();
+        Assert.Empty(Validate(field, context));
     }
 
     [Fact]
     public void Rejects_a_submission_with_no_token_at_all()
     {
         // This is the shape of a bot posting straight to the endpoint without rendering the form.
-        Validate(CreateField(), CreateRequest([])).Should().ContainSingle();
+        Assert.Single(Validate(CreateField(), CreateRequest([])));
     }
 
     [Fact]
@@ -104,10 +103,12 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = "not-a-real-protected-value",
         }));
 
-        logger.Messages.Should().HaveCount(2);
-        logger.Messages[0].Should().Contain("TokenAbsent").And.Contain("No token was posted");
-        logger.Messages[1].Should().Contain("TokenUnreadable").And.Contain("Data Protection keys are shared");
-        logger.Messages[0].Should().NotBe(logger.Messages[1]);
+        Assert.Equal(2, logger.Messages.Count);
+        Assert.Contains("TokenAbsent", logger.Messages[0]);
+        Assert.Contains("No token was posted", logger.Messages[0]);
+        Assert.Contains("TokenUnreadable", logger.Messages[1]);
+        Assert.Contains("Data Protection keys are shared", logger.Messages[1]);
+        Assert.NotEqual(logger.Messages[1], logger.Messages[0]);
     }
 
     [Fact]
@@ -121,7 +122,7 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = protectedToken[..^4] + "AAAA",
         });
 
-        Validate(field, context).Should().ContainSingle();
+        Assert.Single(Validate(field, context));
     }
 
     [Fact]
@@ -132,12 +133,12 @@ public class SpamGuardFieldTests
         var logger = new CapturingLogger();
         SpamGuardField field = CreateField(logger: logger);
 
-        Validate(field, CreateRequest(new Dictionary<string, string>
+        Assert.Single(Validate(field, CreateRequest(new Dictionary<string, string>
         {
             [FieldId + Constants.FormKeys.TokenSuffix] = "   ",
-        })).Should().ContainSingle();
+        })));
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("TokenAbsent");
+        Assert.Contains("TokenAbsent", Assert.Single(logger.Messages));
     }
 
     [Fact]
@@ -154,7 +155,7 @@ public class SpamGuardFieldTests
             [token.DecoyFieldName] = "spam",
         }));
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain(nameof(DecoyFieldSignal));
+        Assert.Contains(nameof(DecoyFieldSignal), Assert.Single(logger.Messages));
     }
 
     [Fact]
@@ -171,12 +172,11 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(token),
         });
 
-        Validate(field, context).Should().BeEmpty();
+        Assert.Empty(Validate(field, context));
 
         // The other field never ran, so it must not inherit this field's duration.
-        field.ConvertToRecord(new Field { Id = otherFieldId }, [], context).Should().BeEmpty();
-        field.ConvertToRecord(new Field { Id = FieldId }, [], context)
-            .Should().ContainSingle().Which.Should().Be("42.0s");
+        Assert.Empty(field.ConvertToRecord(new Field { Id = otherFieldId }, [], context));
+        Assert.Equal("42.0s", Assert.Single(field.ConvertToRecord(new Field { Id = FieldId }, [], context)));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class SpamGuardFieldTests
             [decoyToken.DecoyFieldName] = "spam",
         });
 
-        Validate(field, tooFast).Should().BeEquivalentTo(Validate(field, decoyFilled));
+        Assert.Equivalent(Validate(field, decoyFilled), Validate(field, tooFast), strict: true);
     }
 
     [Fact]
@@ -206,7 +206,7 @@ public class SpamGuardFieldTests
         SpamGuardField field = CreateField();
         field.ErrorMessage = "Sorry, please try again.";
 
-        Validate(field, CreateRequest([])).Should().ContainSingle().Which.Should().Be("Sorry, please try again.");
+        Assert.Equal("Sorry, please try again.", Assert.Single(Validate(field, CreateRequest([]))));
     }
 
     [Fact]
@@ -221,7 +221,7 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(TestHelpers.CreateToken()),
         });
 
-        Validate(field, context).Should().BeEmpty();
+        Assert.Empty(Validate(field, context));
     }
 
     [Fact]
@@ -233,7 +233,7 @@ public class SpamGuardFieldTests
         field.EnableTimingCheck = "False";
         field.RequireJavaScript = "False";
 
-        Validate(field, CreateRequest([])).Should().BeEmpty();
+        Assert.Empty(Validate(field, CreateRequest([])));
     }
 
     [Fact]
@@ -249,7 +249,7 @@ public class SpamGuardFieldTests
             [nameField.Id.ToString()] = "Cheap viagra, click here",
         }), form);
 
-        logger.Messages.Should().ContainSingle().Which.Should().NotContain("Cheap viagra");
+        Assert.DoesNotContain("Cheap viagra", Assert.Single(logger.Messages));
     }
 
     [Fact]
@@ -269,8 +269,9 @@ public class SpamGuardFieldTests
             [emailField.Id.ToString()] = "bot@spam.example",
         }), form);
 
-        logger.Messages.Should().ContainSingle()
-            .Which.Should().Contain("Name: 'John Bot'").And.Contain("Email: 'bot@spam.example'");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("Name: 'John Bot'", message);
+        Assert.Contains("Email: 'bot@spam.example'", message);
     }
 
     [Fact]
@@ -290,8 +291,9 @@ public class SpamGuardFieldTests
             [ssnField.Id.ToString()] = "123-45-6789",
         }), form);
 
-        logger.Messages.Should().ContainSingle()
-            .Which.Should().Contain("Name: 'John Bot'").And.NotContain("123-45-6789");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("Name: 'John Bot'", message);
+        Assert.DoesNotContain("123-45-6789", message);
     }
 
     [Fact]
@@ -303,12 +305,14 @@ public class SpamGuardFieldTests
         SpamGuardField field = CreateField(logger: logger);
 
         SpamGuardToken token = TestHelpers.CreateToken(renderedUtc: TestHelpers.Now.AddSeconds(-20));
-        Validate(field, CreateRequest(new Dictionary<string, string>
+        Assert.Empty(Validate(field, CreateRequest(new Dictionary<string, string>
         {
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(token),
-        })).Should().BeEmpty();
+        })));
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("accepted").And.Contain("Passed");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("accepted", message);
+        Assert.Contains("Passed", message);
     }
 
     [Fact]
@@ -320,9 +324,11 @@ public class SpamGuardFieldTests
         field.EnableTimingCheck = "False";
         field.RequireJavaScript = "False";
 
-        Validate(field, CreateRequest([])).Should().BeEmpty();
+        Assert.Empty(Validate(field, CreateRequest([])));
 
-        logger.Messages.Should().ContainSingle().Which.Should().Contain("accepted").And.Contain("AllSignalsDisabled");
+        var message = Assert.Single(logger.Messages);
+        Assert.Contains("accepted", message);
+        Assert.Contains("AllSignalsDisabled", message);
     }
 
     [Fact]
@@ -336,8 +342,8 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(TestHelpers.CreateToken()),
         });
 
-        Validate(field, context).Should().ContainSingle();
-        recorder.WasEvaluated.Should().BeFalse("a later signal should not run once an earlier one has rejected");
+        Assert.Single(Validate(field, context));
+        Assert.False(recorder.WasEvaluated, "a later signal should not run once an earlier one has rejected");
     }
 
     [Fact]
@@ -348,8 +354,8 @@ public class SpamGuardFieldTests
         // today and would make the form unsubmittable if this type were ever routed through base.ValidateField.
         SpamGuardField field = CreateField();
 
-        field.SupportsMandatory.Should().BeFalse();
-        field.SupportsRegex.Should().BeFalse();
+        Assert.False(field.SupportsMandatory);
+        Assert.False(field.SupportsRegex);
     }
 
     [Fact]
@@ -366,7 +372,7 @@ public class SpamGuardFieldTests
                      "username", "password",
                  })
         {
-            label.Should().NotContain(token, $"'{token}' is browser autofill vocabulary");
+            Assert.DoesNotContain(token, label); // '{token}' is browser autofill vocabulary
         }
     }
 
@@ -377,11 +383,11 @@ public class SpamGuardFieldTests
         // and RequireJavaScript to off, rather than all collapsing to false.
         SpamGuardFieldSettings settings = CreateField().ResolveSettings();
 
-        settings.EnableDecoyField.Should().BeTrue();
-        settings.EnableTimingCheck.Should().BeTrue();
-        settings.RequireJavaScript.Should().BeFalse();
-        settings.MinimumFillTime.Should().Be(TimeSpan.FromSeconds(3));
-        settings.MaximumFormAge.Should().Be(TimeSpan.FromHours(2));
+        Assert.True(settings.EnableDecoyField);
+        Assert.True(settings.EnableTimingCheck);
+        Assert.False(settings.RequireJavaScript);
+        Assert.Equal(TimeSpan.FromSeconds(3), settings.MinimumFillTime);
+        Assert.Equal(TimeSpan.FromHours(2), settings.MaximumFormAge);
     }
 
     [Fact]
@@ -392,17 +398,17 @@ public class SpamGuardFieldTests
         SpamGuardField field = CreateField();
         field.MinimumFillSeconds = "7.5";
 
-        field.ResolveSettings().MinimumFillTime.Should().Be(TimeSpan.FromSeconds(7.5));
+        Assert.Equal(TimeSpan.FromSeconds(7.5), field.ResolveSettings().MinimumFillTime);
     }
 
     [Fact]
     public void StoresData_follows_the_save_fill_duration_setting()
     {
         SpamGuardField field = CreateField();
-        field.StoresData.Should().BeFalse();
+        Assert.False(field.StoresData);
 
         field.SaveFillDuration = "True";
-        field.StoresData.Should().BeTrue();
+        Assert.True(field.StoresData);
     }
 
     [Fact]
@@ -417,10 +423,9 @@ public class SpamGuardFieldTests
             [FieldId + Constants.FormKeys.TokenSuffix] = _tokenService.Protect(token),
         });
 
-        Validate(field, context).Should().BeEmpty();
+        Assert.Empty(Validate(field, context));
 
-        field.ConvertToRecord(new Field { Id = FieldId }, [], context)
-            .Should().ContainSingle().Which.Should().Be("42.0s");
+        Assert.Equal("42.0s", Assert.Single(field.ConvertToRecord(new Field { Id = FieldId }, [], context)));
     }
 
     /// <summary>Captures formatted log messages so tests can assert on what an operator would actually see.</summary>

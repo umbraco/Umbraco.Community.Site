@@ -9,12 +9,16 @@
     "generate-client": "node scripts/generate-openapi.js https://localhost:44383/umbraco/openapi/umbracocommunityextensions.json"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "^0.85.0",
-    "@umbraco-cms/backoffice": "^*",
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@umbraco-cms/backoffice": "^19.0.0",
     "chalk": "^5.6.2",
-    "cross-env": "^10.1.0",
     "node-fetch": "^3.3.2",
     "typescript": "^5.9.3",
     "vite": "^7.1.9"
+  },
+  "overrides": {
+    "js-yaml": "^4.3.3",
+    "cross-spawn": "^7.1.2",
+    "dompurify": "^3.5.1"
   }
 }

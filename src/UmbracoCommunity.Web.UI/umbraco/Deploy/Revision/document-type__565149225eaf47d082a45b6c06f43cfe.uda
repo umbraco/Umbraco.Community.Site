@@ -1,0 +1,43 @@
+{
+  "Name": "Community Directory Page",
+  "Alias": "communityDirectoryPage",
+  "DefaultTemplate": "umb://template/01a2503a0fc47937873149b4b13adc59",
+  "AllowedTemplates": [
+    "umb://template/01a2503a0fc47937873149b4b13adc59"
+  ],
+  "HistoryCleanup": {},
+  "Icon": "icon-users",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/3644fa0d2e7a4413a914be0a50599e32",
+  "CompositionContentTypes": [
+    "umb://document-type/4d016f38e18a41a083395d2fc72f465f",
+    "umb://document-type/7828752a59fa481e8d5c85c75de9455f"
+  ],
+  "PropertyGroups": [],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/565149225eaf47d082a45b6c06f43cfe",
+  "Dependencies": [
+    {
+      "Udi": "umb://document-type-container/3644fa0d2e7a4413a914be0a50599e32",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/4d016f38e18a41a083395d2fc72f465f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/7828752a59fa481e8d5c85c75de9455f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://template/01a2503a0fc47937873149b4b13adc59",
+      "Ordering": true,
+      "Mode": "Exist"
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0-rc1"
+}

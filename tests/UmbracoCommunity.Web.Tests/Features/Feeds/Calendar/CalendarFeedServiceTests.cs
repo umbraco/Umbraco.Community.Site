@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -78,7 +77,7 @@ public class CalendarFeedServiceTests
         """;
         var (service, _, _) = CreateService(StubHandler.Json(json));
         var result = await service.GetUpcomingEventsAsync();
-        result.Select(e => e.Id).Should().Equal("live");
+        Assert.Equal("live", Assert.Single(result).Id);
     }
 
     [Fact]
@@ -92,7 +91,7 @@ public class CalendarFeedServiceTests
         var (service, _, _) = CreateService(StubHandler.Json(json));
         var result = await service.GetUpcomingEventsAsync();
 
-        result.Select(e => e.Id).Should().Equal("a", "b", "c");
+        Assert.Equal(new[] { "a", "b", "c" }, result.Select(e => e.Id));
     }
 
     [Fact]
@@ -105,7 +104,7 @@ public class CalendarFeedServiceTests
         var (service, _, _) = CreateService(StubHandler.Json(json));
         var result = await service.GetUpcomingEventsAsync();
 
-        result.Select(e => e.Id).Should().Equal("future");
+        Assert.Equal("future", Assert.Single(result).Id);
     }
 
     [Fact]
@@ -117,7 +116,7 @@ public class CalendarFeedServiceTests
         var (service, _, _) = CreateService(StubHandler.Json(json));
         var result = await service.GetUpcomingEventsAsync();
 
-        result.Should().BeEmpty();
+        Assert.Empty(result);
     }
 
     [Fact]
@@ -129,7 +128,7 @@ public class CalendarFeedServiceTests
         await service.GetUpcomingEventsAsync();
         await service.GetUpcomingEventsAsync();
 
-        handler.CallCount.Should().Be(1, "second request should be served from cache");
+        Assert.Equal(1, handler.CallCount); // second request should be served from cache
     }
 
     [Fact]
@@ -137,7 +136,7 @@ public class CalendarFeedServiceTests
     {
         var (service, _, _) = CreateService(StubHandler.Throws());
         var result = await service.GetUpcomingEventsAsync();
-        result.Should().BeEmpty();
+        Assert.Empty(result);
     }
 
     [Fact]
@@ -155,14 +154,14 @@ public class CalendarFeedServiceTests
             options: new CalendarFeedOptions { Url = "https://example.com/feed.json", CacheDurationInMinutes = 1 });
 
         var first = await service.GetUpcomingEventsAsync();
-        first.Select(e => e.Id).Should().Equal("good");
+        Assert.Equal("good", Assert.Single(first).Id);
 
         // IMemoryCache expiry isn't driven by TimeProvider; manually evict the primary entry to
         // simulate its expiry, leaving the stale fallback entry intact.
         cache.Remove("calendar-feed:primary");
 
         var second = await service.GetUpcomingEventsAsync();
-        second.Select(e => e.Id).Should().Equal("good");
+        Assert.Equal("good", Assert.Single(second).Id);
     }
 
     [Fact]
@@ -170,7 +169,7 @@ public class CalendarFeedServiceTests
     {
         var (service, _, _) = CreateService(StubHandler.Status(System.Net.HttpStatusCode.InternalServerError));
         var result = await service.GetUpcomingEventsAsync();
-        result.Should().BeEmpty();
+        Assert.Empty(result);
     }
 }
 

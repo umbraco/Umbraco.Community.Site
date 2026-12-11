@@ -1,4 +1,3 @@
-using FluentAssertions;
 using UmbracoCommunity.MeetBooking.Forms;
 using UmbracoCommunity.MeetBooking.Models;
 using Xunit;
@@ -15,16 +14,16 @@ public class MeetRequestRecordMapperTests
 
         var request = MeetRequestRecordMapper.Map(record);
 
-        request.RecordId.Should().Be(TestHelpers.RecordId);
-        request.RequesterName.Should().Be("Jane Doe");
-        request.CohostEmail.Should().Be("jane@gmail.com");
-        request.Title.Should().Be("Umbraco London meetup");
-        request.Description.Should().Be("Monthly meetup, two talks.");
-        request.StartLocal.Should().Be(new DateTime(2026, 9, 17, 19, 0, 0));
-        request.StartLocal.Kind.Should().Be(DateTimeKind.Unspecified);
-        request.DurationMinutes.Should().Be(90);
-        request.TimeZone.Should().Be("Europe/London");
-        request.RecordMeeting.Should().BeTrue("the fixture ticks the box");
+        Assert.Equal(TestHelpers.RecordId, request.RecordId);
+        Assert.Equal("Jane Doe", request.RequesterName);
+        Assert.Equal("jane@gmail.com", request.CohostEmail);
+        Assert.Equal("Umbraco London meetup", request.Title);
+        Assert.Equal("Monthly meetup, two talks.", request.Description);
+        Assert.Equal(new DateTime(2026, 9, 17, 19, 0, 0), request.StartLocal);
+        Assert.Equal(DateTimeKind.Unspecified, request.StartLocal.Kind);
+        Assert.Equal(90, request.DurationMinutes);
+        Assert.Equal("Europe/London", request.TimeZone);
+        Assert.True(request.RecordMeeting, "the fixture ticks the box");
     }
 
     [Theory]
@@ -36,7 +35,7 @@ public class MeetRequestRecordMapperTests
         var values = TestHelpers.ValidValues();
         values["meetingDate"] = stored;
         var request = MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values));
-        request.StartLocal.Should().Be(new DateTime(2026, 9, 17, 19, 0, 0));
+        Assert.Equal(new DateTime(2026, 9, 17, 19, 0, 0), request.StartLocal);
     }
 
     [Theory]
@@ -50,7 +49,7 @@ public class MeetRequestRecordMapperTests
     {
         var values = TestHelpers.ValidValues();
         values["recordMeeting"] = stored;
-        MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values)).RecordMeeting.Should().Be(expected);
+        Assert.Equal(expected, MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values)).RecordMeeting);
     }
 
     [Fact]
@@ -58,7 +57,7 @@ public class MeetRequestRecordMapperTests
     {
         var values = TestHelpers.ValidValues();
         values["recordMeeting"] = false;
-        MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values)).RecordMeeting.Should().BeFalse();
+        Assert.False(MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values)).RecordMeeting);
     }
 
     [Theory]
@@ -76,7 +75,7 @@ public class MeetRequestRecordMapperTests
 
         var act = () => MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values));
 
-        act.Should().Throw<MeetRequestMappingException>().Which.Alias.Should().Be(alias);
+        Assert.Equal(alias, Assert.ThrowsAny<MeetRequestMappingException>(act).Alias);
     }
 
     [Theory]
@@ -96,7 +95,7 @@ public class MeetRequestRecordMapperTests
 
         var act = () => MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values));
 
-        act.Should().Throw<MeetRequestMappingException>().Which.Alias.Should().Be(alias);
+        Assert.Equal(alias, Assert.ThrowsAny<MeetRequestMappingException>(act).Alias);
     }
 
     [Fact]
@@ -108,7 +107,7 @@ public class MeetRequestRecordMapperTests
 
         var act = () => MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values));
 
-        act.Should().Throw<MeetRequestMappingException>().Which.Alias.Should().Be("startTime");
+        Assert.Equal("startTime", Assert.ThrowsAny<MeetRequestMappingException>(act).Alias);
     }
 
     [Theory]
@@ -123,8 +122,8 @@ public class MeetRequestRecordMapperTests
 
         var request = MeetRequestRecordMapper.Map(TestHelpers.Record(TestHelpers.Form(), values));
 
-        request.Description.Should().BeEmpty();
-        request.Title.Should().Be("Umbraco London meetup");
+        Assert.Empty(request.Description);
+        Assert.Equal("Umbraco London meetup", request.Title);
     }
 
 
@@ -136,8 +135,8 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState()));
 
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij");
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().BeEmpty();
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false));
+        Assert.Empty(record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -150,8 +149,11 @@ public class MeetRequestRecordMapperTests
 
         // A Hidden field is nvarchar(255) and a real state object is ~600 characters; writing it there took the whole
         // approve request down. State belongs in IMeetStateStore.
-        record.GetRecordFieldByAlias("provisioningState").Should().BeNull();
-        record.RecordFields.Values.Should().OnlyContain(f => f.ValuesAsString(false).Length <= MeetRequestRecordMapper.MaxFormFieldLength);
+        Assert.Null(record.GetRecordFieldByAlias("provisioningState"));
+        Assert.NotEmpty(record.RecordFields.Values);
+        Assert.All(record.RecordFields.Values, f => Assert.True(
+            f.ValuesAsString(false).Length <= MeetRequestRecordMapper.MaxFormFieldLength,
+            $"'{f.Alias}' is {f.ValuesAsString(false).Length} characters"));
     }
 
     [Fact]
@@ -169,8 +171,7 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(state));
 
-        record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false)
-            .Should().Be("Open the event as the host account → Co-hosts → add someone@example.com → Save.");
+        Assert.Equal("Open the event as the host account → Co-hosts → add someone@example.com → Save.", record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -185,7 +186,7 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(state));
 
-        record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false).Should().Contain("co-host");
+        Assert.Contains("co-host", record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -199,7 +200,7 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(state));
 
-        record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false).Should().BeEmpty();
+        Assert.Empty(record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -211,13 +212,13 @@ public class MeetRequestRecordMapperTests
         var values = TestHelpers.ValidValues();
         values.Remove("transcribeMeeting");
 
-        MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting.Should().BeFalse();
+        Assert.False(MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting);
 
         values["transcribeMeeting"] = false;
-        MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting.Should().BeFalse();
+        Assert.False(MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting);
 
         values["transcribeMeeting"] = true;
-        MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting.Should().BeTrue();
+        Assert.True(MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting);
     }
 
     [Fact]
@@ -228,7 +229,7 @@ public class MeetRequestRecordMapperTests
         var values = TestHelpers.ValidValues();
         values["transcribeMeeting"] = "true";
 
-        MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting.Should().BeTrue();
+        Assert.True(MeetRequestRecordMapper.Map(TestHelpers.Record(form, values)).TranscribeMeeting);
     }
 
     [Fact]
@@ -241,14 +242,14 @@ public class MeetRequestRecordMapperTests
         state.CohostManual = false;
         state.CohostSkipped = true;
 
-        state.IsComplete.Should().BeTrue();
+        Assert.True(state.IsComplete);
 
         var form = TestHelpers.Form();
         var record = TestHelpers.Record(form, TestHelpers.ValidValues());
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(state));
 
-        record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false).Should().BeEmpty();
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().BeEmpty();
+        Assert.Empty(record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false));
+        Assert.Empty(record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -261,7 +262,7 @@ public class MeetRequestRecordMapperTests
         state.CohostManual = false;
         state.CohostSkipped = false;
 
-        state.IsComplete.Should().BeFalse();
+        Assert.False(state.IsComplete);
     }
 
     [Fact]
@@ -273,8 +274,8 @@ public class MeetRequestRecordMapperTests
 
         var restored = MeetProvisioningState.FromJson(state.ToJson())!;
 
-        restored.CohostSkipped.Should().BeTrue();
-        restored.IsComplete.Should().BeTrue();
+        Assert.True(restored.CohostSkipped);
+        Assert.True(restored.IsComplete);
     }
 
     [Fact]
@@ -292,9 +293,8 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(state));
 
-        record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false).Should().Contain("Co-hosts");
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false)
-            .Should().Be("cohost: POST v2beta/spaces/XYZ/members → HTTP 404: Method not found.");
+        Assert.Contains("Co-hosts", record.GetRecordFieldByAlias("cohostAction")!.ValuesAsString(false));
+        Assert.Equal("cohost: POST v2beta/spaces/XYZ/members → HTTP 404: Method not found.", record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -305,7 +305,7 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState()));
 
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().BeEmpty();
+        Assert.Empty(record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
     }
 
     [Fact]
@@ -317,8 +317,8 @@ public class MeetRequestRecordMapperTests
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Failure("cohost", new string('x', 4000)));
 
         var written = record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false);
-        written.Length.Should().Be(MeetRequestRecordMapper.MaxFormFieldLength);
-        written.Should().EndWith("\u2026");
+        Assert.Equal(MeetRequestRecordMapper.MaxFormFieldLength, written.Length);
+        Assert.EndsWith("\u2026", written);
     }
 
     [Fact]
@@ -330,8 +330,8 @@ public class MeetRequestRecordMapperTests
 
         MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Failure("cohost", "HTTP 403", partial));
 
-        record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false).Should().Be("cohost: HTTP 403");
-        record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false).Should().Be("https://meet.google.com/abc-defg-hij", "a partially created Meet is still a Meet");
+        Assert.Equal("cohost: HTTP 403", record.GetRecordFieldByAlias("provisioningError")!.ValuesAsString(false));
+        Assert.Equal("https://meet.google.com/abc-defg-hij", record.GetRecordFieldByAlias("meetLink")!.ValuesAsString(false)); // a partially created Meet is still a Meet
     }
 
     [Fact]
@@ -340,15 +340,15 @@ public class MeetRequestRecordMapperTests
         var form = TestHelpers.Form();
         var values = TestHelpers.ValidValues();      // no hidden-field values → no RecordFields for them
         var record = TestHelpers.Record(form, values);
-        record.GetRecordFieldByAlias("meetLink").Should().BeNull();
+        Assert.Null(record.GetRecordFieldByAlias("meetLink"));
 
         var created = MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState()));
 
-        created.Select(f => f.Alias).Should().BeEquivalentTo(["meetLink", "provisioningError", "cohostAction"]);
+        Assert.Equal(new[] { "cohostAction", "meetLink", "provisioningError" }, created.Select(f => f.Alias).Order());
         var field = record.GetRecordFieldByAlias("meetLink");
-        field.Should().NotBeNull();
-        field!.FieldId.Should().Be(form.AllFields.First(f => f.Alias == "meetLink").Id);
-        field.Record.Should().Be(record.Id);
+        Assert.NotNull(field);
+        Assert.Equal(form.AllFields.First(f => f.Alias == "meetLink").Id, field!.FieldId);
+        Assert.Equal(record.Id, field.Record);
     }
 
     [Fact]
@@ -359,7 +359,7 @@ public class MeetRequestRecordMapperTests
         values["meetLink"] = ""; values["provisioningError"] = ""; values["cohostAction"] = "";
         var record = TestHelpers.Record(form, values);
 
-        MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState())).Should().BeEmpty();
+        Assert.Empty(MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState())));
     }
 
     [Fact]
@@ -370,7 +370,7 @@ public class MeetRequestRecordMapperTests
 
         var act = () => MeetRequestRecordMapper.WriteResult(record, form, ProvisionResult.Success(TestHelpers.CompleteState()));
 
-        act.Should().Throw<MeetRequestMappingException>().Which.Alias.Should().Be("meetLink");
+        Assert.Equal("meetLink", Assert.ThrowsAny<MeetRequestMappingException>(act).Alias);
     }
 
 }

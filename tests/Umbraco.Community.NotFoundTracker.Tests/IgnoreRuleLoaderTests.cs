@@ -30,8 +30,8 @@ public class IgnoreRuleLoaderTests : IDisposable
     {
         var snapshot = await BuildLoader().LoadAsync(CancellationToken.None);
 
-        snapshot.Global.ExactPaths.Should().BeEmpty();
-        snapshot.ByHostname.Should().BeEmpty();
+        Assert.Empty(snapshot.Global.ExactPaths);
+        Assert.Empty(snapshot.ByHostname);
     }
 
     [Fact]
@@ -52,10 +52,10 @@ public class IgnoreRuleLoaderTests : IDisposable
 
         var snapshot = await BuildLoader().LoadAsync(CancellationToken.None);
 
-        snapshot.Global.ExactPaths.Should().Contain("/wp-login.php");
-        snapshot.Global.PrefixPaths.Matches("/wp-admin").Should().BeTrue();
-        snapshot.Global.PrefixPaths.Matches("/wp-admin/login").Should().BeTrue();
-        snapshot.ByHostname.Should().BeEmpty();
+        Assert.Contains("/wp-login.php", snapshot.Global.ExactPaths);
+        Assert.True(snapshot.Global.PrefixPaths.Matches("/wp-admin"));
+        Assert.True(snapshot.Global.PrefixPaths.Matches("/wp-admin/login"));
+        Assert.Empty(snapshot.ByHostname);
     }
 
     [Fact]
@@ -76,9 +76,9 @@ public class IgnoreRuleLoaderTests : IDisposable
 
         var snapshot = await BuildLoader().LoadAsync(CancellationToken.None);
 
-        snapshot.ByHostname.Should().HaveCount(2);
-        snapshot.ByHostname["site-a.example"].ExactPaths.Should().Contain("/old-page");
-        snapshot.ByHostname["site-b.example"].PrefixPaths.Matches("/legacy/old").Should().BeTrue();
+        Assert.Equal(2, snapshot.ByHostname.Count);
+        Assert.Contains("/old-page", snapshot.ByHostname["site-a.example"].ExactPaths);
+        Assert.True(snapshot.ByHostname["site-b.example"].PrefixPaths.Matches("/legacy/old"));
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public class IgnoreRuleLoaderTests : IDisposable
 
         // Hostname stored is lowercased on the snapshot side so lookups by lowercased
         // request hostname find the bucket.
-        snapshot.ByHostname.Should().ContainKey("example.com");
+        Assert.Contains("example.com", snapshot.ByHostname);
     }
 
     private sealed class TestFactory : IDbContextFactory<NotFoundTrackerDbContext>

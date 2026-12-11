@@ -6,11 +6,20 @@ import {
   umbConfirmModal,
 } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
-import { BlogAnnouncementsApi } from "./api/blog-announcements-api.js";
-import type { PostListItem } from "./api/blog-announcements-types.js";
-import { PostStatus } from "./api/blog-announcements-types.js";
+import { getPosts, postPostsByIdAnnounce, putPostsByIdSuppression, deletePostsByIdSuppression } from "../../api/sdk.gen.js";
+import type { PostListItem } from "../../api/types.gen.js";
+import { errorMessage } from "./blog-announcements.errors.js";
 import { POST_DETAILS_MODAL } from "./modals/post-details-modal.token.js";
-import { STATUS_LABELS, statusColor, absoluteTime, relativeTime, parseServerDate } from "./blog-announcements.helpers.js";
+import {
+  PostStatus,
+  STATUS_LABELS,
+  SUPPRESS_CONFIRM,
+  UNSUPPRESS_CONFIRM,
+  statusColor,
+  absoluteTime,
+  relativeTime,
+  parseServerDate,
+} from "./blog-announcements.helpers.js";
 
 const STATUS_OPTIONS = [
   { name: "All statuses", value: "" },
@@ -94,18 +103,20 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
     this.loading = true;
     this.error = null;
     try {
-      const result = await BlogAnnouncementsApi.listPosts({
-        status: this.statusFilter === "" ? undefined : Number(this.statusFilter),
-        search: this.search || undefined,
-        from: this.fromDate ? new Date(this.fromDate).toISOString() : undefined,
-        to: this.toDate ? new Date(`${this.toDate}T23:59:59`).toISOString() : undefined,
-        skip: this.skip,
-        take: this.take,
+      const { data: result } = await getPosts({
+        query: {
+          status: this.statusFilter === "" ? undefined : Number(this.statusFilter),
+          search: this.search || undefined,
+          from: this.fromDate ? new Date(this.fromDate).toISOString() : undefined,
+          to: this.toDate ? new Date(`${this.toDate}T23:59:59`).toISOString() : undefined,
+          skip: this.skip,
+          take: this.take,
+        },
       });
       this.items = result.items;
       this.total = result.total;
     } catch (e) {
-      this.error = (e as Error).message;
+      this.error = errorMessage(e);
     } finally {
       this.loading = false;
     }
@@ -128,7 +139,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
     } catch {
       // closed without submit
     }
-    // The modal's "Mark as not announced" action can change the post's status — refresh the list.
+    // The modal's "Mark as not announced" / "Suppress" / "Unsuppress" actions can change the post's status — refresh the list.
     this.load();
   }
 
@@ -161,7 +172,7 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
   private async deliver(item: PostListItem, trigger: "Repost" | "PostNow") {
     this.setBusy(item.platformPostId, true);
     try {
-      const result = await BlogAnnouncementsApi.announce(item.platformPostId, trigger);
+      const { data: result } = await postPostsByIdAnnounce({ path: { id: item.platformPostId }, body: { trigger } });
       if (result.dryRun) {
         this.notify("warning", "Dry-run: nothing posted", "Dry-run mode is on — the payload was logged but not sent to Discord.");
       } else if (result.outcome === "Success") {
@@ -171,7 +182,43 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
       }
       await this.load();
     } catch (e) {
-      this.notify("danger", "Delivery failed", (e as Error).message);
+      this.notify("danger", "Delivery failed", errorMessage(e));
+    } finally {
+      this.setBusy(item.platformPostId, false);
+    }
+  }
+
+  private async suppress(item: PostListItem) {
+    try {
+      await umbConfirmModal(this, { ...SUPPRESS_CONFIRM, color: "danger" });
+    } catch {
+      return; // cancelled
+    }
+    this.setBusy(item.platformPostId, true);
+    try {
+      await putPostsByIdSuppression({ path: { id: item.platformPostId } });
+      this.notify("positive", "Post suppressed", "It's hidden from the community blog listings, RSS feed and search.");
+      await this.load();
+    } catch (e) {
+      this.notify("danger", "Couldn't suppress the post", errorMessage(e));
+    } finally {
+      this.setBusy(item.platformPostId, false);
+    }
+  }
+
+  private async unsuppress(item: PostListItem) {
+    try {
+      await umbConfirmModal(this, UNSUPPRESS_CONFIRM);
+    } catch {
+      return; // cancelled
+    }
+    this.setBusy(item.platformPostId, true);
+    try {
+      await deletePostsByIdSuppression({ path: { id: item.platformPostId } });
+      this.notify("positive", "Post unsuppressed", "It's shown in the community blog listings, RSS feed and search again.");
+      await this.load();
+    } catch (e) {
+      this.notify("danger", "Couldn't unsuppress the post", errorMessage(e));
     } finally {
       this.setBusy(item.platformPostId, false);
     }
@@ -272,6 +319,8 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
 
   private renderRow(item: PostListItem) {
     const busy = this.busyIds.has(item.platformPostId);
+    const suppressed = item.status === PostStatus.Suppressed;
+    const inFlight = item.status === PostStatus.Claimed;
     const canPostNow = item.status === PostStatus.Pending || item.status === PostStatus.SkippedTooOld;
     return html`
       <uui-table-row>
@@ -299,9 +348,14 @@ export class BlogAnnouncementsPostsTabElement extends UmbElementMixin(LitElement
         </uui-table-cell>
         <uui-table-cell>
           <div class="row-actions">
-            ${canPostNow
-              ? html`<uui-button compact look="primary" label="Post now" ?disabled=${busy} @click=${() => this.postNow(item)}></uui-button>`
-              : html`<uui-button compact look="secondary" label="Repost" ?disabled=${busy} @click=${() => this.repost(item)}></uui-button>`}
+            ${suppressed
+              ? html`<uui-button compact look="secondary" label="Unsuppress" ?disabled=${busy} @click=${() => this.unsuppress(item)}></uui-button>`
+              : canPostNow
+                ? html`<uui-button compact look="primary" label="Post now" ?disabled=${busy} @click=${() => this.postNow(item)}></uui-button>`
+                : html`<uui-button compact look="secondary" label="Repost" ?disabled=${busy} @click=${() => this.repost(item)}></uui-button>`}
+            ${suppressed || inFlight
+              ? nothing
+              : html`<uui-button compact look="secondary" color="danger" label="Suppress" ?disabled=${busy} @click=${() => this.suppress(item)}></uui-button>`}
             <uui-button compact look="secondary" label="Details" @click=${() => this.openDetails(item)}></uui-button>
           </div>
         </uui-table-cell>

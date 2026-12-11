@@ -13,7 +13,7 @@ public class UrlNormalizerTests
     [InlineData(null, "/")]
     public void NormalizePath_lowercases_and_keeps_leading_slash(string? input, string expected)
     {
-        UrlNormalizer.NormalizePath(input).Should().Be(expected);
+        Assert.Equal(expected, UrlNormalizer.NormalizePath(input));
     }
 
     [Theory]
@@ -22,7 +22,7 @@ public class UrlNormalizerTests
     [InlineData("///foo//bar", "/foo/bar")]
     public void NormalizePath_collapses_leading_and_duplicate_slashes(string input, string expected)
     {
-        UrlNormalizer.NormalizePath(input).Should().Be(expected);
+        Assert.Equal(expected, UrlNormalizer.NormalizePath(input));
     }
 
     [Theory]
@@ -32,7 +32,7 @@ public class UrlNormalizerTests
     [InlineData("WWW.SITE.NET", "www.site.net")]
     public void NormalizeHostname_lowercases_and_handles_null(string? input, string expected)
     {
-        UrlNormalizer.NormalizeHostname(input).Should().Be(expected);
+        Assert.Equal(expected, UrlNormalizer.NormalizeHostname(input));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public class UrlNormalizerTests
     {
         var longPath = "/" + new string('a', 3000);
         var result = UrlNormalizer.NormalizePath(longPath);
-        result.Length.Should().Be(2048);
-        result.Should().StartWith("/aaa");
+        Assert.Equal(2048, result.Length);
+        Assert.StartsWith("/aaa", result);
     }
 }

@@ -1,4 +1,4 @@
-using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Moq;
@@ -42,18 +42,41 @@ public class ProfileApiControllerTests : IDisposable
         await _store.GetOrStartOnboardingAsync(_memberKey, Handle, "The Octocat");
     }
 
-    private ProfileApiController CreateController(bool signedIn = true)
+    private ProfileApiController CreateController(bool signedIn = true, string? editAsHeader = null)
     {
         var memberManager = new Mock<IMemberManager>();
         memberManager
             .Setup(m => m.GetCurrentMemberAsync())
             .ReturnsAsync(signedIn ? new MemberIdentityUser { Key = _memberKey, UserName = Handle } : null);
 
-        return new ProfileApiController(TestProfileEditSubjects.Resolver(memberManager.Object, store: _store), _store, null!, null!, null!, null!);
+        var controller = new ProfileApiController(memberManager.Object, _store, null!, null!);
+        if (editAsHeader != null)
+        {
+            // The header the removed "edit as" feature used to send: it must not change whose profile is edited.
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Headers["X-Profile-Edit-As"] = editAsHeader;
+            controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+        }
+
+        return controller;
+    }
+
+    [Fact]
+    public async Task A_request_naming_another_member_only_ever_changes_the_signed_in_members_profile()
+    {
+        await CreateProfileAsync();
+        var otherKey = Guid.NewGuid();
+        await _store.GetOrStartOnboardingAsync(otherKey, "hubot", "Hubot");
+
+        var result = await CreateController(editAsHeader: "hubot").UpdateBio(new UpdateBioRequest("Mine"), default);
+
+        Assert.Equal("Mine", Details(result).Bio);
+        Assert.Equal("Mine", (await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
+        Assert.Null((await _store.GetByMemberKeyAsync(otherKey))!.Bio);
     }
 
     private static ProfileDetailsResponse Details(IActionResult result) =>
-        result.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<ProfileDetailsResponse>().Subject;
+        Assert.IsType<ProfileDetailsResponse>(Assert.IsType<OkObjectResult>(result).Value);
 
     [Fact]
     public async Task A_headline_over_the_limit_is_rejected()
@@ -62,8 +85,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest(new string('a', ProfileText.MaxHeadlineLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Headline.Should().BeNull();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Headline);
     }
 
     [Fact]
@@ -74,9 +97,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest(headline), default);
 
-        var details = Details(result);
-        details.Headline.Should().Be(headline);
-        details.HasCustomHeadline.Should().BeTrue();
+        Assert.Equal(headline, Details(result).Headline);
     }
 
     [Fact]
@@ -87,11 +108,11 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest($"  {headline}  "), default);
 
-        Details(result).Headline.Should().Be(headline);
+        Assert.Equal(headline, Details(result).Headline);
     }
 
     [Fact]
-    public async Task A_whitespace_headline_is_stored_as_null_and_the_GitHub_company_is_returned()
+    public async Task An_empty_headline_clears_it_and_never_falls_back_to_the_GitHub_company()
     {
         await CreateProfileAsync();
         await _store.SetGitHubDefaultsAsync(_memberKey, null, "umbraco", DateTime.UtcNow);
@@ -99,11 +120,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest("   "), default);
 
-        var details = Details(result);
-        details.Headline.Should().Be("umbraco");
-        details.HasCustomHeadline.Should().BeFalse();
-        details.GitHubHeadline.Should().Be("umbraco");
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Headline.Should().BeNull();
+        Assert.Null(Details(result).Headline);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Headline);
     }
 
     [Fact]
@@ -113,7 +131,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController(signedIn: false).UpdateHeadline(new UpdateHeadlineRequest("Hello"), default);
 
-        result.Should().BeOfType<UnauthorizedResult>();
+        Assert.IsType<UnauthorizedResult>(result);
     }
 
     [Fact]
@@ -123,7 +141,7 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateHeadline(new UpdateHeadlineRequest("Hello"), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
@@ -133,12 +151,12 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateBio(new UpdateBioRequest(new string('a', ProfileText.MaxBioLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Bio.Should().BeNull();
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
     }
 
     [Fact]
-    public async Task An_empty_bio_is_stored_as_null_and_the_GitHub_bio_is_returned()
+    public async Task An_empty_bio_clears_it_and_never_falls_back_to_the_GitHub_bio()
     {
         await CreateProfileAsync();
         await _store.SetGitHubDefaultsAsync(_memberKey, "Bio from GitHub", null, DateTime.UtcNow);
@@ -146,10 +164,8 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateBio(new UpdateBioRequest(""), default);
 
-        var details = Details(result);
-        details.Bio.Should().Be("Bio from GitHub");
-        details.HasCustomBio.Should().BeFalse();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.Bio.Should().BeNull();
+        Assert.Null(Details(result).Bio);
+        Assert.Null((await _store.GetByMemberKeyAsync(_memberKey))!.Bio);
     }
 
     [Fact]
@@ -159,23 +175,33 @@ public class ProfileApiControllerTests : IDisposable
 
         var result = await CreateController().UpdateDisplayName(new UpdateDisplayNameRequest(new string('a', ProfileText.MaxDisplayNameLength + 1)), default);
 
-        result.Should().BeOfType<BadRequestObjectResult>();
+        Assert.IsType<BadRequestObjectResult>(result);
     }
 
     [Fact]
-    public async Task A_display_name_is_saved_and_clearing_it_returns_the_GitHub_name()
+    public async Task A_display_name_is_saved_trimmed()
+    {
+        await CreateProfileAsync();
+
+        var saved = Details(await CreateController().UpdateDisplayName(new UpdateDisplayNameRequest(" Octo "), default));
+
+        Assert.Equal("Octo", saved.DisplayName);
+        Assert.Equal("Octo", (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayNameOverride);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task An_empty_display_name_is_rejected_and_the_name_is_kept(string? displayName)
     {
         await CreateProfileAsync();
         var controller = CreateController();
+        await controller.UpdateDisplayName(new UpdateDisplayNameRequest("Octo"), default);
 
-        var saved = Details(await controller.UpdateDisplayName(new UpdateDisplayNameRequest(" Octo "), default));
-        saved.DisplayName.Should().Be("Octo");
-        saved.HasCustomDisplayName.Should().BeTrue();
-        saved.DefaultDisplayName.Should().Be("The Octocat");
+        var result = await controller.UpdateDisplayName(new UpdateDisplayNameRequest(displayName), default);
 
-        var cleared = Details(await controller.UpdateDisplayName(new UpdateDisplayNameRequest(""), default));
-        cleared.DisplayName.Should().Be("The Octocat");
-        cleared.HasCustomDisplayName.Should().BeFalse();
-        (await _store.GetByMemberKeyAsync(_memberKey))!.DisplayName.Should().Be("The Octocat");
+        Assert.Equivalent(new { error = "Please enter your name. It can't be empty." }, Assert.IsType<BadRequestObjectResult>(result).Value);
+        Assert.Equal("Octo", (await _store.GetByMemberKeyAsync(_memberKey))!.EffectiveDisplayName);
     }
 }

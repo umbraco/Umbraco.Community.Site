@@ -10,7 +10,13 @@
         "allowInAreas": true,
         "columnSpanOptions": [
           {
+            "columnSpan": 4
+          },
+          {
             "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
           },
           {
             "columnSpan": 12
@@ -54,10 +60,16 @@
         "settingsElementTypeKey": "0a12408a-e550-43ff-a50d-331b2df9ae84",
         "columnSpanOptions": [
           {
-            "columnSpan": 12
+            "columnSpan": 4
           },
           {
             "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
+          },
+          {
+            "columnSpan": 12
           }
         ],
         "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
@@ -75,10 +87,16 @@
         "allowInAreas": true,
         "columnSpanOptions": [
           {
-            "columnSpan": 12
+            "columnSpan": 4
           },
           {
             "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
+          },
+          {
+            "columnSpan": 12
           }
         ],
         "settingsElementTypeKey": "c4e6e203-244c-4cf4-864a-eec650508a40",
@@ -91,7 +109,13 @@
         "settingsElementTypeKey": "c4e6e203-244c-4cf4-864a-eec650508a40",
         "columnSpanOptions": [
           {
+            "columnSpan": 4
+          },
+          {
             "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
           },
           {
             "columnSpan": 12
@@ -114,7 +138,13 @@
         "settingsElementTypeKey": "192ec43a-ea4a-42f7-a09d-48abf9c2e09f",
         "columnSpanOptions": [
           {
+            "columnSpan": 4
+          },
+          {
             "columnSpan": 6
+          },
+          {
+            "columnSpan": 8
           },
           {
             "columnSpan": 12
@@ -243,6 +273,18 @@
         "groupKey": "58854c83-8a13-458e-8fe2-d27bbfa7ea5f"
       },
       {
+        "contentElementTypeKey": "cec1e283-49e2-461b-81ee-33a07d1d84f1",
+        "settingsElementTypeKey": "d9037321-8e1f-4e25-87be-a0c7226433eb",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "columnSpanOptions": [
+          {
+            "columnSpan": 12
+          }
+        ],
+        "groupKey": "58854c83-8a13-458e-8fe2-d27bbfa7ea5f"
+      },
+      {
         "contentElementTypeKey": "58b66287-d573-4883-a87f-7e8efed122ed",
         "allowAtRoot": true,
         "allowInAreas": true,
@@ -276,6 +318,30 @@
         "allowAtRoot": true,
         "allowInAreas": true,
         "settingsElementTypeKey": "858a88b9-eeb7-447d-8d3a-d3a67601045f",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "fdcd375a-8ea8-4f19-b712-34d49dbc4b5c",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "add1d874-dd54-45db-b25c-2c805d9b608e",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "0a956ed7-29d6-4c40-b33b-242f97180091",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "c62f28e4-7f8a-4eb5-bdf4-dc9b39daf2e8",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "513be227-7919-4cc9-b2c4-5a4dfa16f0b5",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "b91a0322-2ac5-48d2-8b11-f2e1abe5028b",
         "editorSize": "large",
         "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
       }
@@ -316,6 +382,9 @@
       "Udi": "umb://document-type/0a12408ae55043ffa50d331b2df9ae84"
     },
     {
+      "Udi": "umb://document-type/0a956ed729d64c40b33b242f97180091"
+    },
+    {
       "Udi": "umb://document-type/0ac6f64c6c6a4ebe90a59c06e7ad1b61"
     },
     {
@@ -353,6 +422,9 @@
     },
     {
       "Udi": "umb://document-type/471d520790044bd598c9db2351678562"
+    },
+    {
+      "Udi": "umb://document-type/513be22779194cc9b2c45a4dfa16f0b5"
     },
     {
       "Udi": "umb://document-type/527ea1d78b3046299695b2f75e44448a"
@@ -406,6 +478,9 @@
       "Udi": "umb://document-type/a801c7a3117e488bbf4105185c16a3ba"
     },
     {
+      "Udi": "umb://document-type/add1d874dd5445dbb25c2c805d9b608e"
+    },
+    {
       "Udi": "umb://document-type/ae9343a6012e4d269e5d8beffbbcf1e0"
     },
     {
@@ -418,10 +493,16 @@
       "Udi": "umb://document-type/b6be98c39ded4cfb9dfc574a85ac289c"
     },
     {
+      "Udi": "umb://document-type/b91a03222ac548d28b11f2e1abe5028b"
+    },
+    {
       "Udi": "umb://document-type/c39783fb08c34a3488a430949d342c17"
     },
     {
       "Udi": "umb://document-type/c4e6e203244c4cf4864aeec650508a40"
+    },
+    {
+      "Udi": "umb://document-type/c62f28e47f8a4eb5bdf4dc9b39daf2e8"
     },
     {
       "Udi": "umb://document-type/c735ca50061246809525c72449af1e75"
@@ -439,6 +520,9 @@
       "Udi": "umb://document-type/cdca4cc35b164081906873e30005add5"
     },
     {
+      "Udi": "umb://document-type/cec1e28349e2461b81ee33a07d1d84f1"
+    },
+    {
       "Udi": "umb://document-type/cf29263f836d4c3c9260c408365fa346"
     },
     {
@@ -446,6 +530,9 @@
     },
     {
       "Udi": "umb://document-type/d772969ac9e84809b9525d17ae4a899d"
+    },
+    {
+      "Udi": "umb://document-type/d90373218e1f4e2587bea0c7226433eb"
     },
     {
       "Udi": "umb://document-type/e5b3d35689c044438fe45b26c52117a2"
@@ -467,6 +554,9 @@
     },
     {
       "Udi": "umb://document-type/fc91e41ce96445e682bf596c73a41fbe"
+    },
+    {
+      "Udi": "umb://document-type/fdcd375a8ea84f19b71234d49dbc4b5c"
     },
     {
       "Udi": "umb://document-type/febb1073cf1446f697a599204a58a0ae"

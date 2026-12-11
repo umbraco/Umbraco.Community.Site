@@ -9,15 +9,15 @@ public class SearchTermNormalizerTests
     [InlineData("")]
     [InlineData("   \t ")]
     public void Returns_null_for_empty_input(string? raw)
-        => SearchTermNormalizer.Normalize(raw, 100).Should().BeNull();
+        => Assert.Null(SearchTermNormalizer.Normalize(raw, 100));
 
     [Fact]
     public void Lower_cases_and_collapses_whitespace()
-        => SearchTermNormalizer.Normalize("  Block   GRID\tEditor ", 100).Should().Be("block grid editor");
+        => Assert.Equal("block grid editor", SearchTermNormalizer.Normalize("  Block   GRID\tEditor ", 100));
 
     [Fact]
     public void Masks_email_addresses()
-        => SearchTermNormalizer.Normalize("contact Jane.Doe@example.com please", 100).Should().Be("contact [email] please");
+        => Assert.Equal("contact [email] please", SearchTermNormalizer.Normalize("contact Jane.Doe@example.com please", 100));
 
     [Theory]
     [InlineData("call +45 12 34 56 78", "call [number]")]
@@ -25,7 +25,7 @@ public class SearchTermNormalizerTests
     [InlineData("call (+45) 1234 5678", "call [number]")]
     [InlineData("order 12345678", "order [number]")]
     public void Masks_long_numbers(string raw, string expected)
-        => SearchTermNormalizer.Normalize(raw, 100).Should().Be(expected);
+        => Assert.Equal(expected, SearchTermNormalizer.Normalize(raw, 100));
 
     [Theory]
     [InlineData("umbraco 13.2.1", "umbraco 13.2.1")]
@@ -34,13 +34,13 @@ public class SearchTermNormalizerTests
     [InlineData("upgrade 14.0.1 to 16.2.0", "upgrade 14.0.1 to 16.2.0")]
     [InlineData("v13 v14 v15", "v13 v14 v15")]
     public void Keeps_short_numbers_and_versions(string raw, string expected)
-        => SearchTermNormalizer.Normalize(raw, 100).Should().Be(expected);
+        => Assert.Equal(expected, SearchTermNormalizer.Normalize(raw, 100));
 
     [Fact]
     public void Truncates_to_max_length()
-        => SearchTermNormalizer.Normalize("abcdefghij klm", 11).Should().Be("abcdefghij");
+        => Assert.Equal("abcdefghij", SearchTermNormalizer.Normalize("abcdefghij klm", 11));
 
     [Fact]
     public void Replaces_control_characters()
-        => SearchTermNormalizer.Normalize("a\u0000b", 100).Should().Be("a b");
+        => Assert.Equal("a b", SearchTermNormalizer.Normalize("a\u0000b", 100));
 }

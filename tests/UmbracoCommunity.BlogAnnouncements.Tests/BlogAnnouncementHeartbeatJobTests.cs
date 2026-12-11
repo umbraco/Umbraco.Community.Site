@@ -1,4 +1,3 @@
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Umbraco.Cms.Core;
@@ -27,7 +26,9 @@ public class BlogAnnouncementHeartbeatJobTests
     [Fact]
     public void Only_runs_on_the_scheduling_publisher_or_a_single_server()
     {
-        CreateJob().ServerRoles.Should().BeEquivalentTo([ServerRole.Single, ServerRole.SchedulingPublisher]);
+        Assert.Equal(
+            [ServerRole.Single, ServerRole.SchedulingPublisher],
+            CreateJob().ServerRoles);
     }
 
     [Fact]
@@ -35,7 +36,7 @@ public class BlogAnnouncementHeartbeatJobTests
     {
         // The pipeline runs every 15 minutes. Checking sooner than that after a restart would
         // alert about the gap the restart itself caused, every time a deploy follows an outage.
-        CreateJob().Delay.Should().BeGreaterThan(TimeSpan.FromMinutes(15));
+        Assert.True(CreateJob().Delay > TimeSpan.FromMinutes(15));
     }
 
     [Fact]
@@ -62,14 +63,15 @@ public class BlogAnnouncementHeartbeatJobTests
     public async Task A_failing_check_never_escapes_the_job()
     {
         // An unhandled exception here would take down the recurring job runner, which would mean
-        // the thing watching for silence goes silent itself.
+        // the thing watching for silence goes silent itself. Reaching the end of this test without
+        // an exception escaping is the assertion.
         _monitor
             .Setup(m => m.CheckAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("database unreachable"));
         var job = CreateJob();
 
-        var act = async () => await job.RunJobAsync(CancellationToken.None);
+        await job.RunJobAsync(CancellationToken.None);
 
-        await act.Should().NotThrowAsync();
+        _monitor.Verify(m => m.CheckAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

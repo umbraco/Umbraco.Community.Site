@@ -18,13 +18,9 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
     /// <summary>Visiting <c>/community/profiles/not-found</c> returns no profile (renders a 404).</summary>
     public const string NotFoundSlug = "not-found";
 
-    public Task<CommunityProfile?> GetProfileAsync(
-        string slug,
-        bool includeHidden = false,
-        bool includeHiddenLinks = false,
-        CancellationToken cancellationToken = default)
+    public Task<CommunityProfile?> GetProfileAsync(string handle, bool includeHidden = false, CancellationToken cancellationToken = default)
     {
-        if (string.Equals(slug, NotFoundSlug, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(handle, NotFoundSlug, StringComparison.OrdinalIgnoreCase))
         {
             return Task.FromResult<CommunityProfile?>(null);
         }
@@ -32,10 +28,10 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
         return Task.FromResult<CommunityProfile?>(AlexPenrose);
     }
 
-    private const string Handle = "alexpenrose";
+    private const string AlexHandle = "alexpenrose";
 
     private static readonly CommunityProfile AlexPenrose = new(
-        Slug: Handle,
+        Handle: AlexHandle,
         PlatformId: "9a35e0df-abcd-496f-a7e7-68aca0d03ea2",
         Identity: new ProfileIdentity(
             DisplayName: "Alex Penrose",
@@ -49,7 +45,7 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
             Pronouns: "they/them",
             IsMvp: true,
             MvpYears: new[] { 2022, 2023, 2024, 2025, 2026 },
-            GitHubHandle: Handle,
+            GitHubHandle: AlexHandle,
             YouTubeChannelUrl: "https://www.youtube.com/@alexpenrose",
             SocialLinks: new[]
             {
@@ -269,5 +265,12 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
                 "Bristol Umbraco Meetup group",
                 new DateTimeOffset(2026, 3, 12, 18, 30, 0, TimeSpan.Zero),
                 null),
-        });
+        })
+    {
+        Codegarden =
+        [
+            new ProfileCodegarden("Codegarden 2026", "In person", new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2026"),
+            new ProfileCodegarden("Codegarden 2024", "Online", new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2024"),
+        ],
+    };
 }

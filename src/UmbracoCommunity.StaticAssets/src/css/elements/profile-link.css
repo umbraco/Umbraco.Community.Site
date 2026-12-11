@@ -1,63 +1,42 @@
-/* Shared "public profile link" chip (dc-profile-link). */
-.profile-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--unit-xs);
-  margin: 0;
-  padding: var(--unit-xxs) var(--unit-xs);
-  border-radius: var(--border-radius-lg);
-  background: var(--color-identity-blue);
-  font-size: 1rem;
-  font-weight: var(--font-weight-bold);
-
-  @media (--md) {
-    gap: var(--unit-sm);
-    padding: var(--unit-xs) var(--unit-sm);
-    font-size: 1.5rem;
-  }
-}
-
-/* min-width: 0 lets long URLs scroll instead of squeezing the copy button. */
-.profile-link__url {
-  min-width: 0;
-  overflow-x: auto;
+/* ==========================================================================
+   Profile links in rich text (RichTextProfileLinks.cs)
+   A small photo before the name, both inside one link. The site's text link
+   rule in typography.css skips links that contain an image, so the name gets
+   the same pink underline (growing to a full highlight on hover) here, and
+   the photo gets none.
+   ========================================================================== */
+.dc-profile-link {
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.profile-link__base {
-  color: rgba(255, 255, 255, 0.7);
-  font-weight: var(--font-weight-regular);
+/* Blocks style every image inside them (`.dc-boxes-row img` makes it full
+   width with card corners, `.dc-big-cta-block img` darkens it), so this
+   selector is weighted to beat those and resets what they set. */
+.dc-profile-link > img.dc-profile-link__avatar {
+  display: inline-block;
+  width: 1.2em;
+  max-width: none;
+  height: 1.2em;
+  aspect-ratio: 1;
+  margin-block: 0;
+  margin-inline: 0.15em 0.2em;
+  border-radius: 50%;
+  object-fit: cover;
+  filter: none;
+  vertical-align: -0.25em;
 }
 
-.profile-link__slug {
-  color: var(--color-white);
-  font-weight: 800;
+.dc-profile-link__name {
+  white-space: normal;
+  background-image: linear-gradient(var(--color-pink), var(--color-pink));
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 2px;
+  padding-bottom: 2px;
+  transition: background-size 0.3s cubic-bezier(0.2, 0, 0, 1);
 }
 
-/* Base reset comes from .link-action; this is just the dark-chip overrides. */
-.profile-link__copy {
-  flex-shrink: 0;
-  color: rgba(255, 255, 255, 0.7);
-  line-height: 0;
-}
-
-.profile-link__copy:hover {
-  color: var(--color-white);
-}
-
-.profile-link__copy:focus-visible {
-  outline: var(--focus-outline-width) solid var(--color-white);
-  outline-offset: var(--focus-outline-offset);
-}
-
-.profile-link__copy svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-
-  @media (--md) {
-    width: 18px;
-    height: 18px;
-  }
+.dc-profile-link:hover .dc-profile-link__name {
+  background-size: 100% 100%;
 }

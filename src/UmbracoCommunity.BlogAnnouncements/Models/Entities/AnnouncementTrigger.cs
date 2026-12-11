@@ -20,4 +20,16 @@ public enum AnnouncementTrigger : byte
     /// automatic cycle can pick it up again. Recorded in the attempt history for auditability.
     /// </summary>
     Reset = 4,
+
+    /// <summary>
+    /// Not a delivery: the post was suppressed from the dashboard (hidden from the community
+    /// blog listings, RSS feed and search, and never announced). Recorded for auditability.
+    /// </summary>
+    Suppress = 5,
+
+    /// <summary>
+    /// Not a delivery: a suppressed post was unsuppressed from the dashboard. Recorded for
+    /// auditability.
+    /// </summary>
+    Unsuppress = 6,
 }

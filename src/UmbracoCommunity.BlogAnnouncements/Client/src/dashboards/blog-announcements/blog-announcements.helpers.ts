@@ -1,4 +1,23 @@
-import { PostStatus, AnnouncementTrigger } from "./api/blog-announcements-types.js";
+/** AnnouncementStatus byte values (see Models/Entities/AnnouncementStatus.cs). */
+export const enum PostStatus {
+  Pending = 0,
+  Announced = 1,
+  SkippedTooOld = 2,
+  Suppressed = 3,
+  Failed = 4,
+  Claimed = 5,
+}
+
+/** AnnouncementTrigger byte values (see Models/Entities/AnnouncementTrigger.cs). */
+export const enum AnnouncementTrigger {
+  Auto = 0,
+  Repost = 1,
+  PostNow = 2,
+  Backfill = 3,
+  Reset = 4,
+  Suppress = 5,
+  Unsuppress = 6,
+}
 
 export const STATUS_LABELS: Record<number, string> = {
   [PostStatus.Pending]: "Pending",
@@ -30,7 +49,24 @@ export const TRIGGER_LABELS: Record<number, string> = {
   [AnnouncementTrigger.PostNow]: "Post now",
   [AnnouncementTrigger.Backfill]: "Backfill",
   [AnnouncementTrigger.Reset]: "Reset",
+  [AnnouncementTrigger.Suppress]: "Suppress",
+  [AnnouncementTrigger.Unsuppress]: "Unsuppress",
 };
+
+/** Confirmation text shared by the posts tab and the details modal. */
+export const SUPPRESS_CONFIRM = {
+  headline: "Suppress this post?",
+  content:
+    "Hide this post from the community blog listings, RSS feed and search? It won't be announced on Discord. This doesn't delete any message already posted to Discord.",
+  confirmLabel: "Suppress",
+} as const;
+
+export const UNSUPPRESS_CONFIRM = {
+  headline: "Unsuppress this post?",
+  content:
+    "Show this post in the community blog listings, RSS feed and search again? It won't be posted to Discord automatically; use Post now if you want to announce it.",
+  confirmLabel: "Unsuppress",
+} as const;
 
 /**
  * Parses a server timestamp defensively: the API stores UTC, so a string without an explicit
@@ -41,8 +77,8 @@ export function parseServerDate(iso: string): Date {
   return new Date(hasZone ? iso : `${iso}Z`);
 }
 
-/** e.g. "3 days ago", "just now". Returns "" for null. */
-export function relativeTime(iso: string | null): string {
+/** e.g. "3 days ago", "just now". Returns "" for null or undefined. */
+export function relativeTime(iso: string | null | undefined): string {
   if (!iso) return "";
   const then = parseServerDate(iso).getTime();
   const diffMs = Date.now() - then;
@@ -60,6 +96,6 @@ export function relativeTime(iso: string | null): string {
   return `${years} year${years === 1 ? "" : "s"} ago`;
 }
 
-export function absoluteTime(iso: string | null): string {
+export function absoluteTime(iso: string | null | undefined): string {
   return iso ? parseServerDate(iso).toLocaleString() : "";
 }

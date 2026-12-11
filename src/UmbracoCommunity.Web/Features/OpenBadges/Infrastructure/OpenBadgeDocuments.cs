@@ -59,37 +59,44 @@ public static class OpenBadgeDocuments
     }
 
     /// <param name="assertionId">The id made by <see cref="MvpBadgeTokenService.Create"/>.</param>
-    /// <param name="recipientUrl">The member's public profile page, the identity the badge is issued to.</param>
-    public static JsonObject MvpAssertion(Uri baseUri, string assertionId, int year, string recipientUrl, OpenBadgesOptions options) =>
-        new()
+    /// <param name="recipient">The member's hashed email address, the identity the badge is issued to.</param>
+    /// <param name="profileUrl">
+    /// The member's public profile page, linked as the assertion's <c>evidence</c> so anyone looking at the badge can
+    /// find the person. Left out when null.
+    /// </param>
+    public static JsonObject MvpAssertion(
+        Uri baseUri, string assertionId, int year, OpenBadgeRecipient recipient, string? profileUrl, OpenBadgesOptions options)
+    {
+        var assertion = new JsonObject
         {
             ["@context"] = Context,
             ["type"] = "Assertion",
             ["id"] = OpenBadgesRoutes.AssertionUrl(baseUri, assertionId),
             ["recipient"] = new JsonObject
             {
-                ["type"] = "url",
-                ["hashed"] = false,
-                ["identity"] = recipientUrl,
+                ["type"] = "email",
+                ["hashed"] = true,
+                ["salt"] = recipient.Salt,
+                ["identity"] = recipient.Identity,
             },
             ["badge"] = OpenBadgesRoutes.MvpBadgeClassUrl(baseUri, year),
             ["verification"] = new JsonObject { ["type"] = "HostedBadge" },
             ["issuedOn"] = FormatDate(IssuedOn(year)),
-            ["expires"] = FormatDate(Expires(year, options.ExpiryGraceMonths)),
         };
+
+        if (!string.IsNullOrWhiteSpace(profileUrl))
+        {
+            assertion["evidence"] = profileUrl;
+        }
+
+        return assertion;
+    }
 
     /// <summary>
     /// When an MVP badge counts as issued: the start of the MVP year, 1 June. Fixed rather than the download time, so
     /// the hosted assertion (built again on every request, with no database behind it) never changes.
     /// </summary>
     public static DateTimeOffset IssuedOn(int year) => new(year, 6, 1, 0, 0, 0, TimeSpan.Zero);
-
-    /// <summary>
-    /// When an MVP badge expires: the MVP year runs June to June, so the end of the year is 1 June of the next year
-    /// (00:00 UTC), moved on by <paramref name="graceMonths"/> months as a buffer (one month by default: 1 July).
-    /// </summary>
-    public static DateTimeOffset Expires(int year, int graceMonths) =>
-        new DateTimeOffset(year + 1, 6, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(Math.Max(0, graceMonths));
 
     /// <summary>ISO 8601 with a time zone indicator, as Open Badges 2.0 requires.</summary>
     public static string FormatDate(DateTimeOffset value) =>

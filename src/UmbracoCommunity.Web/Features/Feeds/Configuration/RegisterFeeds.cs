@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Core.Composing;
 using UmbracoCommunity.Web.Features.Feeds.Calendar;
 using UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
+using UmbracoCommunity.Web.Features.WebBotAuth;
 
 namespace UmbracoCommunity.Web.Features.Feeds.Configuration;
 
@@ -69,15 +70,17 @@ public sealed class RegisterFeeds : IComposer
         // feed's own cover/avatar image). Redirects are disabled and the connection is pinned to a
         // pre-validated public IP via ConnectCallback so a same-request redirect or a DNS-rebinding attack
         // can't smuggle the request past the SSRF check performed before this client is ever invoked.
+        // It also serves members' link icons and preview pictures, so it carries the verified-bot identity (see
+        // WebBotAuthSigningHandler) to get past Cloudflare's block on Azure addresses.
         builder.Services.AddHttpClient<FeedSubmissionImageProxyHttpClient>(client =>
         {
             client.Timeout = TimeSpan.FromSeconds(10);
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("UmbracoCommunitySite/1.0 (+https://community.umbraco.com)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(WebBotAuthIdentity.UserAgent);
         }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
         {
             AllowAutoRedirect = false,
             ConnectCallback = PublicNetworkGuard.ConnectToPublicAddressAsync,
-        });
+        }).AddHttpMessageHandler<WebBotAuthSigningHandler>();
         builder.Services.AddSingleton<FeedSubmissionImageProxyService>();
         builder.Services.AddExamineLuceneIndex(CommunityBlogsSearchIndexer.IndexName);
         builder.Services.AddSingleton<ICommunityBlogsIndexer, CommunityBlogsSearchIndexer>();

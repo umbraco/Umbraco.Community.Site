@@ -4,9 +4,9 @@ using UmbracoCommunity.Web.Features.Profiles.Models;
 namespace UmbracoCommunity.Web.Features.Profiles;
 
 /// <summary>
-/// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages,
-/// meet-ups, forum and social posts, and activity added by hand), newest first and grouped by month. Talks
-/// are not an activity section and stay out of it. A package with no known date is left out, since it can't be
+/// Builds the profile's timeline: every dated item in the activity sections (blog posts, videos, packages, GitHub
+/// pull requests and issues, events (meet-ups and Codegardens attended), forum and social posts, and activity added by
+/// hand), newest first and grouped by month. Talks are not an activity section and stay out of it. A package with no known date is left out, since it can't be
 /// placed. Expects a profile that <see cref="ProfileDisplay.Apply"/> has already run on, so hidden sections and
 /// items are already gone.
 /// </summary>
@@ -27,12 +27,35 @@ public static class ProfileTimeline
     /// a page number, or is past the end, gives the nearest real page (so a bad address shows the first or last page).
     /// </summary>
     public static ProfileTimelinePage Paginate(
-        IReadOnlyList<ProfileTimelineEntry> entries, string? selectedType, bool hasTypeFilter, string? requestedPage)
+        IReadOnlyList<ProfileTimelineEntry> entries,
+        string? selectedType,
+        bool hasTypeFilter,
+        string? requestedPage,
+        ProfileHighlightChoices? highlights = null)
     {
-        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter)).ToList();
+        var matching = entries.Where(e => IsShown(e, selectedType, hasTypeFilter, highlights)).ToList();
         var pageCount = Math.Max(1, (matching.Count + PageSize - 1) / PageSize);
         var page = int.TryParse(requestedPage, out var number) ? Math.Clamp(number, 1, pageCount) : 1;
         return new ProfileTimelinePage(matching.Skip((page - 1) * PageSize).Take(PageSize).ToList(), page, pageCount, matching.Count);
+    }
+
+    /// <summary>
+    /// The short line a package release shows: "New package" for its first release, "v5.0.0, major release" for a major
+    /// one (its version from its NuGet address), otherwise its newest listed version when there is one.
+    /// </summary>
+    public static string? ReleaseMeta(ProfilePackage package)
+    {
+        if (package.IsNew)
+        {
+            return "New package";
+        }
+
+        if (package.IsMajor)
+        {
+            return PackageReleases.VersionOf(package.Url) is { } version ? $"v{version}, major release" : "Major release";
+        }
+
+        return package.Versions.Count > 0 ? "v" + package.Versions[0] : null;
     }
 
     /// <summary>A month heading with a three-letter month name, e.g. "Mar 2026".</summary>
@@ -48,6 +71,8 @@ public static class ProfileTimeline
         PlatformActivityGroups.Meetups => "meetup",
         PlatformActivityGroups.Forum => "forum",
         PlatformActivityGroups.Social => "social",
+        PlatformActivityGroups.PullRequests => "pullrequest",
+        PlatformActivityGroups.Issues => "issue",
         _ => "other",
     };
 
@@ -73,11 +98,18 @@ public static class ProfileTimeline
                 p.Url,
                 p.Description,
                 p.Date!.Value,
-                p.IsNew ? "New package" : p.Versions.Count > 0 ? "v" + p.Versions[0] : null,
+                ReleaseMeta(p),
                 null)
             {
                 IsNewPackage = p.IsNew,
+                IsMajorRelease = p.IsMajor && !p.IsNew,
             }));
+
+        entries.AddRange(profile.PullRequests.Select(p => new ProfileTimelineEntry(
+            PlatformActivityGroups.PullRequests, p.ActivityId, p.Title, p.Url, null, p.Date, p.Repository, null)));
+
+        entries.AddRange(profile.Issues.Select(i => new ProfileTimelineEntry(
+            PlatformActivityGroups.Issues, i.ActivityId, i.Title, i.Url, null, i.Date, i.Repository, null)));
 
         entries.AddRange(profile.Meetups.Select(m => new ProfileTimelineEntry(
             PlatformActivityGroups.Meetups,
@@ -87,7 +119,19 @@ public static class ProfileTimeline
             null,
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
-            null)));
+            null)
+        {
+            IsTalk = m.Spoke,
+            IsHosting = m.Hosted,
+        }));
+
+        // A Codegarden attended is an event, in the Events section with the meet-ups, with a ticket for its icon. No link:
+        // it has no page of the member's own, so it is drawn as a plain card.
+        entries.AddRange(profile.Codegarden.Select(c => new ProfileTimelineEntry(
+            PlatformActivityGroups.Meetups, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)
+        {
+            IsCodegarden = true,
+        }));
 
         entries.AddRange(profile.ForumPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Forum,
@@ -106,7 +150,10 @@ public static class ProfileTimeline
             PlatformActivityGroups.Social, p.ActivityId, p.Text, p.Url, null, p.PostedAt, p.Platform, null)), profile.SamePosts));
 
         entries.AddRange(profile.OtherActivities.Select(a => new ProfileTimelineEntry(
-            PlatformActivityGroups.Other, a.ActivityId, a.Title, a.Url, a.Description, a.Date, a.Kind, null)));
+            PlatformActivityGroups.Other, a.ActivityId, a.Title, a.Url, a.Description, a.Date, a.Kind, null)
+        {
+            IsTalk = a.IsTalk,
+        }));
 
         // Stable order for items on the same date: the order of the sections above.
         return entries
@@ -229,13 +276,20 @@ public static class ProfileTimeline
 
     /// <summary>
     /// True when <paramref name="entry"/> matches the type filter <paramref name="selectedType"/>. With no type selected the
-    /// timeline shows the highlights: everything except routine package releases (many, and not news), which show
-    /// only when "Packages" is selected. A package's first release is a highlight. When <paramref name="hasTypeFilter"/> is false (the member has nothing but package
-    /// releases, so there is no filter to pick them with) they show anyway.
+    /// timeline shows the highlights. By default (<paramref name="highlights"/> null or
+    /// <see cref="ProfileHighlightChoices.Default"/>) that is everything except routine package releases (many, and not
+    /// news), which show only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected
+    /// (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
+    /// higher major version than every stable release before it, see <see cref="PackageReleases.IsMajorRelease"/>) are
+    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
+    /// highlights are made of and add single items to them instead (see <see cref="ProfileHighlights.IsHighlight"/>).
+    /// When <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick
+    /// the rest with) everything shows anyway. Hidden sections and items are already gone (see <see cref="ProfileDisplay.Apply"/>).
     /// </summary>
-    public static bool IsShown(ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true) =>
+    public static bool IsShown(
+        ProfileTimelineEntry entry, string? selectedType, bool hasTypeFilter = true, ProfileHighlightChoices? highlights = null) =>
         selectedType == null
-            ? !hasTypeFilter || !entry.IsRoutineRelease
+            ? !hasTypeFilter || ProfileHighlights.IsHighlight(entry, highlights ?? ProfileHighlightChoices.Default)
             : entry.Group == selectedType;
 
     /// <summary>The type filter's options: the sections that have entries, in <see cref="PlatformActivityGroups.All"/> order.</summary>
@@ -252,7 +306,7 @@ public static class ProfileTimeline
 /// <summary>One item on the profile's timeline.</summary>
 /// <param name="Group">The activity section it comes from (see <see cref="PlatformActivityGroups"/>).</param>
 /// <param name="ActivityId">Its activity id, when it has one (what hidden, pinned and no-card items refer to).</param>
-/// <param name="Url">Where it links to. Null for a meet-up without a page.</param>
+/// <param name="Url">Where it links to. Null for a meet-up without a page, and for a Codegarden attended.</param>
 /// <param name="Meta">A short line of context, e.g. the blog it was posted on or the meet-up action.</param>
 /// <param name="ImageUrl">A picture already known for it (a video's thumbnail), at its address on its own site; only our stored copy is shown.</param>
 public sealed record ProfileTimelineEntry(
@@ -274,17 +328,41 @@ public sealed record ProfileTimelineEntry(
     /// </summary>
     public string? OwnImageUrl { get; init; }
 
-    /// <summary>True for the release that is a package's very first (a brand-new package), which is a highlight; other releases are routine.</summary>
+    /// <summary>True for the release that is a package's very first (a brand-new package), which is a highlight.</summary>
     public bool IsNewPackage { get; init; }
 
-    /// <summary>True for a routine package release: left out of the highlights, shown under "Packages".</summary>
-    public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsNewPackage;
+    /// <summary>True for a talk the member gave: speaking at an event, or a talk they added by hand.</summary>
+    public bool IsTalk { get; init; }
+
+    /// <summary>True for an event the member hosted (whether or not they also spoke at it).</summary>
+    public bool IsHosting { get; init; }
+
+    /// <summary>
+    /// True for a package's major release (e.g. 4.x to 5.0.0; pre-releases never are, see
+    /// <see cref="PackageReleases.IsMajorRelease"/>), which is a highlight. Never set together with <see cref="IsNewPackage"/>.
+    /// </summary>
+    public bool IsMajorRelease { get; init; }
+
+    /// <summary>True for a package release that is a highlight: its first release or a major one.</summary>
+    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease;
+
+    /// <summary>True for a routine package release (not a highlight release): left out of the highlights, shown under "Packages".</summary>
+    public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsHighlightRelease;
+
+    /// <summary>
+    /// True for what the timeline's highlights leave out: routine package releases and GitHub issues. They show when
+    /// their own section is picked in the type filter.
+    /// </summary>
+    public bool IsOutsideHighlights => IsRoutineRelease || Group == PlatformActivityGroups.Issues;
 
     /// <summary>True for an answer of the member's that was accepted as the solution of a forum topic.</summary>
     public bool IsSolution { get; init; }
 
-    /// <summary>The icon for the entry's section.</summary>
-    public string IconKey => IsSolution ? "solved" : ProfileTimeline.IconKey(Group);
+    /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
+    public bool IsCodegarden { get; init; }
+
+    /// <summary>The icon for the entry: its section's, except for an accepted answer and a Codegarden attended.</summary>
+    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : ProfileTimeline.IconKey(Group);
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>
