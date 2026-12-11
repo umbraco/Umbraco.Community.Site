@@ -196,7 +196,10 @@ public sealed class ProfileActivityService
                 .ToList(),
             Meetups = profile.Meetups
                 .Concat(InSection(PlatformActivityGroups.Meetups, profile.Meetups.Select(m => m.Url ?? string.Empty))
-                    .Select(e => new ProfileMeetup("Took part in", e.Title, null, At(e), e.Url, ProfileActivityEntry.ActivityId(e.Id))))
+                    .Select(e => new ProfileMeetup("Took part in", e.Title, null, At(e), e.Url, ProfileActivityEntry.ActivityId(e.Id))
+                    {
+                        Description = e.Description,
+                    }))
                 .OrderByDescending(m => m.Date)
                 .ToList(),
             OtherActivities = profile.OtherActivities

@@ -215,6 +215,12 @@ public sealed record ProfileMeetup(
 
     /// <summary>True when the member hosted the event, even when <see cref="Action"/> says they spoke at it.</summary>
     public bool Hosted { get; init; }
+
+    /// <summary>
+    /// The member's own description of the event, for an event they added by hand; null for meet-ups from the
+    /// platform. When set, it is shown on the timeline card instead of the page's own description.
+    /// </summary>
+    public string? Description { get; init; }
 }
 
 /// <summary>A pull request or issue on GitHub.</summary>

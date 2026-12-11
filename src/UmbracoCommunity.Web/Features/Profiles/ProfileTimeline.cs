@@ -121,7 +121,7 @@ public static class ProfileTimeline
             m.ActivityId,
             m.EventName,
             m.Url,
-            null,
+            m.Description,
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
             null)
