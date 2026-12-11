@@ -201,6 +201,34 @@ else
             </section>
         }
 
+        @if (Model.HasNoActivity)
+        {
+            // No activity was found for the member at all. The owner gets the same note as the account page's Timeline
+            // panel (dc-profile-display-editor), with links to where they can add their links and activity.
+            <section class="community-profile__timeline" aria-labelledby="community-profile-timeline-title">
+                <h2 class="community-profile__section-title" id="community-profile-timeline-title">Timeline</h2>
+                @if (Model.IsOwnProfile && !string.IsNullOrEmpty(Model.AccountPageUrl))
+                {
+                    <div class="profile-no-activity">
+                        <h3 class="profile-no-activity__title">We haven't found any activity for you yet</h3>
+                        <p class="profile-no-activity__text">
+                            We look for your community activity through your GitHub account, and haven't found any so far.
+                            Add your blog, YouTube channel, forum profile or social accounts on your account page, and
+                            we'll use them to look for your activity. You can also add something you've done yourself.
+                        </p>
+                        <p class="profile-no-activity__actions">
+                            <a class="btn" href="@(Model.AccountPageUrl)#feeds">Add your links</a>
+                            <a class="btn is-transparent" href="@(Model.AccountPageUrl)#add-activity">Add activity</a>
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <p class="community-profile__timeline-empty">No community activity to show yet.</p>
+                }
+            </section>
+        }
+
         @if (Model.ShowEnrichedSections && Model.TimelineTypes.Count > 0)
         {
             <section class="community-profile__timeline" aria-labelledby="community-profile-timeline-title">
