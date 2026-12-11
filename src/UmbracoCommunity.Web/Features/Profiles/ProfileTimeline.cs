@@ -84,6 +84,11 @@ public static class ProfileTimeline
         entries.AddRange(profile.BlogPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Blog, p.ActivityId, p.Title, p.Url, p.Excerpt, p.PublishedAt, p.Source, null)));
 
+        // A uProfile featuring the member is an article on umbraco.com, in the Blog posts section with an icon and meta
+        // line of its own, so it doesn't read as a post they wrote (see ProfileTimelineEntry.IsUProfile).
+        entries.AddRange(profile.UProfiles.Select(u => new ProfileTimelineEntry(
+            PlatformActivityGroups.Blog, u.ActivityId, u.Title, u.Url, null, u.Date, ProfileUProfile.Meta, null)));
+
         entries.AddRange(profile.Videos
             .Where(v => v.PublishedAt != null)
             .Select(v => new ProfileTimelineEntry(
@@ -361,8 +366,15 @@ public sealed record ProfileTimelineEntry(
     /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
     public bool IsCodegarden { get; init; }
 
-    /// <summary>The icon for the entry: its section's, except for an accepted answer and a Codegarden attended.</summary>
-    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : ProfileTimeline.IconKey(Group);
+    /// <summary>
+    /// True for a uProfile article featuring the member (in the Blog posts section, with an icon of its own). It is about
+    /// them, not by them, so it is never counted as one of their blog posts. Told by its activity id
+    /// (<see cref="ProfileUProfile.IsActivityId"/>), so a pinned copy is recognised too.
+    /// </summary>
+    public bool IsUProfile => Group == PlatformActivityGroups.Blog && ProfileUProfile.IsActivityId(ActivityId);
+
+    /// <summary>The icon for the entry: its section's, except for an accepted answer, a Codegarden attended and a uProfile.</summary>
+    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : IsUProfile ? ProfileUProfile.IconKey : ProfileTimeline.IconKey(Group);
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>

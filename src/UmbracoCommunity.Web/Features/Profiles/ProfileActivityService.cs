@@ -80,6 +80,7 @@ public sealed class ProfileActivityService
                 PullRequests = activity.PullRequests,
                 Issues = activity.Issues,
                 Codegarden = activity.Codegarden,
+                UProfiles = activity.UProfiles,
                 PartialGroups = activity.PartialGroups,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
@@ -660,7 +661,20 @@ public sealed class ProfileActivityService
             PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),
             Issues = GitHubItems(items(PlatformActivityGroups.Issues)),
             Codegarden = CodegardenItems(items(CodegardenGroup)),
+            UProfiles = UProfileItems(platformProfile.UProfiles),
         };
+
+    /// <summary>
+    /// The uProfiles featuring the member, newest first, each once. They come with the profile itself (all of them, not
+    /// a window of activity), so the timeline's full history needs nothing more for them.
+    /// </summary>
+    internal static IReadOnlyList<ProfileUProfile> UProfileItems(IReadOnlyList<PlatformUProfile> items) =>
+        items
+            .Where(u => !string.IsNullOrWhiteSpace(u.Title) && IsWebUrl(u.Url))
+            .Select(u => new ProfileUProfile(u.Title.Trim(), u.Url.Trim(), u.PublishedAt, ProfileUProfile.ActivityIdFor(u.Url)))
+            .DistinctBy(u => u.ActivityId, StringComparer.Ordinal)
+            .OrderByDescending(u => u.Date)
+            .ToList();
 
     /// <summary>The groups added to the platform after the others, whose failing must not lose the rest of the activity.</summary>
     private static bool IsNewerGroup(string group) =>
@@ -862,6 +876,8 @@ public sealed class ProfileActivityService
         public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
 
         public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+
+        public IReadOnlyList<ProfileUProfile> UProfiles { get; init; } = [];
 
         /// <summary>See <see cref="CommunityProfile.PartialGroups"/>.</summary>
         public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();

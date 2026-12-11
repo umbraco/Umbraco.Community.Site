@@ -310,4 +310,23 @@ public class SeasonCardPromptInputTests
         Assert.Contains("never present them as this year's", SeasonCardPrompt.Instructions);
         Assert.Contains("don't dig into the past", SeasonCardPrompt.Instructions);
     }
+
+    [Fact]
+    public void A_uProfile_is_told_as_a_feature_about_the_member_not_a_post_they_wrote()
+    {
+        var profile = SeasonCardTestProfiles.Profile() with
+        {
+            UProfiles =
+            [
+                new ProfileUProfile("uProfile September 2026 - Octocat", "https://umbraco.com/blog/uprofile-september-2026-octocat/", Now.AddMonths(-3),
+                    ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2026-octocat/")),
+            ],
+        };
+
+        var input = SeasonCardPromptInput.From(profile, ProfileTimeline.Entries(profile));
+
+        Assert.Contains(input.RecentActivity, line => line.StartsWith("Featured in uProfile", StringComparison.Ordinal) && line.Contains("uProfile September 2026 - Octocat"));
+        Assert.DoesNotContain("wrote blog posts", input.Involvement);
+        Assert.Contains("were featured in Umbraco's uProfile community spotlight", input.Involvement);
+    }
 }

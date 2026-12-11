@@ -106,7 +106,7 @@ public sealed record SeasonCardPromptInput(
             identity.MvpYears.OrderByDescending(y => y).Take(10).ToList(),
             profile.FeaturedItems
                 .Take(MaxPinned)
-                .Select(i => Line(i.Group, i.Title) + (Cut(i.Reason, MaxTitleLength) is { } reason ? $" (their note: {reason})" : string.Empty))
+                .Select(i => Line(i.Group, i.Title, ProfileUProfile.IsActivityId(i.ActivityId)) + (Cut(i.Reason, MaxTitleLength) is { } reason ? $" (their note: {reason})" : string.Empty))
                 .ToList(),
             recent)
         {
@@ -130,8 +130,11 @@ public sealed record SeasonCardPromptInput(
             .Select(Line)
             .ToList();
 
-    private static string Line(string group, string title) =>
-        $"{ProfileDisplay.SectionLabel(group)}: {Cut(title, MaxTitleLength) ?? "(untitled)"}";
+    private static string Line(string group, string title, bool isUProfile = false) =>
+        $"{(isUProfile ? UProfileLabel : ProfileDisplay.SectionLabel(group))}: {Cut(title, MaxTitleLength) ?? "(untitled)"}";
+
+    // A uProfile is in the Blog posts section, but it is an article about the member, not one they wrote.
+    private const string UProfileLabel = "Featured in uProfile (Umbraco's community spotlight, written about them)";
 
     private static string Line(ProfileTimelineEntry entry)
     {
@@ -148,6 +151,11 @@ public sealed record SeasonCardPromptInput(
             PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues => Cut(entry.Meta, MaxRepositoryLength),
             _ => null,
         };
+        if (entry.IsUProfile)
+        {
+            return Line(entry.Group, entry.Title, isUProfile: true);
+        }
+
         var label = ProfileDisplay.SectionLabel(entry.Group);
         return $"{(context == null ? label : $"{label} ({context})")}: {Cut(entry.Title, MaxTitleLength) ?? "(untitled)"}";
     }
@@ -158,7 +166,7 @@ public sealed record SeasonCardPromptInput(
         IReadOnlyList<ProfileTimelineEntry> timeline, IReadOnlyDictionary<string, int>? counts, PlatformForumStats? forum)
     {
         bool Any(string key) => counts?.GetValueOrDefault(key) > 0;
-        bool Listed(string group) => timeline.Any(e => e.Group == group);
+        bool Listed(string group) => timeline.Any(e => e.Group == group && !e.IsUProfile);
 
         var phrases = new List<(bool Done, string Phrase)>
         {
@@ -176,6 +184,7 @@ public sealed record SeasonCardPromptInput(
             (timeline.Any(e => e.IsHosting), "hosted events"),
             (timeline.Any(e => e.Group == PlatformActivityGroups.Meetups && !e.IsTalk && !e.IsHosting), "signed up for community events"),
             (Listed(PlatformActivityGroups.Social), "shared posts on social media"),
+            (timeline.Any(e => e.IsUProfile), "were featured in Umbraco's uProfile community spotlight"),
         };
         return phrases.Where(p => p.Done).Select(p => p.Phrase).ToList();
     }

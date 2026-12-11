@@ -68,6 +68,12 @@ public sealed record CommunityProfile(
     /// <summary>The Codegarden conferences the member attended, newest first, one per year.</summary>
     public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
 
+    /// <summary>
+    /// The uProfile articles on umbraco.com that feature the member, newest first. Shown in the Blog posts section, but
+    /// never counted as the member's own blog posts.
+    /// </summary>
+    public IReadOnlyList<ProfileUProfile> UProfiles { get; init; } = [];
+
     /// <summary>Activity the member added by hand that has no section of its own (a talk, a contribution, a podcast, anything else).</summary>
     public IReadOnlyList<ProfileOtherActivity> OtherActivities { get; init; } = [];
 
@@ -235,6 +241,42 @@ public sealed record ProfileCodegarden(
 {
     /// <summary>What the timeline and Featured block show, e.g. "Attended Codegarden 2025".</summary>
     public string Title => $"Attended {EventName}";
+}
+
+/// <summary>
+/// A uProfile article (Umbraco's community member spotlight on umbraco.com) that features the member. It is in the Blog
+/// posts section with an icon and label of its own, but it is about the member, not by them, so it is never counted as
+/// one of their blog posts.
+/// </summary>
+/// <param name="ActivityId">Made from the address (see <see cref="ActivityIdFor"/>): the platform sends no id for it.</param>
+public sealed record ProfileUProfile(
+    string Title,
+    string Url,
+    DateTimeOffset Date,
+    string ActivityId)
+{
+    /// <summary>What the timeline, the Featured block and the activity feed say about it.</summary>
+    public const string Meta = "Featured in uProfile";
+
+    /// <summary>The icon it is drawn with (see <c>_KindIcon.cshtml</c>).</summary>
+    public const string IconKey = "uprofile";
+
+    private const string ActivityIdPrefix = "uprofile:";
+
+    /// <summary>
+    /// A stable id for the article at <paramref name="url"/>, so it can be hidden and pinned like any other item: the
+    /// prefix and a hash of the address (ignoring case and a trailing slash).
+    /// </summary>
+    public static string ActivityIdFor(string url)
+    {
+        var normalised = url.Trim().TrimEnd('/').ToLowerInvariant();
+        var hash = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(normalised));
+        return ActivityIdPrefix + Convert.ToHexString(hash, 0, 8).ToLowerInvariant();
+    }
+
+    /// <summary>True for the activity id of a uProfile (see <see cref="ActivityIdFor"/>).</summary>
+    public static bool IsActivityId(string? activityId) =>
+        activityId != null && activityId.StartsWith(ActivityIdPrefix, StringComparison.Ordinal);
 }
 
 /// <summary>A piece of activity the member added by hand; <paramref name="Kind"/> says what it is (e.g. "Talk").</summary>

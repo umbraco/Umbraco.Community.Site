@@ -209,4 +209,33 @@ public class ProfileFeedTests
         Assert.Equal("Yesterday", ProfileFeed.DayLabel(today.AddDays(-1), today));
         Assert.Equal("30-11-2026", ProfileFeed.DayLabel(new DateOnly(2026, 11, 30), today));
     }
+
+    [Fact]
+    public void A_uProfile_is_its_own_entry_saying_the_member_was_featured()
+    {
+        var ada = Person(Ada, "Ada");
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var entries = ProfileFeed.Group(
+        [
+            (ada, Item(id, PlatformActivityGroups.Blog, icon: "uprofile")),
+            (ada, Item("blog-1", PlatformActivityGroups.Blog, Day.UtcDateTime.AddHours(-1), icon: "blog")),
+        ]);
+
+        Assert.Equal(
+            new[] { ("was featured in uProfile", "uprofile"), ("published a blog post", "blog") },
+            entries.Select(e => (e.Summary, e.IconKey)));
+    }
+
+    [Fact]
+    public void A_uProfile_is_stored_and_in_the_feed()
+    {
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var profile = Profile() with
+        {
+            UProfiles = [new ProfileUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", Day, id)],
+        };
+
+        var item = Assert.Single(ProfileFeed.ItemsFrom(Ada, profile));
+        Assert.Equal((id, PlatformActivityGroups.Blog, "uprofile", "Featured in uProfile", true), (item.ActivityId, item.Group, item.IconKey, item.Meta, item.InFeed));
+    }
 }
