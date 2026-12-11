@@ -281,7 +281,7 @@ public static class ProfileTimeline
     /// news), which show only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected
     /// (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
     /// higher major version than every stable release before it, see <see cref="PackageReleases.IsMajorRelease"/>) are
-    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
+    /// highlights, and so is a package's listing on the Umbraco Marketplace (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
     /// highlights are made of and add single items to them instead (see <see cref="ProfileHighlights.IsHighlight"/>).
     /// When <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick
     /// the rest with) everything shows anyway. Hidden sections and items are already gone (see <see cref="ProfileDisplay.Apply"/>).
@@ -343,8 +343,16 @@ public sealed record ProfileTimelineEntry(
     /// </summary>
     public bool IsMajorRelease { get; init; }
 
-    /// <summary>True for a package release that is a highlight: its first release or a major one.</summary>
-    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease;
+    /// <summary>
+    /// True for a package being listed on the Umbraco Marketplace (an item in the Packages section linking to the
+    /// package's Marketplace page, see <see cref="PackageReleases.IsMarketplaceListing"/>), which is a highlight.
+    /// </summary>
+    public bool IsMarketplaceListing => Group == PlatformActivityGroups.Packages && PackageReleases.IsMarketplaceListing(Url);
+
+    /// <summary>
+    /// True for a package item that is a highlight: its first release, a major one, or its listing on the Umbraco Marketplace.
+    /// </summary>
+    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease || IsMarketplaceListing;
 
     /// <summary>True for a routine package release (not a highlight release): left out of the highlights, shown under "Packages".</summary>
     public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsHighlightRelease;
