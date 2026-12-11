@@ -88,7 +88,7 @@ public static class ProfileActivityEntry
         var date = new DateTimeOffset(entry.Date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         var (description, source) = group switch
         {
-            PlatformActivityGroups.Meetups => (null, "Took part in"),
+            PlatformActivityGroups.Meetups => (entry.Description, "Took part in"),
             PlatformActivityGroups.Other => (entry.Description, KindLabel(entry.Kind)),
             _ => (entry.Description, (string?)null),
         };

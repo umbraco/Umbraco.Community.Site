@@ -289,7 +289,7 @@ public static class ProfileDisplay
                 // card without a link (the only item in the section that can be: a meet-up needs a page to be pinned).
                 PlatformActivityGroups.Meetups => profile.Meetups
                     .Where(m => m.ActivityId != null && m.Url != null)
-                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null))
+                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, m.Description, m.Date, m.Action, null))
                     .Concat(profile.Codegarden
                         .Where(c => c.ActivityId != null)
                         .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null))),
