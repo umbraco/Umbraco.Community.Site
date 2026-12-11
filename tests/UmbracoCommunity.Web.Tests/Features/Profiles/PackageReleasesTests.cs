@@ -42,6 +42,36 @@ public class PackageReleasesTests
         Assert.True(ProfileTimeline.IsShown(release, PlatformActivityGroups.Packages));
     }
 
+    [Theory]
+    [InlineData("https://marketplace.umbraco.com/package/umbraco.community.goatcounter", true)]
+    [InlineData("https://Marketplace.Umbraco.com/Package/umbraco.community.goatcounter/", true)]
+    [InlineData("https://marketplace.umbraco.com/package/", false)]
+    [InlineData("https://marketplace.umbraco.com/", false)]
+    [InlineData("https://marketplace.umbraco.com/search?q=goat", false)]
+    [InlineData("https://example.com/package/umbraco.community.goatcounter", false)]
+    [InlineData("https://www.nuget.org/packages/Umbraco.Community.GoatCounter/0.0.3", false)]
+    [InlineData("not a url", false)]
+    [InlineData(null, false)]
+    public void A_marketplace_package_page_is_a_listing(string? url, bool expected) =>
+        Assert.Equal(expected, PackageReleases.IsMarketplaceListing(url));
+
+    [Fact]
+    public void A_marketplace_listing_is_a_highlight_but_only_in_the_packages_section()
+    {
+        const string url = "https://marketplace.umbraco.com/package/umbraco.community.supersecretloginbutton";
+        var listing = new ProfileTimelineEntry(
+            PlatformActivityGroups.Packages, "a", "Listed Super Secret Login Button on Umbraco Marketplace", url, null, DateTimeOffset.UtcNow, null, null);
+
+        Assert.True(listing.IsMarketplaceListing);
+        Assert.True(listing.IsHighlightRelease);
+        Assert.False(listing.IsRoutineRelease);
+        Assert.True(ProfileTimeline.IsShown(listing, null));
+
+        var blogPost = listing with { Group = PlatformActivityGroups.Blog };
+        Assert.False(blogPost.IsMarketplaceListing);
+        Assert.False(blogPost.IsHighlightRelease);
+    }
+
     private static readonly string[] Released = ["0.9.0", "1.0.0", "1.1.0", "2.0.0-beta.1", "2.0.0-rc", "2.0.0", "2.0.1", "2.1.0", "3.0.0", "2.1.1", "4.0.0.1"];
 
     [Theory]

@@ -2,7 +2,7 @@
 @{
     // Small icon for a content type / platform. Model is the key:
     // "package" | "talk" | "reply" | "solved" | "blog" | "video" | "forum" | "meetup" | "other"
-    // | "pullrequest" | "issue" | "comment" | "review" | "codegarden" | "hosted"
+    // | "pullrequest" | "issue" | "comment" | "review" | "codegarden" | "hosted" | "uprofile"
     // | "linkedin" | "mastodon" | "bluesky".
     // The account page draws the same icons client side from StaticAssets/src/svg/profile-kind-icons.ts:
     // keep the two in sync (same keys, same paths, same attributes).
@@ -56,6 +56,10 @@
         break;
     case "codegarden":
         @Html.Raw($"<svg {attrs}><path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/><path d=\"M13 5v2\"/><path d=\"M13 17v2\"/><path d=\"M13 11v2\"/></svg>")
+        break;
+    case "uprofile":
+        @* Lucide "sparkles": a uProfile, Umbraco's community spotlight on a member. *@
+        @Html.Raw($"<svg {attrs}><path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/></svg>")
         break;
     case "hosted":
         @Html.Raw($"<svg {attrs}><path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\"/><line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\"/></svg>")

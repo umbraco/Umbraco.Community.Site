@@ -160,7 +160,8 @@ public static class ProfileFeed
     /// </summary>
     public static IReadOnlyList<ProfileFeedEntry> Group(IEnumerable<(ProfileFeedPerson Person, ProfileFeedItem Item)> shown) =>
         shown
-            .GroupBy(s => (s.Item.MemberKey, s.Item.Group, Day: DateOnly.FromDateTime(s.Item.DateUtc)))
+            // A uProfile is kept apart from the member's own blog posts of the same day: it says something else.
+            .GroupBy(s => (s.Item.MemberKey, s.Item.Group, UProfile: ProfileUProfile.IsActivityId(s.Item.ActivityId), Day: DateOnly.FromDateTime(s.Item.DateUtc)))
             .Select(g =>
             {
                 var items = g.Select(s => s.Item).OrderByDescending(i => i.DateUtc).ThenBy(i => i.ActivityId, StringComparer.Ordinal).ToList();
@@ -198,6 +199,8 @@ public static class ProfileFeed
         var n = items.Count;
         return group switch
         {
+            PlatformActivityGroups.Blog when items.All(i => ProfileUProfile.IsActivityId(i.ActivityId)) =>
+                n == 1 ? "was featured in uProfile" : $"was featured in {n} uProfiles",
             PlatformActivityGroups.Blog => n == 1 ? "published a blog post" : $"published {n} blog posts",
             PlatformActivityGroups.Videos => n == 1 ? "published a video" : $"published {n} videos",
             PlatformActivityGroups.Packages => n == 1 ? "released a new package" : $"released {n} new packages",

@@ -1,0 +1,7 @@
+{
+  "Name": "Umbraco HQ",
+  "Udi": "umb://member-group/91af427ed5cc47c8a47c965d752e33d6",
+  "Dependencies": [],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.MemberGroupArtifact",
+  "__version": "19.0.0"
+}

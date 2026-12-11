@@ -84,6 +84,11 @@ public static class ProfileTimeline
         entries.AddRange(profile.BlogPosts.Select(p => new ProfileTimelineEntry(
             PlatformActivityGroups.Blog, p.ActivityId, p.Title, p.Url, p.Excerpt, p.PublishedAt, p.Source, null)));
 
+        // A uProfile featuring the member is an article on umbraco.com, in the Blog posts section with an icon and meta
+        // line of its own, so it doesn't read as a post they wrote (see ProfileTimelineEntry.IsUProfile).
+        entries.AddRange(profile.UProfiles.Select(u => new ProfileTimelineEntry(
+            PlatformActivityGroups.Blog, u.ActivityId, u.Title, u.Url, null, u.Date, ProfileUProfile.Meta, null)));
+
         entries.AddRange(profile.Videos
             .Where(v => v.PublishedAt != null)
             .Select(v => new ProfileTimelineEntry(
@@ -116,7 +121,7 @@ public static class ProfileTimeline
             m.ActivityId,
             m.EventName,
             m.Url,
-            null,
+            m.Description,
             m.Date,
             string.IsNullOrEmpty(m.Group) ? m.Action : $"{m.Action} · {m.Group}",
             null)
@@ -281,7 +286,7 @@ public static class ProfileTimeline
     /// news), which show only when "Packages" is selected, and GitHub issues, which show only when "Issues" is selected
     /// (see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>). A package's first release and its major releases (a
     /// higher major version than every stable release before it, see <see cref="PackageReleases.IsMajorRelease"/>) are
-    /// highlights (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
+    /// highlights, and so is a package's listing on the Umbraco Marketplace (<see cref="ProfileTimelineEntry.IsHighlightRelease"/>). A member can choose the sections their
     /// highlights are made of and add single items to them instead (see <see cref="ProfileHighlights.IsHighlight"/>).
     /// When <paramref name="hasTypeFilter"/> is false (the member has only one section, so there is no filter to pick
     /// the rest with) everything shows anyway. Hidden sections and items are already gone (see <see cref="ProfileDisplay.Apply"/>).
@@ -343,8 +348,16 @@ public sealed record ProfileTimelineEntry(
     /// </summary>
     public bool IsMajorRelease { get; init; }
 
-    /// <summary>True for a package release that is a highlight: its first release or a major one.</summary>
-    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease;
+    /// <summary>
+    /// True for a package being listed on the Umbraco Marketplace (an item in the Packages section linking to the
+    /// package's Marketplace page, see <see cref="PackageReleases.IsMarketplaceListing"/>), which is a highlight.
+    /// </summary>
+    public bool IsMarketplaceListing => Group == PlatformActivityGroups.Packages && PackageReleases.IsMarketplaceListing(Url);
+
+    /// <summary>
+    /// True for a package item that is a highlight: its first release, a major one, or its listing on the Umbraco Marketplace.
+    /// </summary>
+    public bool IsHighlightRelease => IsNewPackage || IsMajorRelease || IsMarketplaceListing;
 
     /// <summary>True for a routine package release (not a highlight release): left out of the highlights, shown under "Packages".</summary>
     public bool IsRoutineRelease => Group == PlatformActivityGroups.Packages && !IsHighlightRelease;
@@ -361,8 +374,15 @@ public sealed record ProfileTimelineEntry(
     /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
     public bool IsCodegarden { get; init; }
 
-    /// <summary>The icon for the entry: its section's, except for an accepted answer and a Codegarden attended.</summary>
-    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : ProfileTimeline.IconKey(Group);
+    /// <summary>
+    /// True for a uProfile article featuring the member (in the Blog posts section, with an icon of its own). It is about
+    /// them, not by them, so it is never counted as one of their blog posts. Told by its activity id
+    /// (<see cref="ProfileUProfile.IsActivityId"/>), so a pinned copy is recognised too.
+    /// </summary>
+    public bool IsUProfile => Group == PlatformActivityGroups.Blog && ProfileUProfile.IsActivityId(ActivityId);
+
+    /// <summary>The icon for the entry: its section's, except for an accepted answer, a Codegarden attended and a uProfile.</summary>
+    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : IsUProfile ? ProfileUProfile.IconKey : ProfileTimeline.IconKey(Group);
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>

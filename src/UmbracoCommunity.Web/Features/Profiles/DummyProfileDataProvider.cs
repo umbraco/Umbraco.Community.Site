@@ -272,5 +272,13 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
             new ProfileCodegarden("Codegarden 2026", "In person", new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2026"),
             new ProfileCodegarden("Codegarden 2024", "Online", new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2024"),
         ],
+        UProfiles =
+        [
+            new ProfileUProfile(
+                "uProfile September 2025 - Alex Penrose",
+                "https://umbraco.com/blog/uprofile-september-2025-alex-penrose/",
+                new DateTimeOffset(2025, 9, 3, 0, 0, 0, TimeSpan.Zero),
+                ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-alex-penrose/")),
+        ],
     };
 }

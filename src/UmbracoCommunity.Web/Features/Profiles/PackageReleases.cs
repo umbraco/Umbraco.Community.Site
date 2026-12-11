@@ -45,6 +45,20 @@ public static partial class PackageReleases
         return earlierStable.Count > 0 && earlierStable.All(v => v!.Major < release.Major);
     }
 
+    /// <summary>
+    /// True for a package's page on the Umbraco Marketplace (e.g. <c>https://marketplace.umbraco.com/package/umbraco.community.goatcounter</c>),
+    /// which is what a "Listed … on Umbraco Marketplace" activity links to. A package is listed only once, so such an
+    /// item is always a highlight (see <see cref="ProfileTimelineEntry.IsMarketplaceListing"/>).
+    /// </summary>
+    public static bool IsMarketplaceListing(string? url) =>
+        url != null
+        && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme is "https" or "http"
+        && uri.Host.Equals("marketplace.umbraco.com", StringComparison.OrdinalIgnoreCase)
+        && uri.Segments.Length >= 3
+        && uri.Segments[1].Equals("package/", StringComparison.OrdinalIgnoreCase)
+        && uri.Segments[2].Trim('/').Length > 0;
+
     /// <summary>NuGet package ids: letters, digits, dots, dashes and underscores. Checked before an id goes into an address.</summary>
     public static bool IsValidId(string id) => id.Length is > 0 and <= 128 && ValidId().IsMatch(id);
 

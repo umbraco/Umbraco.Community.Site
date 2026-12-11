@@ -7,7 +7,7 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// Works out which MVP years a profile shows. The years come from the external content platform when it
 /// reports any, otherwise from the MVP list kept in the repo (matched on GitHub handle).
 /// </summary>
-internal static class ProfileMvp
+public static class ProfileMvp
 {
     /// <summary>
     /// Returns the identity with <see cref="ProfileIdentity.IsMvp"/>, <see cref="ProfileIdentity.MvpYears"/> (newest

@@ -29,6 +29,28 @@ export type ActivityEntryResponse = {
 
 export type ActivityEntryState = 'Pending' | 'Verified' | 'Rejected' | 'Withdrawn';
 
+export type CommunityStatsMemberResponse = {
+    handle: string;
+    slug: string;
+    createdUtc: string;
+    onboardingCompletedUtc: null | string;
+    isProfileVisible: boolean;
+    isListedInDirectory: boolean;
+    mvp: MvpStatus;
+    hq: HqStatus;
+    wrappedCards: number;
+    firstWrappedCardUtc: null | string;
+};
+
+export type CommunityStatsResponse = {
+    seasonYear: number;
+    currentMvpYear: null | number;
+    profilePageUrl: null | string;
+    hqPending: number;
+    hqFailed: number;
+    members: Array<CommunityStatsMemberResponse>;
+};
+
 export type DeletedAccountResponse = {
     id: number;
     handle: string;
@@ -36,10 +58,14 @@ export type DeletedAccountResponse = {
     deletedUtc: string;
 };
 
+export type HqStatus = 'No' | 'Yes' | 'Unknown';
+
 export type MatchSignalResponse = {
     name: string;
     detail: string;
 };
+
+export type MvpStatus = 'No' | 'Past' | 'Current';
 
 export type ProblemDetails = {
     type?: null | string;
@@ -210,6 +236,35 @@ export type PostActivityByIdVerifyResponses = {
 };
 
 export type PostActivityByIdVerifyResponse = PostActivityByIdVerifyResponses[keyof PostActivityByIdVerifyResponses];
+
+export type GetCommunityStatsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/profilematchreview/api/v1/community-stats';
+};
+
+export type GetCommunityStatsErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type GetCommunityStatsError = GetCommunityStatsErrors[keyof GetCommunityStatsErrors];
+
+export type GetCommunityStatsResponses = {
+    /**
+     * OK
+     */
+    200: CommunityStatsResponse;
+};
+
+export type GetCommunityStatsResponse = GetCommunityStatsResponses[keyof GetCommunityStatsResponses];
 
 export type GetDeletedAccountsData = {
     body?: never;

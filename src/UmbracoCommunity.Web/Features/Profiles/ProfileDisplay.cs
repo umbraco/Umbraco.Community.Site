@@ -226,6 +226,8 @@ public static class ProfileDisplay
             Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
             // Codegardens attended are events: they go with the Events section.
             Codegarden = Shown(PlatformActivityGroups.Meetups, profile.Codegarden, c => c.ActivityId),
+            // uProfiles featuring the member are in the Blog posts section.
+            UProfiles = Shown(PlatformActivityGroups.Blog, profile.UProfiles, u => u.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
             ActivityCounts = profile.ActivityCounts?
                 .Where(c => !hiddenSections.Contains(ProfileActivityGraph.SectionOf(c.Key)))
@@ -273,7 +275,10 @@ public static class ProfileDisplay
             {
                 PlatformActivityGroups.Blog => profile.BlogPosts
                     .Where(p => p.ActivityId != null)
-                    .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Title, p.Url, p.Excerpt, p.PublishedAt, p.Source, null)),
+                    .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Title, p.Url, p.Excerpt, p.PublishedAt, p.Source, null))
+                    // uProfiles featuring the member are in the Blog posts section too (told apart by their activity id).
+                    .Concat(profile.UProfiles
+                        .Select(u => new ProfileFeaturedItem(group, u.ActivityId, u.Title, u.Url, null, u.Date, ProfileUProfile.Meta, null))),
                 PlatformActivityGroups.Forum => profile.ForumPosts
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Title, p.Url, null, p.PostedAt, null, null)),
@@ -284,7 +289,7 @@ public static class ProfileDisplay
                 // card without a link (the only item in the section that can be: a meet-up needs a page to be pinned).
                 PlatformActivityGroups.Meetups => profile.Meetups
                     .Where(m => m.ActivityId != null && m.Url != null)
-                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, null, m.Date, m.Action, null))
+                    .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, m.Description, m.Date, m.Action, null))
                     .Concat(profile.Codegarden
                         .Where(c => c.ActivityId != null)
                         .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null))),

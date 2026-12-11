@@ -326,6 +326,21 @@ public class ProfileActivityEntryTests : IDisposable
         Assert.Equal(ProfileActivityEntry.ActivityId(added.Id), meetup.ActivityId);
     }
 
+    [Fact]
+    public async Task An_events_own_description_is_shown_instead_of_the_pages()
+    {
+        // #434: the member's description of an event was dropped, so the card showed the page's meta description.
+        await CreateProfileAsync();
+        Added(await CreateController().Add(Form(Entry("https://example.dev/e", "event"))));
+
+        var entry = Assert.Single(ProfileTimeline.Entries(await ProfileAsync()));
+
+        Assert.Equal("About a thing.", entry.Description);
+        Assert.Equal(
+            "About a thing.",
+            ProfileTimelinePreviewService.Card(entry, "/media/card.png", "The page's own description.")!.Description);
+    }
+
     [Theory]
     [InlineData("talk", "Talk")]
     [InlineData("contribution", "Open-source contribution")]
