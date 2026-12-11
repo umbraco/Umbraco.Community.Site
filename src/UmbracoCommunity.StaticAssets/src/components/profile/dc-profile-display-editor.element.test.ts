@@ -573,6 +573,25 @@ describe("ProfileDisplayEditorElement", () => {
     await settle(element);
 
     expect(element.querySelector('[role="alert"]')?.textContent).toContain("Finish setting up your profile first.");
+    expect(element.querySelector("[data-no-activity]")).toBeNull();
+  });
+
+  it("says no activity was found yet, with links to add links and activity, instead of empty choices", async () => {
+    const empty = display();
+    const element = await mount({ ...empty, sections: empty.sections.map((s) => ({ ...s, items: [] })) });
+
+    const noActivity = element.querySelector<HTMLElement>("[data-no-activity]");
+    expect(noActivity?.textContent).toContain("We haven't found any activity for you yet");
+    const links = [...noActivity!.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(links).toEqual(["#feeds", "#add-activity"]);
+    expect(element.querySelector("[data-timeline-heading]")).toBeNull();
+    expect(element.textContent).not.toContain("Nothing pinned yet");
+  });
+
+  it("doesn't say no activity was found when there is some", async () => {
+    const element = await mount();
+
+    expect(element.querySelector("[data-no-activity]")).toBeNull();
   });
 
   it("offers no timeline switches or plain-line choice, and draws every item with a picture as a card", async () => {

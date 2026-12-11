@@ -173,6 +173,8 @@ public class CommunityProfilePageController : RenderController
             TimelineTotal = timelinePage.Total,
             ActivityGraph = graph,
             JudgingProgress = isBuilding ? profile!.JudgingProgress : null,
+            // Nothing found at all, not just everything hidden by the member (that already shows what they chose).
+            HasNoActivity = enriched != null && !isBuilding && ProfileTimeline.Entries(enriched).Count == 0,
             IsGated = access.IsGated,
         };
 

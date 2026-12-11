@@ -53,6 +53,32 @@
     color: var(--color-dark-grey);
 }
 
+/* No activity found at all for the member: a note with links to add their links and activity. The owner sees it on
+   their profile page and in the account page's Timeline panel. */
+.profile-no-activity {
+    padding: var(--unit);
+    border: 1px dashed var(--color-dark-grey);
+    border-radius: var(--radius-card);
+    background: var(--color-white);
+}
+
+.profile-no-activity__title {
+    margin: 0 0 var(--unit-xs);
+    font-size: var(--font-size-h4);
+}
+
+.profile-no-activity__text {
+    margin: 0 0 var(--unit-sm);
+    max-width: var(--measure);
+}
+
+.profile-no-activity__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--unit-xs);
+    margin: 0;
+}
+
 .community-profile__timeline-month + .community-profile__timeline-month {
     margin-top: var(--unit);
 }
