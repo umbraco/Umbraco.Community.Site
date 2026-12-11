@@ -36,6 +36,19 @@ public class MenuViewModel
     public string? MemberDisplayName { get; set; }
     public string? MemberAvatarUrl { get; set; }
 
+    /// <summary>
+    /// The signed-in member's Umbraco Wrapped panel on their account page, or null while no season is open to them (or
+    /// the member area is closed for them). Shown in the avatar menu and the mobile menu's account section.
+    /// </summary>
+    public string? WrappedUrl { get; set; }
+
+    /// <summary>True while a season is open to the member and they haven't made a card yet: the dot and the "New" pill.</summary>
+    public bool HasNewWrapped { get; set; }
+
+    /// <summary>The avatar link's accessible name, which also carries what the dot means.</summary>
+    public string MemberAccountLabel =>
+        $"{MemberDisplayName} — account{(HasNewWrapped && WrappedUrl != null ? ", new: Umbraco Wrapped" : string.Empty)}";
+
     public IReadOnlyList<INavigationElement> TopLevelNavigationItems => _topLevelNavigationItems.AsReadOnly();
 
     public void AddTopLevelNavigationItem(INavigationElement navigationElement) => _topLevelNavigationItems.Add(navigationElement);

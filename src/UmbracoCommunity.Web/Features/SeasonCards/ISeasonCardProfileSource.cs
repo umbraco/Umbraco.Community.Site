@@ -15,8 +15,9 @@ public interface ISeasonCardProfileSource
     /// </summary>
     /// <param name="handle">The member's GitHub handle.</param>
     /// <param name="sectionsOpenToAll">The tenant's "show enriched profile sections" setting: whether visitors see the activity.</param>
+    /// <param name="seasonYear">The year being wrapped: the activity from it on is what the card is about, older activity only background.</param>
     /// <param name="cancellationToken">Cancels loading the profile.</param>
-    Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, CancellationToken cancellationToken);
+    Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, int seasonYear, CancellationToken cancellationToken);
 
     /// <summary>
     /// The activity an anonymous visitor sees on the member's profile page, with the member's display choices applied

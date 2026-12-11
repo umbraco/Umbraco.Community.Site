@@ -1,0 +1,31 @@
+@using UmbracoCommunity.Web.Models.ViewModels.Components
+@model MenuViewModel
+@*
+    The signed-in member's links: their account, their Umbraco Wrapped panel (while a season is open to them, with a
+    "New" pill until they have made a card) and sign out. Shared by the desktop avatar menu and the mobile menu's account
+    section, which style them through their own wrapper.
+*@
+<ul class="member-links">
+    @if (!string.IsNullOrEmpty(Model.AccountPageUrl))
+    {
+        <li><a class="member-links__link" href="@Model.AccountPageUrl">Your account</a></li>
+    }
+    @if (!string.IsNullOrEmpty(Model.WrappedUrl))
+    {
+        <li>
+            <a class="member-links__link" href="@Model.WrappedUrl">
+                Your Umbraco Wrapped
+                @if (Model.HasNewWrapped)
+                {
+                    <span class="member-links__new">New</span>
+                }
+            </a>
+        </li>
+    }
+    <li>
+        <form method="post" action="/logout">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="member-links__link member-links__signout">Sign out</button>
+        </form>
+    </li>
+</ul>

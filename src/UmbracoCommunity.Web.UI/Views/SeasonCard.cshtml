@@ -15,6 +15,50 @@
    numbers"; below that the card on the left and the year's numbers on the right (from --md, stacked before that),
    then a link to the member's profile. Without numbers the page is narrower and centred. *@
 <div class="dc-season-card-page@(stats == null ? " dc-season-card-page--card-only" : "")">
+    @if (Model.CallToAction is { } cta)
+    {
+        @* At the top: invites the viewer to make their own card (see SeasonCardInvitations): a signed-in member goes to their account
+           page's Umbraco Wrapped panel, a visitor to the onboarding page, which brings them back there after signing in. Members who
+           have already made a card this season don't get it. *@
+        <aside class="dc-season-card-cta" aria-labelledby="season-card-cta-title">
+            <div class="dc-season-card-cta__tile@(cta.IsSignedIn ? " dc-season-card-cta__tile--member" : " dc-season-card-cta__tile--mystery")" aria-hidden="true">
+                @if (cta.IsSignedIn)
+                {
+                    <svg viewBox="0 0 48 48" width="48" height="48" focusable="false">
+                        <ellipse cx="24" cy="32" rx="11" ry="9" fill="currentColor" />
+                        <ellipse cx="11" cy="20" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="19" cy="12" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="29" cy="12" rx="4.5" ry="5.5" fill="currentColor" />
+                        <ellipse cx="37" cy="20" rx="4.5" ry="5.5" fill="currentColor" />
+                    </svg>
+                }
+                else
+                {
+                    <span>?</span>
+                }
+            </div>
+            <div class="dc-season-card-cta__text">
+                @* A paragraph, not a heading: it sits above the page's h1. *@
+                <p id="season-card-cta-title" class="dc-season-card-cta__title">What community animal are you?</p>
+                @if (cta.IsSignedIn)
+                {
+                    <p class="dc-season-card-cta__intro">Make your own Umbraco Wrapped card from your year in the community.</p>
+                    <p class="dc-season-card-cta__actions">
+                        <a class="btn is-blue" href="@cta.PrimaryUrl">Make my card</a>
+                    </p>
+                }
+                else
+                {
+                    <p class="dc-season-card-cta__intro">Sign up with GitHub and we'll draw yours from your public community activity: blog posts, packages, talks, forum help. It takes about a minute.</p>
+                    <p class="dc-season-card-cta__actions">
+                        <a class="btn is-blue" href="@cta.PrimaryUrl">Sign up to make yours</a>
+                        <a class="dc-season-card-cta__secondary" href="@cta.SecondaryUrl">I already have a profile</a>
+                    </p>
+                }
+            </div>
+        </aside>
+    }
+
     <article class="dc-season-card-page__inner" aria-labelledby="season-card-title">
         <header class="dc-season-card-page__member">
             @if (!string.IsNullOrEmpty(Model.AvatarUrl))

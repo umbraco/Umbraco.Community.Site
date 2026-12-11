@@ -26,6 +26,7 @@ public class CommunityProfilePageController : RenderController
     private readonly IPublishedUrlProvider _publishedUrlProvider;
     private readonly SeasonCardTenant _seasonCardTenant;
     private readonly SeasonCardService _seasonCards;
+    private readonly SeasonCardInvitations _seasonCardInvitations;
 
     public CommunityProfilePageController(
         ILogger<CommunityProfilePageController> logger,
@@ -36,7 +37,8 @@ public class CommunityProfilePageController : RenderController
         ProfileTimelinePreviewService timelinePreviewService,
         IPublishedUrlProvider publishedUrlProvider,
         SeasonCardTenant seasonCardTenant,
-        SeasonCardService seasonCards)
+        SeasonCardService seasonCards,
+        SeasonCardInvitations seasonCardInvitations)
         : base(logger, compositeViewEngine, umbracoContextAccessor)
     {
         _profileAccessService = profileAccessService;
@@ -45,6 +47,7 @@ public class CommunityProfilePageController : RenderController
         _publishedUrlProvider = publishedUrlProvider;
         _seasonCardTenant = seasonCardTenant;
         _seasonCards = seasonCards;
+        _seasonCardInvitations = seasonCardInvitations;
     }
 
     [NonAction]
@@ -68,6 +71,7 @@ public class CommunityProfilePageController : RenderController
                 Svg = SeasonCardSvgSanitizer.ForDisplay(share.Svg, share.AnimalName),
                 ProfileUrl = _seasonCardTenant.ProfileUrl(currentPage, share.Handle),
                 Stats = await _seasonCards.GetYearStatsAsync(share, SeasonCardTenant.SectionsOpenToAll(currentPage), cancellationToken),
+                CallToAction = await _seasonCardInvitations.ForSharePageAsync(currentPage),
             });
         }
 

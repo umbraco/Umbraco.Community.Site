@@ -27,6 +27,9 @@ public sealed partial class SeasonCardService
     private const string ModelDownCacheKey = "SeasonCard:modelDown";
     private static readonly TimeSpan ModelDownDuration = TimeSpan.FromMinutes(2);
 
+    /// <summary>How long whether a member has made a card this season is remembered (see <see cref="HasCardAsync"/>).</summary>
+    internal static readonly TimeSpan HasCardCacheDuration = TimeSpan.FromMinutes(2);
+
     // Requests for the same member wait for each other; different members rarely share a lock.
     private static readonly SemaphoreSlim[] MemberLocks = [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
 
@@ -81,6 +84,27 @@ public sealed partial class SeasonCardService
         _store.ListAsync(memberKey, seasonYear, cancellationToken);
 
     /// <summary>
+    /// True when the member has made at least one card for the season. Asked on every page a signed-in member views (the
+    /// header's "new" marker), so the answer is kept in the runtime cache for <see cref="HasCardCacheDuration"/>, per
+    /// member and season; a card made on this server sets it straight away, on another server the marker goes when the
+    /// cached answer expires. Throws when the store can't be read: the caller decides how to fail.
+    /// </summary>
+    public async Task<bool> HasCardAsync(Guid memberKey, int seasonYear, CancellationToken cancellationToken = default)
+    {
+        var key = HasCardCacheKey(memberKey, seasonYear);
+        if (_appCaches.RuntimeCache.Get(key) is bool cached)
+        {
+            return cached;
+        }
+
+        var hasCard = await _store.AnyAsync(memberKey, seasonYear, cancellationToken);
+        _appCaches.RuntimeCache.Insert(key, () => hasCard, HasCardCacheDuration);
+        return hasCard;
+    }
+
+    internal static string HasCardCacheKey(Guid memberKey, int seasonYear) => $"SeasonCard:hasCard:{memberKey:N}:{seasonYear}";
+
+    /// <summary>
     /// Makes the member's next card for the season. Refused (with a message, and their cards unchanged) when they have
     /// made all <see cref="MaxCardsPerSeason"/> already (<see cref="SeasonCardCreateResult.LimitReached"/>), when they
     /// have no finished profile or their profile is hidden, and when the model fails twice.
@@ -132,7 +156,7 @@ public sealed partial class SeasonCardService
                 return SeasonCardCreateResult.AllMade(maxCards);
             }
 
-            var (input, error) = await PrepareAsync(memberKey, sectionsOpenToAll, cancellationToken);
+            var (input, error) = await PrepareAsync(memberKey, sectionsOpenToAll, seasonYear, cancellationToken);
             if (input == null)
             {
                 return SeasonCardCreateResult.Failure(error!);
@@ -194,6 +218,7 @@ public sealed partial class SeasonCardService
             },
             cancellationToken);
         _logger.LogInformation("Season card {SeasonYear} number {Number} stored for member {MemberKey}", seasonYear, number, memberKey);
+        _appCaches.RuntimeCache.Insert(HasCardCacheKey(memberKey, seasonYear), () => true, HasCardCacheDuration);
         return SeasonCardCreateResult.Success(stored, Math.Max(0, maxCards - (existing.Count + 1)));
     }
 
@@ -327,7 +352,7 @@ public sealed partial class SeasonCardService
     private static SemaphoreSlim LockFor(Guid memberKey) => MemberLocks[(memberKey.GetHashCode() & int.MaxValue) % MemberLocks.Length];
 
     // What the model may be told, or why there is no card to make.
-    private async Task<(SeasonCardPromptInput? Input, string? Error)> PrepareAsync(Guid memberKey, bool sectionsOpenToAll, CancellationToken cancellationToken)
+    private async Task<(SeasonCardPromptInput? Input, string? Error)> PrepareAsync(Guid memberKey, bool sectionsOpenToAll, int seasonYear, CancellationToken cancellationToken)
     {
         var member = await _profileStore.GetByMemberKeyAsync(memberKey, cancellationToken);
         if (member is not { OnboardingStatus: OnboardingStatus.Completed })
@@ -335,7 +360,7 @@ public sealed partial class SeasonCardService
             return (null, SeasonCardCreateResult.NoProfileError);
         }
 
-        var input = await _profileSource.GetPromptInputAsync(member.GitHubHandle, sectionsOpenToAll, cancellationToken);
+        var input = await _profileSource.GetPromptInputAsync(member.GitHubHandle, sectionsOpenToAll, seasonYear, cancellationToken);
         if (input == null)
         {
             return (null, SeasonCardCreateResult.HiddenProfileError);

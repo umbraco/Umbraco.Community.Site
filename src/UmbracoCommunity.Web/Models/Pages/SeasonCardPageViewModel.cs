@@ -29,4 +29,7 @@ public class SeasonCardPageViewModel(IPublishedContent currentPage) : PageViewMo
 
     /// <summary>The member's public profile, or null when the tenant has no profile page.</summary>
     public string? ProfileUrl { get; init; }
+
+    /// <summary>The "What community animal are you?" invitation under the card, or null when there is none for this viewer (see <c>SeasonCardInvitations</c>).</summary>
+    public SeasonCardCallToAction? CallToAction { get; init; }
 }

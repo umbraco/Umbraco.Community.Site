@@ -23,7 +23,7 @@ public sealed class SeasonCardProfileSource : ISeasonCardProfileSource
     public Task<CommunityProfile?> GetVisibleProfileAsync(string handle, CancellationToken cancellationToken) =>
         _profileDataProvider.GetProfileAsync(handle, includeHidden: false, cancellationToken);
 
-    public async Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, CancellationToken cancellationToken)
+    public async Task<SeasonCardPromptInput?> GetPromptInputAsync(string handle, bool sectionsOpenToAll, int seasonYear, CancellationToken cancellationToken)
     {
         var profile = await GetVisibleProfileAsync(handle, cancellationToken);
         if (profile == null)
@@ -32,7 +32,7 @@ public sealed class SeasonCardProfileSource : ISeasonCardProfileSource
         }
 
         var (shown, activity) = await VisitorViewAsync(profile, sectionsOpenToAll, cancellationToken);
-        return SeasonCardPromptInput.From(shown, activity?.Timeline ?? [], activity?.ActivityCounts);
+        return SeasonCardPromptInput.From(shown, activity?.Timeline ?? [], activity?.ActivityCounts, seasonYear);
     }
 
     public async Task<SeasonCardVisitorActivity?> GetVisitorActivityAsync(string handle, bool sectionsOpenToAll, CancellationToken cancellationToken)
