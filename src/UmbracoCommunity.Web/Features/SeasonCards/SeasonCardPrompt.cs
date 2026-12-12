@@ -183,6 +183,8 @@ public static class SeasonCardPrompt
           subtle, but findable once you look. Not on the face or eyes, not floating in empty sky, and not over the edge
           of the animal's outline. Pick a colour that differs enough from what is drawn right behind that spot to be
           seen.
+        - animalKind: the kind of animal it is, exactly one of: {string.Join(", ", SeasonCardAnimalKinds.All)}. Use
+          "Other mammal" or "Other small creature" when none of the others fits.
 
         Rules for the svg:
         - The root element is <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">.

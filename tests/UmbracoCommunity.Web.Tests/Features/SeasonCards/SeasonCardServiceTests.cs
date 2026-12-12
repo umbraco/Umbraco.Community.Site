@@ -852,6 +852,19 @@ public class SeasonCardServiceTests : IDisposable
         Assert.Null(SeasonCardService.Validate(new SeasonCardDraft(name, reason, Plan, GoodSvg, GoodStory)));
     }
 
+    [Theory]
+    [InlineData("Bird", "Bird")]
+    [InlineData("  spider AND scorpion ", "Spider and scorpion")]
+    [InlineData("Dinosaur", null)]
+    [InlineData(null, null)]
+    public void Validate_keeps_a_known_animal_kind_and_drops_any_other(string? kind, string? expected)
+    {
+        var valid = SeasonCardService.Validate(new SeasonCardDraft("Fox", "You are kind.", Plan, GoodSvg, GoodStory, AnimalKind: kind));
+
+        Assert.NotNull(valid);
+        Assert.Equal(expected, valid.Value.AnimalKind);
+    }
+
     [Fact]
     public void A_long_reason_is_cut_at_a_word()
     {

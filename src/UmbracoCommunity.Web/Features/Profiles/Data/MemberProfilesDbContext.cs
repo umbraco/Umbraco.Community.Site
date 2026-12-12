@@ -153,6 +153,7 @@ public class MemberProfilesDbContext : DbContext
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.AnimalName).IsRequired().HasMaxLength(SeasonCardEntity.MaxAnimalNameLength);
+            entity.Property(e => e.AnimalKind).HasMaxLength(SeasonCardEntity.MaxAnimalKindLength);
             entity.Property(e => e.Reason).IsRequired().HasMaxLength(SeasonCardEntity.MaxReasonLength);
             entity.Property(e => e.Svg).IsRequired();
             entity.Property(e => e.Story).HasMaxLength(SeasonCardEntity.MaxStoryLength);

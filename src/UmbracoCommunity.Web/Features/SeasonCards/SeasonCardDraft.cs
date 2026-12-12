@@ -9,7 +9,8 @@ namespace UmbracoCommunity.Web.Features.SeasonCards;
 /// </summary>
 /// <remarks>
 /// The order of the parameters is the order of the fields in the output schema (<c>AIOutputSchema.FromType</c>), and so
-/// the order the model writes them in: <see cref="Plan"/> must stay before <see cref="Svg"/>.
+/// the order the model writes them in: <see cref="Plan"/> must stay before <see cref="Svg"/>. <see cref="AnimalKind"/>
+/// is one of <see cref="SeasonCardAnimalKinds.All"/>; any other answer is stored as no kind, never a reason to redraw.
 /// </remarks>
 public sealed record SeasonCardDraft(
     string? AnimalName,
@@ -17,4 +18,5 @@ public sealed record SeasonCardDraft(
     string? Plan,
     string? Svg,
     string? Story = null,
-    SeasonCardLogoPlacement? Logo = null);
+    SeasonCardLogoPlacement? Logo = null,
+    string? AnimalKind = null);

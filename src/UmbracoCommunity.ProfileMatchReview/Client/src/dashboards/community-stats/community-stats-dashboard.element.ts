@@ -5,11 +5,19 @@ import { getCommunityStats } from "../../api/sdk.gen.js";
 import type { CommunityStatsMemberResponse as Member, CommunityStatsResponse as Stats } from "../../api/types.gen.js";
 import { apiErrorMessage, apiErrorStatus } from "../profile-match-review/api-error.js";
 import {
+  type AnimalCount,
+  type AnimalSort,
+  type AnimalSortKey,
   type Audience,
+  DEFAULT_ANIMAL_SORT,
   DEFAULT_AUDIENCE,
   GROWTH_START,
+  UNKNOWN_ANIMAL_KIND,
+  animalCounts,
+  animalTypeCounts,
   audienceOptions,
   cardBuckets,
+  cardUrlOf,
   filterMembers,
   firstCardSeries,
   formatDate,
@@ -19,11 +27,13 @@ import {
   groupLabel,
   growthSeries,
   isAudience,
+  nextAnimalSort,
   percent,
   plural,
   profileGroups,
   profileStateOf,
   profileUrlOf,
+  sortAnimals,
   summarise,
 } from "./community-stats.js";
 import type { AxisTick, LineSeries } from "./line-chart.element.js";
@@ -53,6 +63,7 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
   @state() private noAccess = false;
   @state() private error?: string;
   @state() private audience: Audience = DEFAULT_AUDIENCE;
+  @state() private animalSort: AnimalSort = DEFAULT_ANIMAL_SORT;
 
   connectedCallback() {
     super.connectedCallback();
@@ -104,6 +115,7 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     const stats = this.stats;
     const members = filterMembers(stats.members, this.audience);
     const summary = summarise(members);
+    const animals = animalCounts(members);
 
     return html`
       <div class="header">
@@ -135,6 +147,8 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
         <uui-box headline="Members by number of Wrapped cards">${this.#renderCardBuckets(members, stats.seasonYear)}</uui-box>
         <uui-box headline="Who has a profile">${this.#renderProfileGroups(stats.members)}</uui-box>
         <uui-box headline="Members making their first Wrapped card" class="wide">${this.#renderFirstCards(members)}</uui-box>
+        <uui-box headline="Wrapped animals" class="wide">${this.#renderAnimals(animals, stats)}</uui-box>
+        <uui-box headline="Kinds of Wrapped animals" class="wide">${this.#renderAnimalTypes(animals, stats)}</uui-box>
         <uui-box headline="Members" class="wide">${this.#renderTable(members, stats)}</uui-box>
       </div>
       <p class="note">To count someone as HQ, add them to the Umbraco HQ member group on their Groups tab.</p>
@@ -264,6 +278,104 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     `;
   }
 
+  /**
+   * A member's card as a link to its share page, or just the animal while the member's profile isn't public (the share
+   * page is a 404 then; the Profile column says so).
+   */
+  #renderCardLink(member: Member, card: Member["cards"][number], stats: Stats, text: string) {
+    const url = cardUrlOf(member, card, stats.wrappedUrl);
+    return url
+      ? html`<a href=${url} target="_blank" rel="noopener noreferrer" title="Card ${card.number}: ${card.animalName}">${text}</a>`
+      : html`${text}`;
+  }
+
+  #renderSortHeader(key: AnimalSortKey, label: string, className = "") {
+    const sorted = this.animalSort.key === key ? this.animalSort.direction : undefined;
+    return html`<th scope="col" class=${className} aria-sort=${sorted ?? "none"}>
+      <button
+        type="button"
+        class="sort"
+        @click=${() => (this.animalSort = nextAnimalSort(this.animalSort, key))}
+      >
+        ${label}<span class="sort-icon" aria-hidden="true">${sorted === "ascending" ? "▲" : sorted === "descending" ? "▼" : "↕"}</span>
+      </button>
+    </th>`;
+  }
+
+  #renderAnimals(animals: AnimalCount[], stats: Stats) {
+    if (animals.length === 0) return html`<p class="empty">Nobody has made a Wrapped card yet.</p>`;
+    const unique = animals.filter((a) => a.members === 1).length;
+    const sorted = sortAnimals(animals, this.animalSort);
+    return html`
+      <p class="summary">
+        ${plural(animals.length, "different animal", "different animals")};
+        ${plural(unique, "of them was", "of them were")} given to only one member.
+      </p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Wrapped animals">
+        <table>
+          <thead>
+            <tr>
+              ${this.#renderSortHeader("animal", "Animal")}
+              <th scope="col">Kind</th>
+              ${this.#renderSortHeader("cards", "Cards", "number")}
+            </tr>
+          </thead>
+          <tbody>
+            ${sorted.map(
+              (a) => html`<tr>
+                <td>${a.animal}</td>
+                <td>${a.kind}</td>
+                <td class="number">${a.cards.length}</td>
+              </tr>`,
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">
+        Cards made in the ${stats.seasonYear} season by the members "Who to count" selects. Click a column to sort; sort
+        Cards low to high to find the rare ones. The Members table below links to each card.
+      </p>
+    `;
+  }
+
+  #renderAnimalTypes(animals: AnimalCount[], stats: Stats) {
+    if (animals.length === 0) return html`<p class="empty">Nobody has made a Wrapped card yet.</p>`;
+    const types = animalTypeCounts(animals);
+    const max = Math.max(...types.map((t) => t.cards));
+    return html`
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Kinds of Wrapped animals">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col" class="number">Cards</th>
+              <th scope="col" class="number">Members</th>
+              <th scope="col">Animals</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${types.map(
+              (t) => html`<tr>
+                <td>${t.type}</td>
+                <td class="number">
+                  <span class="bar" style="--share: ${t.cards / max}" aria-hidden="true"></span>${t.cards}
+                </td>
+                <td class="number">${t.members}</td>
+                <td class="wrap">
+                  ${t.animals.map((a, i) => html`${i ? ", " : nothing}${a.animal}${a.cards.length > 1 ? ` (${a.cards.length})` : nothing}`)}
+                </td>
+              </tr>`,
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">
+        Most cards first. The kind is chosen with the animal when a card is made; "${UNKNOWN_ANIMAL_KIND}" holds cards
+        that have none. Cards made in the ${stats.seasonYear} season by the members "Who to count" selects.
+      </p>
+    `;
+  }
+
   #renderTable(members: Member[], stats: Stats) {
     if (members.length === 0) return html`<p class="empty">No members to show.</p>`;
     return html`
@@ -272,10 +384,12 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
           <thead>
             <tr>
               <th scope="col">Member</th>
+              <th scope="col">Name</th>
               <th scope="col">Group</th>
               <th scope="col">Joined</th>
               <th scope="col">Profile</th>
               <th scope="col" class="number">Wrapped cards</th>
+              <th scope="col">Cards</th>
             </tr>
           </thead>
           <tbody>
@@ -287,10 +401,16 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
                     ? html`<a href=${url} target="_blank" rel="noopener noreferrer">@${m.handle}</a>`
                     : html`@${m.handle}`}
                 </td>
+                <td>${m.name}</td>
                 <td>${groupLabel(m)}</td>
                 <td>${formatDateTime(Date.parse(m.createdUtc))}</td>
                 <td>${profileStateOf(m)}</td>
                 <td class="number">${m.wrappedCards}</td>
+                <td class="wrap">
+                  ${(m.cards ?? []).map(
+                    (card, i) => html`${i ? ", " : nothing}${this.#renderCardLink(m, card, stats, card.animalName)}`,
+                  )}
+                </td>
               </tr>`;
             })}
           </tbody>
@@ -418,6 +538,44 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     }
     .number {
       text-align: right;
+    }
+    td.wrap {
+      white-space: normal;
+      min-width: 16rem;
+    }
+    .summary {
+      margin: 0 0 var(--uui-size-space-3, 9px);
+    }
+    th .sort {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--uui-size-space-2, 6px);
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-weight: 700;
+      color: inherit;
+      cursor: pointer;
+    }
+    th.number .sort {
+      flex-direction: row-reverse;
+    }
+    th .sort:focus-visible {
+      outline: 2px solid var(--uui-color-focus, #3879ff);
+      outline-offset: 2px;
+    }
+    .bar {
+      display: inline-block;
+      width: calc(var(--share, 0) * 6rem);
+      height: 0.6em;
+      margin-inline-end: var(--uui-size-space-2, 6px);
+      border-radius: 2px;
+      background: var(--uui-color-interactive, #3544b1);
+    }
+    .sort-icon {
+      font-size: 0.75em;
+      color: var(--uui-color-text-alt, #515054);
     }
   `;
 }

@@ -430,6 +430,9 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd();
 
+                    b.Property<string>("AnimalKind")
+                        .HasMaxLength(40);
+
                     b.Property<string>("AnimalName")
                         .IsRequired()
                         .HasMaxLength(60);
