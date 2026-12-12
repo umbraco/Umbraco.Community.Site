@@ -70,12 +70,13 @@ public class CommunityStatsServiceTests : IDisposable
             mvp.Object,
             hqGroup.Object,
             teammates,
-            Mock.Of<ICommunityProfilePageUrl>(u => u.Get() == "https://community.example/p/"),
+            Mock.Of<ICommunityProfilePageUrl>(u =>
+                u.Get() == "https://community.example/p/" && u.GetWrappedUrl() == "https://community.example/wrapped/"),
             access,
             options.Object);
     }
 
-    private async Task<Guid> AddProfileAsync(string handle, DateTime createdUtc, bool completed = true, bool visible = true)
+    private async Task<Guid> AddProfileAsync(string handle, DateTime createdUtc, bool completed = true, bool visible = true, string? ownName = null)
     {
         await using var context = _database.CreateDbContext();
         await context.Database.MigrateAsync();
@@ -86,6 +87,7 @@ public class CommunityStatsServiceTests : IDisposable
             GitHubHandle = handle,
             Slug = handle.ToLowerInvariant(),
             DisplayName = handle,
+            DisplayNameOverride = ownName,
             OnboardingStatus = completed ? OnboardingStatus.Completed : OnboardingStatus.InProgress,
             OnboardingCompletedUtc = completed ? createdUtc.AddMinutes(1) : null,
             IsProfileVisible = visible,
@@ -96,21 +98,24 @@ public class CommunityStatsServiceTests : IDisposable
         return key;
     }
 
-    private async Task AddCardAsync(Guid memberKey, int seasonYear, int number, DateTime createdUtc)
+    private async Task<string> AddCardAsync(Guid memberKey, int seasonYear, int number, DateTime createdUtc, string animal = "Otter", string? kind = null)
     {
         await using var context = _database.CreateDbContext();
+        var shareId = $"share{++_shareId}";
         context.SeasonCards.Add(new SeasonCardEntity
         {
             MemberKey = memberKey,
             SeasonYear = seasonYear,
             Number = number,
-            AnimalName = "Otter",
+            AnimalName = animal,
+            AnimalKind = kind,
             Reason = "Reason",
             Svg = "<svg/>",
-            ShareId = $"share{++_shareId}",
+            ShareId = shareId,
             CreatedUtc = createdUtc,
         });
         await context.SaveChangesAsync();
+        return shareId;
     }
 
     [Fact]
@@ -119,8 +124,8 @@ public class CommunityStatsServiceTests : IDisposable
         var maker = await AddProfileAsync("maker", new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc));
         await AddProfileAsync("no-cards", new DateTime(2026, 11, 21, 9, 0, 0, DateTimeKind.Utc));
         await AddCardAsync(maker, 2025, 1, new DateTime(2025, 12, 3, 8, 0, 0, DateTimeKind.Utc));
-        await AddCardAsync(maker, 2026, 2, new DateTime(2026, 12, 10, 14, 30, 0, DateTimeKind.Utc));
-        await AddCardAsync(maker, 2026, 1, new DateTime(2026, 12, 10, 10, 15, 0, DateTimeKind.Utc));
+        var second = await AddCardAsync(maker, 2026, 2, new DateTime(2026, 12, 10, 14, 30, 0, DateTimeKind.Utc), "Heron", "Bird");
+        var first = await AddCardAsync(maker, 2026, 1, new DateTime(2026, 12, 10, 10, 15, 0, DateTimeKind.Utc), "Otter");
 
         var stats = await CreateService().GetAsync();
 
@@ -128,9 +133,24 @@ public class CommunityStatsServiceTests : IDisposable
         var makerRow = Assert.Single(stats.Members, m => m.Handle == "maker");
         Assert.Equal(2, makerRow.WrappedCards);
         Assert.Equal(new DateTime(2026, 12, 10, 10, 15, 0), makerRow.FirstWrappedCardUtc);
+        Assert.Equal([(1, "Otter", (string?)null, first), (2, "Heron", "Bird", second)], makerRow.Cards.Select(c => (c.Number, c.AnimalName, c.AnimalKind, c.ShareId)));
+        Assert.Equal("https://community.example/wrapped/", stats.WrappedUrl);
         var other = Assert.Single(stats.Members, m => m.Handle == "no-cards");
         Assert.Equal(0, other.WrappedCards);
         Assert.Null(other.FirstWrappedCardUtc);
+        Assert.Empty(other.Cards);
+    }
+
+    [Fact]
+    public async Task Shows_the_profile_name_the_member_chose_else_the_GitHub_name()
+    {
+        await AddProfileAsync("renamed", new DateTime(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc), ownName: "  Ada Lovelace ");
+        await AddProfileAsync("as-github", new DateTime(2026, 11, 21, 9, 0, 0, DateTimeKind.Utc), ownName: " ");
+
+        var stats = await CreateService().GetAsync();
+
+        Assert.Equal("Ada Lovelace", Assert.Single(stats.Members, m => m.Handle == "renamed").Name);
+        Assert.Equal("as-github", Assert.Single(stats.Members, m => m.Handle == "as-github").Name);
     }
 
     [Fact]

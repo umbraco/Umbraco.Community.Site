@@ -29,9 +29,18 @@ export type ActivityEntryResponse = {
 
 export type ActivityEntryState = 'Pending' | 'Verified' | 'Rejected' | 'Withdrawn';
 
+export type CommunityStatsCardResponse = {
+    number: number;
+    animalName: string;
+    animalKind: null | string;
+    shareId: string;
+    createdUtc: string;
+};
+
 export type CommunityStatsMemberResponse = {
     handle: string;
     slug: string;
+    name: string;
     createdUtc: string;
     onboardingCompletedUtc: null | string;
     isProfileVisible: boolean;
@@ -40,12 +49,14 @@ export type CommunityStatsMemberResponse = {
     hq: HqStatus;
     wrappedCards: number;
     firstWrappedCardUtc: null | string;
+    cards: Array<CommunityStatsCardResponse>;
 };
 
 export type CommunityStatsResponse = {
     seasonYear: number;
     currentMvpYear: null | number;
     profilePageUrl: null | string;
+    wrappedUrl: null | string;
     hqPending: number;
     hqFailed: number;
     members: Array<CommunityStatsMemberResponse>;

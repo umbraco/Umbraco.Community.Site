@@ -64,6 +64,7 @@ public sealed class CommunityStatsService
             members.Add(new CommunityStatsMemberResponse(
                 row.Handle,
                 row.Slug,
+                row.Name,
                 row.CreatedUtc,
                 row.OnboardingCompletedUtc,
                 row.IsProfileVisible,
@@ -71,13 +72,15 @@ public sealed class CommunityStatsService
                 CommunityStatsGroups.MvpStatusOf(row.Handle, mvpYears),
                 hq,
                 row.WrappedCards,
-                row.FirstWrappedCardUtc));
+                row.FirstWrappedCardUtc,
+                row.Cards.Select(c => new CommunityStatsCardResponse(c.Number, c.AnimalName, c.AnimalKind, c.ShareId, c.CreatedUtc)).ToList()));
         }
 
         return new CommunityStatsResponse(
             seasonYear,
             _mvpDataService.GetLatest()?.Year,
             _profilePageUrl.Get(),
+            _profilePageUrl.GetWrappedUrl(),
             hqPending,
             hqFailed,
             members);
