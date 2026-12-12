@@ -250,6 +250,12 @@ public class SeasonCardPromptInputTests
         Assert.Contains("meerkat, owl, fox", SeasonCardPrompt.Instructions);
     }
 
+    [Fact]
+    public void Instructions_ask_for_one_of_the_animal_kinds()
+    {
+        Assert.Contains($"animalKind: the kind of animal it is, exactly one of: {string.Join(", ", SeasonCardAnimalKinds.All)}.", SeasonCardPrompt.Instructions);
+    }
+
     // Two blog posts this year and three from years ago.
     private static CommunityProfile ProfileAcrossYears(int postsThisYear) =>
         SeasonCardTestProfiles.Profile() with

@@ -1,4 +1,4 @@
-import type { CommunityStatsMemberResponse as Member } from "../../api/types.gen.js";
+import type { CommunityStatsCardResponse as Card, CommunityStatsMemberResponse as Member } from "../../api/types.gen.js";
 
 // Filtering and counting for the Community stats dashboard. Plain functions, no Lit, so the numbers can be checked on
 // their own. The server returns every member profile; everything here runs in the browser.
@@ -157,6 +157,128 @@ export function profileStateOf(member: Member): ProfileState {
 export function profileUrlOf(member: Member, profilePageUrl: string | null): string | null {
   if (!profilePageUrl || !isPublic(member) || !member.slug) return null;
   return `${profilePageUrl.replace(/\/+$/, "")}/${encodeURIComponent(member.slug)}/`;
+}
+
+/**
+ * A Wrapped card's share page, or null when the site has no share pages or the member's profile isn't public (the share
+ * page is not found then).
+ */
+export function cardUrlOf(member: Member, card: Card, wrappedUrl: string | null): string | null {
+  if (!wrappedUrl || !isPublic(member) || !card.shareId) return null;
+  return `${wrappedUrl.replace(/\/+$/, "")}/${encodeURIComponent(card.shareId)}`;
+}
+
+/** The kind for cards that have none stored (made before kinds were, or the model gave none of the known kinds). */
+export const UNKNOWN_ANIMAL_KIND = "Unknown";
+
+export interface AnimalCount {
+  /** The animal as first written on a card. */
+  animal: string;
+  /** Its kind, as stored with its cards (the first card that has one), else UNKNOWN_ANIMAL_KIND. */
+  kind: string;
+  /** How many members got it (a member counts once, however many of their cards have it). */
+  members: number;
+  /** Every card with it, oldest first; its length is how many cards have it. */
+  cards: Array<{ member: Member; card: Card }>;
+}
+
+/** The same animal however it's capitalised or spaced: "Snow  leopard" and "snow leopard" are one. */
+const animalKey = (name: string) => name.trim().replace(/\s+/g, " ").toLocaleLowerCase("en-GB");
+
+/** Every animal on the members' cards, with its cards and how many members got it. */
+export function animalCounts(members: readonly Member[]): AnimalCount[] {
+  const byAnimal = new Map<
+    string,
+    { animal: string; kind: string | null; memberHandles: Set<string>; cards: AnimalCount["cards"] }
+  >();
+  for (const member of members) {
+    for (const card of member.cards ?? []) {
+      const key = animalKey(card.animalName);
+      if (!key) continue;
+      let entry = byAnimal.get(key);
+      if (!entry) {
+        entry = { animal: card.animalName.trim().replace(/\s+/g, " "), kind: null, memberHandles: new Set(), cards: [] };
+        byAnimal.set(key, entry);
+      }
+      entry.kind ??= card.animalKind?.trim() || null;
+      entry.memberHandles.add(member.handle);
+      entry.cards.push({ member, card });
+    }
+  }
+  return [...byAnimal.values()].map((e) => ({
+    animal: e.animal,
+    kind: e.kind ?? UNKNOWN_ANIMAL_KIND,
+    members: e.memberHandles.size,
+    cards: e.cards.sort((a, b) => Date.parse(a.card.createdUtc) - Date.parse(b.card.createdUtc)),
+  }));
+}
+
+export interface AnimalTypeCount {
+  /** The kind of animal (see AnimalCount.kind). */
+  type: string;
+  /** How many cards have an animal of this kind. */
+  cards: number;
+  /** How many members got one (once each). */
+  members: number;
+  /** The animals of this kind, most cards first. */
+  animals: AnimalCount[];
+}
+
+/**
+ * The animals grouped by kind (bird, spider and scorpion…), most cards first, then by name; animals whose cards
+ * have no kind (UNKNOWN_ANIMAL_KIND) always come last.
+ */
+export function animalTypeCounts(animals: readonly AnimalCount[]): AnimalTypeCount[] {
+  const byType = new Map<string, { animals: AnimalCount[]; handles: Set<string> }>();
+  for (const animal of animals) {
+    const type = animal.kind;
+    let entry = byType.get(type);
+    if (!entry) {
+      entry = { animals: [], handles: new Set() };
+      byType.set(type, entry);
+    }
+    entry.animals.push(animal);
+    for (const { member } of animal.cards) entry.handles.add(member.handle);
+  }
+  return [...byType.entries()]
+    .map(([type, e]) => ({
+      type,
+      cards: e.animals.reduce((sum, a) => sum + a.cards.length, 0),
+      members: e.handles.size,
+      animals: sortAnimals(e.animals, DEFAULT_ANIMAL_SORT),
+    }))
+    .sort(
+      (a, b) =>
+        Number(a.type === UNKNOWN_ANIMAL_KIND) - Number(b.type === UNKNOWN_ANIMAL_KIND) ||
+        b.cards - a.cards ||
+        a.type.localeCompare(b.type, "en-GB"),
+    );
+}
+
+export type AnimalSortKey = "animal" | "cards";
+export type SortDirection = "ascending" | "descending";
+export interface AnimalSort {
+  key: AnimalSortKey;
+  direction: SortDirection;
+}
+
+/** Most cards first, so the default view shows the favourites; ties by name. */
+export const DEFAULT_ANIMAL_SORT: AnimalSort = { key: "cards", direction: "descending" };
+
+const byName = (a: AnimalCount, b: AnimalCount) => a.animal.localeCompare(b.animal, "en-GB", { sensitivity: "base" });
+
+/** Sorted by name or by how many cards have it; equal counts are always by name, A to Z. */
+export function sortAnimals(animals: readonly AnimalCount[], sort: AnimalSort): AnimalCount[] {
+  const sign = sort.direction === "ascending" ? 1 : -1;
+  return [...animals].sort((a, b) =>
+    sort.key === "animal" ? sign * byName(a, b) : sign * (a.cards.length - b.cards.length) || byName(a, b),
+  );
+}
+
+/** Clicking a column: the other way round on the sorted column, else that column in its natural first order. */
+export function nextAnimalSort(current: AnimalSort, key: AnimalSortKey): AnimalSort {
+  if (current.key === key) return { key, direction: current.direction === "ascending" ? "descending" : "ascending" };
+  return { key, direction: key === "animal" ? "ascending" : "descending" };
 }
 
 const TIME_ZONE = "Europe/Copenhagen";

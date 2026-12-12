@@ -210,6 +210,7 @@ public sealed partial class SeasonCardService
                 SeasonYear = seasonYear,
                 Number = number,
                 AnimalName = valid.AnimalName,
+                AnimalKind = valid.AnimalKind,
                 Reason = valid.Reason,
                 Svg = valid.Svg,
                 Story = valid.Story,
@@ -299,12 +300,13 @@ public sealed partial class SeasonCardService
     public static string NewShareId() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(16));
 
     /// <summary>
-    /// Checks and cleans the model's answer: the animal's name, the reason (one line, no numbers, cut at a word to
+    /// Checks and cleans the model's answer: the animal's name, its kind (one of <see cref="SeasonCardAnimalKinds.All"/>,
+    /// else null; never a reason to ask again), the reason (one line, no numbers, cut at a word to
     /// <see cref="SeasonCardPrompt.MaxReasonLength"/>), the drawing (sanitised, with the Umbraco U added, see <see cref="SeasonCardLogo"/>) and the story (<see cref="CleanStory"/>).
     /// Null when any of them doesn't pass, or when the animal is one of <paramref name="existingAnimals"/> (compared
     /// trimmed and ignoring case), so the model is asked once more.
     /// </summary>
-    internal static (string AnimalName, string Reason, string Svg, string Story)? Validate(SeasonCardDraft? draft, IReadOnlyCollection<string>? existingAnimals = null)
+    internal static (string AnimalName, string? AnimalKind, string Reason, string Svg, string Story)? Validate(SeasonCardDraft? draft, IReadOnlyCollection<string>? existingAnimals = null)
     {
         if (draft == null)
         {
@@ -346,7 +348,7 @@ public sealed partial class SeasonCardService
             return null;
         }
 
-        return (char.ToUpperInvariant(name[0]) + name[1..], reason, svg, story);
+        return (char.ToUpperInvariant(name[0]) + name[1..], SeasonCardAnimalKinds.Normalize(draft.AnimalKind), reason, svg, story);
     }
 
     private static SemaphoreSlim LockFor(Guid memberKey) => MemberLocks[(memberKey.GetHashCode() & int.MaxValue) % MemberLocks.Length];
@@ -373,7 +375,7 @@ public sealed partial class SeasonCardService
 
     // Asks the model, with one retry: a second go usually fixes a malformed drawing or a call that timed out. Null when
     // neither answer passes.
-    private async Task<(string AnimalName, string Reason, string Svg, string Story)?> DrawAsync(Guid memberKey, SeasonCardPromptInput input, CancellationToken cancellationToken)
+    private async Task<(string AnimalName, string? AnimalKind, string Reason, string Svg, string Story)?> DrawAsync(Guid memberKey, SeasonCardPromptInput input, CancellationToken cancellationToken)
     {
         var timeout = TimeSpan.FromSeconds(_options.CurrentValue.GenerationTimeoutSeconds is > 0 and var seconds
             ? seconds

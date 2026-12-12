@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 
 namespace UmbracoCommunity.ProfileMatchReview.CommunityStats;
@@ -16,7 +17,7 @@ public sealed class CommunityStatsStore
         _contextFactory = contextFactory;
     }
 
-    /// <summary>One row per profile, with how many cards the member made in <paramref name="seasonYear"/> and when the first was made.</summary>
+    /// <summary>One row per profile, with the cards the member made in <paramref name="seasonYear"/>.</summary>
     public async Task<IReadOnlyList<CommunityStatsMemberRow>> ListMembersAsync(int seasonYear, CancellationToken ct = default)
     {
         await using var context = await _contextFactory.CreateDbContextAsync(ct);
@@ -28,6 +29,8 @@ public sealed class CommunityStatsStore
                 p.MemberKey,
                 p.GitHubHandle,
                 p.Slug,
+                p.DisplayName,
+                p.DisplayNameOverride,
                 p.CreatedUtc,
                 p.OnboardingCompletedUtc,
                 p.IsProfileVisible,
@@ -39,25 +42,29 @@ public sealed class CommunityStatsStore
         var cards = (await context.SeasonCards
                 .AsNoTracking()
                 .Where(c => c.SeasonYear == seasonYear)
-                .Select(c => new { c.MemberKey, c.CreatedUtc })
+                .Select(c => new { c.MemberKey, c.Number, c.AnimalName, c.AnimalKind, c.ShareId, c.CreatedUtc })
                 .ToListAsync(ct))
             .GroupBy(c => c.MemberKey)
-            .ToDictionary(g => g.Key, g => (Count: g.Count(), First: (DateTime?)g.Min(c => c.CreatedUtc)));
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<CommunityStatsCard>)g
+                    .OrderBy(c => c.Number)
+                    .Select(c => new CommunityStatsCard(c.Number, c.AnimalName, c.AnimalKind, c.ShareId, c.CreatedUtc))
+                    .ToList());
 
         return profiles
             .Select(p =>
             {
-                var made = cards.GetValueOrDefault(p.MemberKey);
                 return new CommunityStatsMemberRow(
                     p.MemberKey,
                     p.GitHubHandle,
                     p.Slug,
+                    ProfileText.Normalize(p.DisplayNameOverride) ?? p.DisplayName,
                     p.CreatedUtc,
                     p.OnboardingCompletedUtc,
                     p.IsProfileVisible,
                     p.IsListedInDirectory,
-                    made.Count,
-                    made.First);
+                    cards.GetValueOrDefault(p.MemberKey) ?? []);
             })
             .ToList();
     }
