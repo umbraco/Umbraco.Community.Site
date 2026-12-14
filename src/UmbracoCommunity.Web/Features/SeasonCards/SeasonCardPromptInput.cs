@@ -142,6 +142,10 @@ public sealed record SeasonCardPromptInput(
         {
             PlatformActivityGroups.Meetups => entry switch
             {
+                // A talk at one of Umbraco's events is titled after the session, so say where it was given.
+                { IsEventTalk: true } => entry.Meta is { Length: > 0 } spokeAt
+                    ? $"a talk they gave; {Cut(spokeAt, MaxRepositoryLength)}"
+                    : "a talk they gave",
                 { IsTalk: true, IsHosting: true } => "spoke at and hosted",
                 { IsTalk: true } => "spoke at",
                 { IsHosting: true } => "hosted",

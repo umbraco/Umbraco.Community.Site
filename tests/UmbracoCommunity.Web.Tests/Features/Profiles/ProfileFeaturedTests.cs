@@ -179,6 +179,54 @@ public class ProfileFeaturedTests : IDisposable
     }
 
     [Fact]
+    public void A_pinned_event_attended_is_an_Event_unless_it_is_a_Codegarden_also_from_its_kept_copy()
+    {
+        var profile = Profile(featured:
+        [
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "dk", "Attended Umbraco DK Festival", null, null, Now, "In person", null),
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg26", "Attended Codegarden 2026", null, null, Now, "In person", null),
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "old-dk", "Attended Umbraco DK Festival", null, null, Now, "In person", null),
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "old-cg", "Attended Codegarden 2024", null, null, Now, "Online", null),
+        ]) with
+        {
+            EventsAttended =
+            [
+                new ProfileEventAttendance("Umbraco DK Festival", "In person", Now, "dk"),
+                new ProfileEventAttendance("Codegarden 2026", "In person", Now, "cg26") { IsCodegarden = true },
+            ],
+        };
+
+        Assert.Equal(new[]
+        {
+            ("Event", "attended"),
+            ("Codegarden", "codegarden"),
+            ("Event", "attended"),
+            ("Codegarden", "codegarden"),
+        }, ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey)));
+    }
+
+    [Fact]
+    public void A_pinned_talk_at_one_of_Umbracos_events_is_a_talk_also_from_its_kept_copy()
+    {
+        var profile = Profile(featured:
+        [
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "t1", "Loaded talk", null, null, Now, null, null),
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "t2", "Kept talk", null, null, Now, "Spoke at Umbraco DK Festival 2026", null),
+            new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null),
+        ]) with
+        {
+            EventTalks = [new ProfileEventTalk("Loaded talk", null, Now, "t1")],
+        };
+
+        Assert.Equal(new[]
+        {
+            ("Talk", "talk"),
+            ("Talk", "talk"),
+            ("Codegarden", "codegarden"),
+        }, ProfileFeatured.Highlights(profile).Select(h => (h.Kind, h.IconKey)));
+    }
+
+    [Fact]
     public void No_highlight_has_a_picture_before_it_is_resolved()
     {
         var profile = Profile(

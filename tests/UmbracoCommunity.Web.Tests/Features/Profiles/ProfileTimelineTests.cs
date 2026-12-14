@@ -200,7 +200,7 @@ public class ProfileTimelineTests
     {
         var profile = Profile(blogPosts: [new ProfileBlogPost("A post", "https://blog.example/1", On(2025, 6, 2), null)]) with
         {
-            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", On(2025, 6, 11), "cg25")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2025", "In person", On(2025, 6, 11), "cg25") { IsCodegarden = true }],
         };
 
         var entries = ProfileTimeline.Entries(profile);
@@ -223,12 +223,78 @@ public class ProfileTimelineTests
     }
 
     [Fact]
+    public void An_event_attended_that_is_not_a_Codegarden_gets_the_attended_icon()
+    {
+        var profile = Profile() with
+        {
+            EventsAttended =
+            [
+                new ProfileEventAttendance("Umbraco DK Festival", "In person", On(2026, 11, 25), "dk"),
+                new ProfileEventAttendance("Codegarden 2026", "Online", On(2026, 6, 10), "cg26") { IsCodegarden = true },
+            ],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+
+        Assert.Equal(new[]
+        {
+            ("Attended Umbraco DK Festival", "In person", "attended", false),
+            ("Attended Codegarden 2026", "Online", "codegarden", true),
+        }, entries.Select(e => (e.Title, e.Meta, e.IconKey, e.IsCodegarden)));
+        Assert.All(entries, e => Assert.True(e.IsEventAttended));
+        Assert.All(entries, e => Assert.Null(e.Url));
+        Assert.Equal("Events", Assert.Single(ProfileTimeline.Types(entries)).Label);
+    }
+
+    [Fact]
+    public void A_talk_at_one_of_Umbracos_events_is_an_event_talk_without_a_link()
+    {
+        var profile = Profile() with
+        {
+            Meetups = [new ProfileMeetup("Spoke at", "UmbLeeds", null, On(2026, 10, 2), "https://meetup.example/1", "m1") { Spoke = true }],
+            EventTalks = [new ProfileEventTalk("Engineering Agentic Loops and Graphs", "Spoke at Umbraco DK Festival 2026", On(2026, 11, 20), "t1")],
+        };
+
+        var entries = ProfileTimeline.Entries(profile);
+        var talk = entries.Single(e => e.IsEventTalk);
+
+        Assert.Equal(PlatformActivityGroups.Meetups, talk.Group);
+        Assert.Equal("Engineering Agentic Loops and Graphs", talk.Title);
+        Assert.Equal("Spoke at Umbraco DK Festival 2026", talk.Meta);
+        Assert.Null(talk.Url);
+        Assert.True(talk.IsTalk);
+        Assert.Equal("talk", talk.IconKey);
+        Assert.False(ProfileTimelinePreviewService.WantsCard(talk));
+        Assert.True(ProfileTimeline.IsShown(talk, null));
+        // Beside the meet-up talks, in the Events section: no type of its own in the filter.
+        Assert.Equal(new[] { "t1", "m1" }, entries.Select(e => e.ActivityId));
+        Assert.Equal("Events", Assert.Single(ProfileTimeline.Types(entries)).Label);
+    }
+
+    [Fact]
+    public void Talks_at_Umbracos_events_go_with_the_Events_section_and_can_be_hidden_one_at_a_time()
+    {
+        var profile = Profile() with
+        {
+            EventTalks =
+            [
+                new ProfileEventTalk("A talk", "Spoke at Umbraco DK Festival 2026", On(2026, 11, 20), "t1"),
+                new ProfileEventTalk("Another talk", "Spoke at Codegarden 2026", On(2026, 6, 11), "t2"),
+            ],
+        };
+
+        Assert.Equal(new[] { "t1" }, ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["t2"], []) })
+            .EventTalks.Select(t => t.ActivityId));
+        Assert.Empty(ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Meetups], [], []) }).EventTalks);
+    }
+
+    [Fact]
     public void Codegardens_and_meet_ups_share_the_Events_type_and_keep_their_own_icons()
     {
         var profile = Profile() with
         {
             Meetups = [new ProfileMeetup("Attended", "UmbLeeds", null, On(2025, 5, 2), "https://meetup.example/1", "m1")],
-            Codegarden = [new ProfileCodegarden("Codegarden 2025", "Online", On(2025, 6, 11), "cg25")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2025", "Online", On(2025, 6, 11), "cg25") { IsCodegarden = true }],
         };
 
         var entries = ProfileTimeline.Entries(profile);
@@ -242,20 +308,20 @@ public class ProfileTimelineTests
     {
         var profile = Profile() with
         {
-            Codegarden =
+            EventsAttended =
             [
-                new ProfileCodegarden("Codegarden 2025", "Online", On(2025, 6, 11), "cg25"),
-                new ProfileCodegarden("Codegarden 2024", "In person", On(2024, 6, 12), "cg24"),
+                new ProfileEventAttendance("Codegarden 2025", "Online", On(2025, 6, 11), "cg25") { IsCodegarden = true },
+                new ProfileEventAttendance("Codegarden 2024", "In person", On(2024, 6, 12), "cg24") { IsCodegarden = true },
             ],
             ActivityCounts = new Dictionary<string, int> { [PlatformActivityGroups.Meetups] = 1 },
         };
 
         Assert.Equal(new[] { "cg25" }, ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], ["cg24"], []) })
-            .Codegarden.Select(c => c.ActivityId));
+            .EventsAttended.Select(c => c.ActivityId));
 
         // Switching the Events section off takes the Codegardens with it.
         var switchedOff = ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Meetups], [], []) });
-        Assert.Empty(switchedOff.Codegarden);
+        Assert.Empty(switchedOff.EventsAttended);
         Assert.Empty(switchedOff.ActivityCounts!);
     }
 
