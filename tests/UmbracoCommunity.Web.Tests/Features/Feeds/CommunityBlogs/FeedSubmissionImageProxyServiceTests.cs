@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Http.Headers;
 using System.Reflection;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
@@ -13,6 +15,12 @@ public class FeedSubmissionImageProxyServiceTests
 {
     private static FeedSubmissionImageProxyService Create() => new(
         new FeedSubmissionImageProxyHttpClient(new HttpClient()),
+        new MemoryCache(new MemoryCacheOptions()),
+        new EphemeralDataProtectionProvider(),
+        NullLogger<FeedSubmissionImageProxyService>.Instance);
+
+    private static FeedSubmissionImageProxyService Create(FakeHandler handler) => new(
+        new FeedSubmissionImageProxyHttpClient(new HttpClient(handler)),
         new MemoryCache(new MemoryCacheOptions()),
         new EphemeralDataProtectionProvider(),
         NullLogger<FeedSubmissionImageProxyService>.Instance);
@@ -81,5 +89,76 @@ public class FeedSubmissionImageProxyServiceTests
 
         Assert.Equal(FeedSubmissionRateLimiting.ImageProxyPolicyName,
             action.GetCustomAttribute<EnableRateLimitingAttribute>()?.PolicyName);
+    }
+
+    [Fact]
+    public async Task A_redirect_to_another_public_host_is_followed()
+    {
+        // #444: Sessionize's icon (/favicon) answers 301 to cdn.sessionize.com, and the proxy used to refuse every
+        // redirect, so the icon never showed. Public IP literals keep the test off real DNS.
+        var handler = new FakeHandler(request => request.RequestUri!.Host switch
+        {
+            "8.8.8.8" => Redirect("https://1.1.1.1/favicon"),
+            "1.1.1.1" => Svg(),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var service = Create(handler);
+
+        var result = await service.FetchAsync(TokenOf(service.CreateProxyUrl("https://8.8.8.8/favicon")), CancellationToken.None);
+
+        Assert.NotNull(result);
+        Assert.Equal("image/svg+xml", result.Value.ContentType);
+        Assert.Equal(["https://8.8.8.8/favicon", "https://1.1.1.1/favicon"], handler.Requested);
+    }
+
+    [Theory]
+    [InlineData("https://127.0.0.1/favicon")]
+    [InlineData("https://169.254.169.254/latest/meta-data")]
+    [InlineData("file:///etc/passwd")]
+    public async Task A_redirect_to_a_private_or_non_web_address_is_not_followed(string target)
+    {
+        var handler = new FakeHandler(request => request.RequestUri!.Host == "8.8.8.8" ? Redirect(target) : Svg());
+        var service = Create(handler);
+
+        var result = await service.FetchAsync(TokenOf(service.CreateProxyUrl("https://8.8.8.8/favicon")), CancellationToken.None);
+
+        Assert.Null(result);
+        Assert.Equal(["https://8.8.8.8/favicon"], handler.Requested);
+    }
+
+    [Fact]
+    public async Task Redirects_are_followed_only_a_few_times()
+    {
+        var hops = 0;
+        var handler = new FakeHandler(_ => Redirect($"https://8.8.8.8/{++hops}"));
+        var service = Create(handler);
+
+        var result = await service.FetchAsync(TokenOf(service.CreateProxyUrl("https://8.8.8.8/start")), CancellationToken.None);
+
+        Assert.Null(result);
+        Assert.Equal(4, handler.Requested.Count);
+    }
+
+    private static HttpResponseMessage Redirect(string location)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.MovedPermanently);
+        response.Headers.Location = new Uri(location);
+        return response;
+    }
+
+    private static HttpResponseMessage Svg() => new(HttpStatusCode.OK)
+    {
+        Content = new StringContent("<svg xmlns=\"http://www.w3.org/2000/svg\"/>", MediaTypeHeaderValue.Parse("image/svg+xml; charset=utf-8")),
+    };
+
+    private sealed class FakeHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        public List<string> Requested { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requested.Add(request.RequestUri!.ToString());
+            return Task.FromResult(respond(request));
+        }
     }
 }
