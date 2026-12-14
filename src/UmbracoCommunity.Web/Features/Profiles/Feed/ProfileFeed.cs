@@ -205,6 +205,8 @@ public static class ProfileFeed
             PlatformActivityGroups.Videos => n == 1 ? "published a video" : $"published {n} videos",
             PlatformActivityGroups.Packages => n == 1 ? "released a new package" : $"released {n} new packages",
             PlatformActivityGroups.PullRequests => n == 1 ? "merged a pull request" : $"merged {n} pull requests",
+            PlatformActivityGroups.Meetups when items.All(i => i.IconKey == ProfileTimelineEntry.TalkIconKey) =>
+                n == 1 ? "gave a talk" : $"gave {n} talks",
             PlatformActivityGroups.Meetups => n == 1 ? "took part in an event" : $"took part in {n} events",
             PlatformActivityGroups.Forum when items.All(i => i.IconKey == "solved") =>
                 n == 1 ? "had an answer accepted on the forum" : $"had {n} answers accepted on the forum",

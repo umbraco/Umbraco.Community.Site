@@ -35,13 +35,15 @@ public class ProfileFeedTests
             ],
             PullRequests = [new ProfileGitHubItem("Fix a bug", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", Day, "pr-1")],
             Issues = [new ProfileGitHubItem("Report a bug", "https://github.com/umbraco/Umbraco-CMS/issues/2", "umbraco/Umbraco-CMS", Day, "issue-1")],
-            Codegarden = [new ProfileCodegarden("Codegarden 2026", "In person", Day, "cg-2026")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2026", "In person", Day, "cg-2026") { IsCodegarden = true }],
+            EventTalks = [new ProfileEventTalk("A talk", "Spoke at Codegarden 2026", Day, "talk-1")],
         };
 
         var items = ProfileFeed.ItemsFrom(Ada, profile);
 
-        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pkg-routine", "pr-1", "issue-1", "cg-2026" }, items.Select(i => i.ActivityId), strict: true);
-        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026" }, items.Where(i => i.InFeed).Select(i => i.ActivityId), strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pkg-routine", "pr-1", "issue-1", "cg-2026", "talk-1" }, items.Select(i => i.ActivityId), strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026", "talk-1" }, items.Where(i => i.InFeed).Select(i => i.ActivityId), strict: true);
+        Assert.Equal("talk", items.Single(i => i.ActivityId == "talk-1").IconKey);
     }
 
     [Fact]
@@ -171,6 +173,19 @@ public class ProfileFeedTests
         var forumEntry = ProfileFeed.Group([(ada, solved), (ada, post)]).Single();
         Assert.Equal("forum", forumEntry.IconKey);
         Assert.Equal("posted 2 times on the forum", forumEntry.Summary);
+    }
+
+    [Fact]
+    public void Talks_on_a_day_say_so_and_a_talk_with_another_event_is_taking_part()
+    {
+        var ada = Person(Ada, "Ada");
+        var talk = Item("talk-1", PlatformActivityGroups.Meetups, icon: "talk");
+        var talk2 = Item("talk-2", PlatformActivityGroups.Meetups, Day.UtcDateTime.AddHours(-1), icon: "talk");
+        var meetup = Item("meetup-1", PlatformActivityGroups.Meetups, Day.UtcDateTime.AddHours(-2), icon: "meetup");
+
+        Assert.Equal("gave a talk", ProfileFeed.Group([(ada, talk)]).Single().Summary);
+        Assert.Equal("gave 2 talks", ProfileFeed.Group([(ada, talk), (ada, talk2)]).Single().Summary);
+        Assert.Equal("took part in 2 events", ProfileFeed.Group([(ada, talk), (ada, meetup)]).Single().Summary);
     }
 
     // Keeping the table in step

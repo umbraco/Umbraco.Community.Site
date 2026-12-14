@@ -207,7 +207,7 @@ public class ProfileDisplayTests
     {
         var profile = Profile with
         {
-            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", Now, "cg25")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2025", "In person", Now, "cg25") { IsCodegarden = true }],
         };
 
         Assert.Equal(new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null),

@@ -198,11 +198,11 @@ public partial class ProfileActivityServiceTests
         var held = Profile with
         {
             Meetups = [new ProfileMeetup("Signed up", "Talk night", null, Now.AddYears(-1), "https://meetup.example/1", "a1")],
-            Codegarden = [new ProfileCodegarden("Codegarden 2024", "In person", Now.AddYears(-1), "c1")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2024", "In person", Now.AddYears(-1), "c1") { IsCodegarden = true }],
             PullRequests = [new ProfileGitHubItem("Fix", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", Now, "pr1")],
         };
         var older = new ProfileHistorySnapshot(
-            new HashSet<string> { PlatformActivityGroups.Meetups, ProfileActivityService.CodegardenGroup, PlatformActivityGroups.PullRequests },
+            new HashSet<string> { PlatformActivityGroups.Meetups, ProfileActivityService.EventsGroup, PlatformActivityGroups.PullRequests },
             Now.AddHours(1),
             true)
         {
@@ -211,15 +211,32 @@ public partial class ProfileActivityServiceTests
                 new ProfileMeetup("Spoke at", "Talk night", null, Now.AddYears(-1).AddDays(-1), "https://meetup.example/1", "a2"),
                 new ProfileMeetup("Signed up", "Old night", null, Now.AddYears(-4), "https://meetup.example/2", "a3"),
             ],
-            Codegarden = [new ProfileCodegarden("Codegarden 2024", "Online", Now.AddYears(-1), "c2"), new ProfileCodegarden("Codegarden 2019", null, Now.AddYears(-6), "c3")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2024", "Online", Now.AddYears(-1), "c2") { IsCodegarden = true }, new ProfileEventAttendance("Codegarden 2019", null, Now.AddYears(-6), "c3") { IsCodegarden = true }],
             PullRequests = [new ProfileGitHubItem("Fix", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", Now, "pr1-again")],
         };
 
         var merged = ProfileHistory.Merge(held, older);
 
         Assert.Equal(new[] { "a2", "a3" }, merged.Meetups.Select(m => m.ActivityId));
-        Assert.Equal(new[] { "c1", "c3" }, merged.Codegarden.Select(c => c.ActivityId));
+        Assert.Equal(new[] { "c1", "c3" }, merged.EventsAttended.Select(c => c.ActivityId));
         Assert.Equal(new[] { "pr1" }, merged.PullRequests.Select(p => p.ActivityId));
+    }
+
+    [Fact]
+    public void Merging_adds_older_talks_at_Umbracos_events_once()
+    {
+        var held = Profile with { EventTalks = [new ProfileEventTalk("New talk", "Spoke at Umbraco DK Festival 2026", Now.AddMonths(-1), "t1")] };
+        var older = new ProfileHistorySnapshot(new HashSet<string> { ProfileActivityService.TalksGroup }, Now.AddHours(1), true)
+        {
+            EventTalks =
+            [
+                new ProfileEventTalk("New talk", "Spoke at Umbraco DK Festival 2026", Now.AddMonths(-1), "t1"),
+                new ProfileEventTalk("Old talk", "Spoke at Codegarden 2022", Now.AddYears(-4), "t2"),
+            ],
+        };
+
+        Assert.Equal(new[] { "t1", "t2" }, ProfileHistory.Merge(held, older).EventTalks.Select(t => t.ActivityId));
+        Assert.Equal(new[] { "t1" }, ProfileHistory.Merge(held, older with { Groups = new HashSet<string>() }).EventTalks.Select(t => t.ActivityId));
     }
 
     [Fact]

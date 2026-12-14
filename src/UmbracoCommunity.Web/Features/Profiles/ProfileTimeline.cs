@@ -130,12 +130,22 @@ public static class ProfileTimeline
             IsHosting = m.Hosted,
         }));
 
-        // A Codegarden attended is an event, in the Events section with the meet-ups, with a ticket for its icon. No link:
-        // it has no page of the member's own, so it is drawn as a plain card.
-        entries.AddRange(profile.Codegarden.Select(c => new ProfileTimelineEntry(
+        // An event attended is in the Events section with the meet-ups: a Codegarden with a ticket for its icon, any other
+        // event with a calendar. No link: it has no page of the member's own, so it is drawn as a plain card.
+        entries.AddRange(profile.EventsAttended.Select(c => new ProfileTimelineEntry(
             PlatformActivityGroups.Meetups, c.ActivityId, c.Title, null, null, c.Date, c.Attendance, null)
         {
-            IsCodegarden = true,
+            IsEventAttended = true,
+            IsCodegarden = c.IsCodegarden,
+        }));
+
+        // A talk at one of Umbraco's events is in the Events section too, beside the meet-up talks: the session title,
+        // with where it was given as its meta line. No link, like a Codegarden attended.
+        entries.AddRange(profile.EventTalks.Select(t => new ProfileTimelineEntry(
+            PlatformActivityGroups.Meetups, t.ActivityId, t.Title, null, null, t.Date, t.SpokeAt, null)
+        {
+            IsTalk = true,
+            IsEventTalk = true,
         }));
 
         entries.AddRange(profile.ForumPosts.Select(p => new ProfileTimelineEntry(
@@ -371,7 +381,10 @@ public sealed record ProfileTimelineEntry(
     /// <summary>True for an answer of the member's that was accepted as the solution of a forum topic.</summary>
     public bool IsSolution { get; init; }
 
-    /// <summary>True for a Codegarden the member attended (in the Events section, with an icon of its own).</summary>
+    /// <summary>True for an event the member attended (in the Events section, with an icon of its own).</summary>
+    public bool IsEventAttended { get; init; }
+
+    /// <summary>True for a Codegarden the member attended (also <see cref="IsEventAttended"/>), with the ticket icon.</summary>
     public bool IsCodegarden { get; init; }
 
     /// <summary>
@@ -381,8 +394,29 @@ public sealed record ProfileTimelineEntry(
     /// </summary>
     public bool IsUProfile => Group == PlatformActivityGroups.Blog && ProfileUProfile.IsActivityId(ActivityId);
 
-    /// <summary>The icon for the entry: its section's, except for an accepted answer, a Codegarden attended and a uProfile.</summary>
-    public string IconKey => IsSolution ? "solved" : IsCodegarden ? "codegarden" : IsUProfile ? ProfileUProfile.IconKey : ProfileTimeline.IconKey(Group);
+    /// <summary>True for a talk the member gave at one of Umbraco's events (in the Events section, with the talk icon).</summary>
+    public bool IsEventTalk { get; init; }
+
+    /// <summary>
+    /// The icon for the entry: its section's, except for an accepted answer, an event attended (a ticket for a
+    /// Codegarden, a calendar for any other), a talk at one of Umbraco's events and a uProfile.
+    /// </summary>
+    public string IconKey =>
+        IsSolution ? "solved"
+        : IsCodegarden ? CodegardenIconKey
+        : IsEventAttended ? AttendedIconKey
+        : IsEventTalk ? TalkIconKey
+        : IsUProfile ? ProfileUProfile.IconKey
+        : ProfileTimeline.IconKey(Group);
+
+    /// <summary>The icon key of a Codegarden attended (see <c>_KindIcon.cshtml</c>).</summary>
+    public const string CodegardenIconKey = "codegarden";
+
+    /// <summary>The icon key of any other event attended (see <c>_KindIcon.cshtml</c>).</summary>
+    public const string AttendedIconKey = "attended";
+
+    /// <summary>The icon key of a talk (see <c>_KindIcon.cshtml</c>).</summary>
+    public const string TalkIconKey = "talk";
 }
 
 /// <summary>A preview card for a timeline entry. <paramref name="ImageUrl"/> is always our stored copy (see <see cref="ProfileTimelineImageStore"/>).</summary>

@@ -224,8 +224,9 @@ public static class ProfileDisplay
             OtherActivities = Shown(PlatformActivityGroups.Other, profile.OtherActivities, a => a.ActivityId),
             PullRequests = Shown(PlatformActivityGroups.PullRequests, profile.PullRequests, p => p.ActivityId),
             Issues = Shown(PlatformActivityGroups.Issues, profile.Issues, i => i.ActivityId),
-            // Codegardens attended are events: they go with the Events section.
-            Codegarden = Shown(PlatformActivityGroups.Meetups, profile.Codegarden, c => c.ActivityId),
+            // Events attended and talks at Umbraco's events go with the Events section.
+            EventsAttended = Shown(PlatformActivityGroups.Meetups, profile.EventsAttended, c => c.ActivityId),
+            EventTalks = Shown(PlatformActivityGroups.Meetups, profile.EventTalks, t => t.ActivityId),
             // uProfiles featuring the member are in the Blog posts section.
             UProfiles = Shown(PlatformActivityGroups.Blog, profile.UProfiles, u => u.ActivityId),
             ForumStats = hiddenSections.Contains(PlatformActivityGroups.Forum) ? null : profile.ForumStats,
@@ -285,14 +286,18 @@ public static class ProfileDisplay
                 PlatformActivityGroups.Packages => profile.Packages
                     .Where(p => p.ActivityId != null)
                     .Select(p => new ProfileFeaturedItem(group, p.ActivityId!, p.Name, p.Url, p.Description, p.Date, null, null)),
-                // Codegardens attended are in the Events section too. They have no page to link to, so pinned one is a
-                // card without a link (the only item in the section that can be: a meet-up needs a page to be pinned).
+                // Events attended and talks at Umbraco's events are in the Events section too. They have no page to
+                // link to, so a pinned one is a card without a link (the only items in the section that can be: a meet-up
+                // needs a page to be pinned).
                 PlatformActivityGroups.Meetups => profile.Meetups
                     .Where(m => m.ActivityId != null && m.Url != null)
                     .Select(m => new ProfileFeaturedItem(group, m.ActivityId!, m.EventName, m.Url!, m.Description, m.Date, m.Action, null))
-                    .Concat(profile.Codegarden
+                    .Concat(profile.EventsAttended
                         .Where(c => c.ActivityId != null)
-                        .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null))),
+                        .Select(c => new ProfileFeaturedItem(group, c.ActivityId!, c.Title, null, null, c.Date, c.Attendance, null)))
+                    .Concat(profile.EventTalks
+                        .Where(t => t.ActivityId != null)
+                        .Select(t => new ProfileFeaturedItem(group, t.ActivityId!, t.Title, null, null, t.Date, t.SpokeAt, null))),
                 PlatformActivityGroups.Videos => profile.Videos
                     .Where(v => v.ActivityId != null)
                     .Select(v => new ProfileFeaturedItem(group, v.ActivityId!, v.Title, v.Url, v.Description, v.PublishedAt, null, null)),
