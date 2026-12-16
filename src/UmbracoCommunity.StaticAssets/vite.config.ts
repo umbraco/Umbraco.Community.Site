@@ -51,6 +51,17 @@ export default defineConfig({
         },
     },
     plugins: [mkcert(), viteTSConfigPaths()],
+    optimizeDeps: {
+        include: ["maplibre-gl", "pmtiles", "@protomaps/basemaps"],
+    },
+    worker: {
+        format: "es",
+    },
+    experimental: {
+        // Built files are served from /assets/, so the worker URL must be relative to its chunk.
+        renderBuiltUrl: (filename, { hostType }) =>
+            hostType === "js" && filename.includes("maplibre-gl-worker") ? { relative: true } : undefined,
+    },
     resolve: {
         alias: {
             "@umbraco-community": path.resolve(__dirname, "./src"),

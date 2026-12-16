@@ -123,6 +123,9 @@ namespace UmbracoCommunity.Web.Extensions
             csp.AllowStyles.FromAll((builder, domain) => builder.From(domain), developmentDomains);
 
             csp.AllowImages.FromAll((builder, domain) => builder.From(domain), developmentDomains);
+
+            // MapLibre's worker comes from the Vite dev server, sometimes wrapped in a blob: URL.
+            csp.AllowWorkers.FromSelf().From("blob:").From("localhost:*");
         }
     }
 }

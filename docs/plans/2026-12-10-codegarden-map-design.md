@@ -84,13 +84,24 @@ Allowed in the `eventsHome` Block Restrictions rule only, at first.
 
 CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overrides.
 
-**CSP**: MapLibre runs a web worker, by default from a `blob:` URL, and `worker-src` is currently empty. Prefer self-hosting the worker (`maplibregl.setWorkerUrl`, CSP-compatible build) over adding `blob:`. Check the console for CSP violations and add exactly what's needed. No new external hosts.
+**CSP**: MapLibre's worker is self-hosted: `maplibre-gl-worker.mjs?worker&url` passed to `setWorkerUrl(new URL(workerUrl, import.meta.url).href)`. Production needs no change: the worker is a same-origin file under `/assets/`, and with no `worker-src` the browser falls back to `script-src 'self'`. Development adds `worker-src 'self' blob: localhost:*`, because the worker comes from the Vite dev server. No new external hosts.
 
 ## 5. Map data
 
-- `tools/map-tiles/`: a README and a script that runs `pmtiles extract` against a Protomaps daily build for a bounding box (venue area + margin), at a capped max zoom. Output goes in the StaticAssets project so it ships with the site, along with glyphs and sprites
+- `tools/map-tiles/`: a README with the `pmtiles extract` command for a Protomaps daily build and bounding box (venue area + margin, capped max zoom), and `fetch-assets.mjs` for glyphs and sprites. Everything goes in `UmbracoCommunity.Web.UI/wwwroot/map/`, served as plain static files
 - The extract is re-run by hand when the area changes (e.g. a new venue city); it's a static file in the repo
 - **To verify in the spike**: file size for the area at max zoom 15–16 (expected a few MB to tens of MB, not measured yet); that range requests work for static files on Umbraco Cloud through any CDN in front of it; whether the file belongs in the repo or in Git LFS
+
+### Spike results (16-12-2026)
+
+**Go.** The map renders from our own files with no third-party requests, keyboard-reachable `<button>` markers and cooperative gestures.
+
+- **Size**: Odense centre to Odense Congress Center (`10.33,55.355,10.45,55.425`) at max zoom 15 is 6.5 MB (210 tiles); glyphs and sprites add 0.6 MB. Zoom 15 overzooms cleanly to about 17 at the venue. Small enough for the repo, no LFS
+- **First load** in the spike: about 500 kB from `/map/` (5 range requests, 272 kB of tiles), plus the lazy-loaded JS: renderer chunk 1.16 MB, worker 521 kB, CSS 72 kB (before compression). Pages without a map load none of it
+- **Range requests** work locally: `206`, `Accept-Ranges`, ETag. `.pmtiles` and `.pbf` need content types (`Features/Maps/RegisterMaps.cs`, a `PostConfigure<StaticFileOptions>`, as Umbraco calls `UseStaticFiles` itself). **Still to check on Umbraco Cloud and its CDN** after the first deploy
+- **Vite**: `optimizeDeps.include` for the three packages (dev 504s otherwise); `worker.format: "es"` and an `experimental.renderBuiltUrl` that makes the worker URL relative, because built files are served from `/assets/`, not the root
+- **Libraries**: maplibre-gl 6.22, pmtiles 4.5, @protomaps/basemaps 5.7 (all BSD-3-Clause), style `namedFlavor("light")`, English labels. OSM attribution shows in the compact attribution control
+- **Not checked**: the sprite icons' licence (glyphs are OFL); a full production build served by the site
 
 ## 6. Breakdown
 
