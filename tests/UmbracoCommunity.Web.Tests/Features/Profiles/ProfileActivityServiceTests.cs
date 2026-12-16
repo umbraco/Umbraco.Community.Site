@@ -557,7 +557,7 @@ public partial class ProfileActivityServiceTests
 
         Assert.NotEmpty(client.RequestedLimits);
         Assert.All(client.RequestedLimits, l => Assert.True(l == 3));
-        Assert.Equal(PlatformActivityGroups.FromPlatform.Append("linkedin").Append(ProfileActivityService.CodegardenGroup).Order(), client.RequestedGroups.Order());
+        Assert.Equal(PlatformActivityGroups.FromPlatform.Append("linkedin").Append(ProfileActivityService.EventsGroup).Append(ProfileActivityService.TalksGroup).Order(), client.RequestedGroups.Order());
     }
 
     [Fact]
@@ -621,7 +621,7 @@ public partial class ProfileActivityServiceTests
     {
         var now = DateTimeOffset.UtcNow;
         var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
-        client.Activities[ProfileActivityService.CodegardenGroup] =
+        client.Activities[ProfileActivityService.EventsGroup] =
         [
             Codegarden("Codegarden 2025", now.AddMonths(-6), "event:attended:online", "Online"),
             Codegarden("Codegarden 2024", now.AddMonths(-18), "event:attended:in_person", "In person"),
@@ -635,23 +635,83 @@ public partial class ProfileActivityServiceTests
         {
             ("Attended Codegarden 2025", "Online"),
             ("Attended Codegarden 2024", "In person"),
-        }, result.Codegarden.Select(c => (c.Title, c.Attendance)));
+        }, result.EventsAttended.Select(c => (c.Title, c.Attendance)));
         // Counted with the events: only 2025 is in the last 12 months.
         Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Meetups]);
-        Assert.DoesNotContain(ProfileActivityService.CodegardenGroup, result.ActivityCounts);
+        Assert.DoesNotContain(ProfileActivityService.EventsGroup, result.ActivityCounts);
+    }
+
+    [Fact]
+    public async Task Every_event_attended_comes_from_the_events_group_and_only_Codegarden_is_marked_as_one()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
+        client.Activities[ProfileActivityService.EventsGroup] =
+        [
+            new PlatformActivity("dk", "event:attended:in_person", "event", "Umbraco DK Festival", null, "In person", null, now.AddDays(-20)),
+            Codegarden("Codegarden 2026", now.AddMonths(-6), "event:attended:in_person", "In person"),
+        ];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Equal("events", ProfileActivityService.EventsGroup);
+        Assert.DoesNotContain("codegarden", client.RequestedGroups);
+        Assert.Equal(new (string, string?, bool)[]
+        {
+            ("Attended Umbraco DK Festival", "In person", false),
+            ("Attended Codegarden 2026", "In person", true),
+        }, result.EventsAttended.Select(e => (e.Title, e.Attendance, e.IsCodegarden)));
+        Assert.Equal(2, result.ActivityCounts![PlatformActivityGroups.Meetups]);
+    }
+
+    [Fact]
+    public async Task Talks_at_Umbracos_events_need_no_link_and_count_with_the_events()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []) };
+        client.Activities[ProfileActivityService.TalksGroup] =
+        [
+            Talk("t1", " Engineering Agentic Loops and Graphs ", now.AddMonths(-1), "Spoke at Umbraco DK Festival 2026"),
+            Talk("t2", "An older talk", now.AddMonths(-18), " "),
+            Talk("t3", "  ", now.AddMonths(-2), "Spoke at Codegarden 2026"),
+        ];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Equal(new (string, string?, string?)[]
+        {
+            ("Engineering Agentic Loops and Graphs", "Spoke at Umbraco DK Festival 2026", "t1"),
+            ("An older talk", null, "t2"),
+        }, result.EventTalks.Select(t => (t.Title, t.SpokeAt, t.ActivityId)));
+        // Counted with the events: only t1 is in the last 12 months (t3 has no title).
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Meetups]);
+        Assert.DoesNotContain(ProfileActivityService.TalksGroup, result.ActivityCounts);
+    }
+
+    [Fact]
+    public async Task A_failing_talks_group_does_not_lose_the_rest_of_the_activity()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [ProfileActivityService.TalksGroup] };
+        client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Single(result.BlogPosts);
+        Assert.Empty(result.EventTalks);
     }
 
     [Fact]
     public async Task A_failing_Codegarden_group_does_not_lose_the_rest_of_the_activity()
     {
         var now = DateTimeOffset.UtcNow;
-        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [ProfileActivityService.CodegardenGroup] };
+        var client = new FakeSyncClient { Profile = new PlatformProfile("p1", []), FailingGroups = [ProfileActivityService.EventsGroup] };
         client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
 
         var result = await CreateService(client).EnrichAsync(Profile);
 
         Assert.Single(result.BlogPosts);
-        Assert.Empty(result.Codegarden);
+        Assert.Empty(result.EventsAttended);
         Assert.Equal(0, result.ActivityCounts![PlatformActivityGroups.Meetups]);
     }
 
@@ -673,8 +733,11 @@ public partial class ProfileActivityServiceTests
     [InlineData("event:attended", " Online ", "Online")]
     [InlineData("event:attended", null, null)]
     public void How_the_member_took_part_in_a_Codegarden_comes_from_the_type_else_the_summary(string type, string? summary, string? expected) =>
-        Assert.Equal(expected, ProfileActivityService.CodegardenAttendance(
+        Assert.Equal(expected, ProfileActivityService.HowAttended(
             new PlatformActivity("c1", type, "codegarden", "Codegarden 2025", null, summary, null, DateTimeOffset.UtcNow)));
+
+    private static PlatformActivity Talk(string id, string title, DateTimeOffset at, string summary) =>
+        new(id, "event:spoke", "event", title, null, summary, null, at);
 
     private static PlatformActivity Codegarden(string title, DateTimeOffset at, string type, string summary) =>
         new(Guid.NewGuid().ToString(), type, "codegarden", title, null, summary, null, at);
@@ -792,5 +855,33 @@ public partial class ProfileActivityServiceTests
         public ProfileActivityOptions CurrentValue => value;
         public ProfileActivityOptions Get(string? name) => value;
         public IDisposable? OnChange(Action<ProfileActivityOptions, string?> listener) => null;
+    }
+
+    [Fact]
+    public async Task UProfiles_come_from_the_lookup_and_are_not_counted_as_blog_posts()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var client = new FakeSyncClient
+        {
+            Profile = new PlatformProfile("p1", [])
+            {
+                UProfiles =
+                [
+                    new PlatformUProfile("uProfile March 2024 - Ada", "https://umbraco.com/blog/uprofile-march-2024-ada/", now.AddYears(-2)),
+                    new PlatformUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", now.AddMonths(-3)),
+                    // The same article twice (another trailing slash and case) is listed once.
+                    new PlatformUProfile("uProfile September 2025 - Ada", "https://Umbraco.com/blog/uprofile-september-2025-ada", now.AddMonths(-3)),
+                    new PlatformUProfile("Not a web address", "mailto:someone@example.com", now),
+                ],
+            },
+        };
+        client.Activities[PlatformActivityGroups.Blog] = [Activity("A post", "https://blog.example/1", now.AddDays(-1), "blog")];
+
+        var result = await CreateService(client).EnrichAsync(Profile);
+
+        Assert.Equal(new[] { "uProfile September 2025 - Ada", "uProfile March 2024 - Ada" }, result.UProfiles.Select(u => u.Title));
+        Assert.Equal(ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/"), result.UProfiles[0].ActivityId);
+        Assert.Single(result.BlogPosts);
+        Assert.Equal(1, result.ActivityCounts![PlatformActivityGroups.Blog]);
     }
 }

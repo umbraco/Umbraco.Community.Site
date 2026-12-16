@@ -24,13 +24,16 @@ namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 /// triggers, so an IP-keyed allowlist silently 404s every image in production even though it works locally.
 /// The actual fetch pins the connection to a pre-validated public IP via <see cref="PublicNetworkGuard"/>
 /// (both directly and via the ConnectCallback configured in <c>RegisterFeeds</c>) so there's no DNS-rebinding
-/// window, and redirects are disabled end-to-end (including in the curl fallback) so a same-request redirect
-/// to an internal address can't bypass the IP check either.
+/// window. The handler never follows redirects itself (nor does the curl fallback): this service follows up to
+/// <see cref="MaxRedirects"/> of them by hand, re-checking each new address the same way, so a redirect to an
+/// internal address can't bypass the IP check. Sites often redirect their icon to a CDN (Sessionize's
+/// <c>/favicon</c> goes to <c>cdn.sessionize.com</c>), which is why they're followed at all.
 /// </summary>
 public sealed class FeedSubmissionImageProxyService
 {
     private const string DataProtectionPurpose = "UmbracoCommunity.FeedSubmissionImageProxy.v1";
     private const long MaxBytes = 5_000_000;
+    private const int MaxRedirects = 3;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromHours(24);
 
@@ -112,14 +115,7 @@ public sealed class FeedSubmissionImageProxyService
             return cached;
         }
 
-        var address = await PublicNetworkGuard.ResolvePublicAddressAsync(uri.Host, cancellationToken);
-        if (address is null)
-        {
-            _logger.LogWarning("Refusing to proxy {Uri}: host does not resolve to a public address.", uri);
-            return null;
-        }
-
-        var result = await DownloadAsync(uri, address, cancellationToken);
+        var result = await DownloadFollowingRedirectsAsync(uri, cancellationToken);
         if (result is not null)
         {
             _cache.Set(cacheKey, result.Value, CacheDuration);
@@ -128,12 +124,49 @@ public sealed class FeedSubmissionImageProxyService
         return result;
     }
 
-    private async Task<(byte[] Bytes, string ContentType)?> DownloadAsync(Uri uri, IPAddress address, CancellationToken cancellationToken)
+    /// <summary>
+    /// Downloads the image, following up to <see cref="MaxRedirects"/> redirects. Every hop must be http(s) and
+    /// resolve to a public address before it's requested (and the connection itself is pinned to a public address by
+    /// <see cref="PublicNetworkGuard.ConnectToPublicAddressAsync"/>).
+    /// </summary>
+    private async Task<(byte[] Bytes, string ContentType)?> DownloadFollowingRedirectsAsync(Uri uri, CancellationToken cancellationToken)
+    {
+        for (var hop = 0; hop <= MaxRedirects; hop++)
+        {
+            var address = await PublicNetworkGuard.ResolvePublicAddressAsync(uri.Host, cancellationToken);
+            if (address is null)
+            {
+                _logger.LogWarning("Refusing to proxy {Uri}: host does not resolve to a public address.", uri);
+                return null;
+            }
+
+            var outcome = await DownloadAsync(uri, address, cancellationToken);
+            if (outcome.RedirectTo is null)
+            {
+                return outcome.Image;
+            }
+
+            uri = outcome.RedirectTo;
+        }
+
+        // Host only: the path can name a member.
+        _logger.LogInformation("Image proxy for {Host} failed: it redirected more than {MaxRedirects} times.", uri.Host, MaxRedirects);
+        return null;
+    }
+
+    private async Task<((byte[] Bytes, string ContentType)? Image, Uri? RedirectTo)> DownloadAsync(Uri uri, IPAddress address, CancellationToken cancellationToken)
     {
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
+            {
+                return Uri.TryCreate(uri, location, out var next) && next.Scheme is "http" or "https"
+                    ? (null, next)
+                    : (null, null);
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 // Host only: the path can name a member. "signed"/Cloudflare details show whether Cloudflare's bot
@@ -143,12 +176,12 @@ public sealed class FeedSubmissionImageProxyService
                     uri.Host,
                     (int)response.StatusCode,
                     WebBotAuthDiagnostics.Describe(request, response));
-                return null;
+                return (null, null);
             }
 
             if (response.Content.Headers.ContentLength is long declared && declared > MaxBytes)
             {
-                return null;
+                return (null, null);
             }
 
             var contentType = response.Content.Headers.ContentType?.MediaType;
@@ -159,16 +192,16 @@ public sealed class FeedSubmissionImageProxyService
                     uri.Host,
                     contentType ?? "no content type",
                     WebBotAuthDiagnostics.Describe(request, response));
-                return null;
+                return (null, null);
             }
 
             var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
             if (bytes.Length == 0 || bytes.Length > MaxBytes)
             {
-                return null;
+                return (null, null);
             }
 
-            return (bytes, contentType);
+            return ((bytes, contentType), null);
         }
         catch (HttpRequestException ex)
         {
@@ -176,7 +209,7 @@ public sealed class FeedSubmissionImageProxyService
             // fingerprint outright (see CommunityBlogsImageDownloader) — fall back to curl, still pinned
             // to the same pre-validated IP and still refusing redirects.
             _logger.LogDebug(ex, "HttpClient download failed for {Uri}; trying curl fallback.", uri);
-            return await TryDownloadViaCurlAsync(uri, address, cancellationToken);
+            return (await TryDownloadViaCurlAsync(uri, address, cancellationToken), null);
         }
     }
 

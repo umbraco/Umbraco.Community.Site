@@ -10,6 +10,7 @@ using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
 using UmbracoCommunity.Web.Tests.Features.Profiles;
 using UmbracoCommunity.Web.ViewModelBuilders.Components;
@@ -76,6 +77,8 @@ public class MenuViewModelBuilderTests : IDisposable
             memberManager,
             store,
             new ProfileAvatarUrlResolver(contentQuery.Object, urlProvider.Object, Mock.Of<Umbraco.Cms.Core.Media.IImageUrlGenerator>()),
+            // Only used by Build (the Umbraco Wrapped link, see SeasonCardInvitationsTests), which these tests don't call.
+            new SeasonCardInvitations(null!, null!, null!, null!, null!, NullLogger<SeasonCardInvitations>.Instance),
             NullLogger<MenuViewModelBuilder>.Instance);
     }
 
@@ -183,4 +186,11 @@ public class MenuViewModelBuilderTests : IDisposable
         factory.Verify(f => f.CreateDbContextAsync(It.IsAny<CancellationToken>()), Times.Never);
         factory.Verify(f => f.CreateDbContext(), Times.Never);
     }
+
+    [Theory]
+    [InlineData(false, null, "Octo — account")]
+    [InlineData(true, "/account/#season-card", "Octo — account, new: Umbraco Wrapped")]
+    [InlineData(false, "/account/#season-card", "Octo — account")]
+    public void The_avatar_label_says_when_there_is_something_new(bool hasNew, string? wrappedUrl, string expected) =>
+        Assert.Equal(expected, new MenuViewModel { MemberDisplayName = "Octo", HasNewWrapped = hasNew, WrappedUrl = wrappedUrl }.MemberAccountLabel);
 }

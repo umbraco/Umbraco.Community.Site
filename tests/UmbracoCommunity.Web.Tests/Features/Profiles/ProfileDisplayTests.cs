@@ -207,7 +207,7 @@ public class ProfileDisplayTests
     {
         var profile = Profile with
         {
-            Codegarden = [new ProfileCodegarden("Codegarden 2025", "In person", Now, "cg25")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2025", "In person", Now, "cg25") { IsCodegarden = true }],
         };
 
         Assert.Equal(new ProfileFeaturedItem(PlatformActivityGroups.Meetups, "cg25", "Attended Codegarden 2025", null, null, Now, "In person", null),
@@ -397,5 +397,21 @@ public class ProfileDisplayTests
         Assert.Equal("package", package.IconKey);
         Assert.Null(package.MonthKey);
         Assert.Null(package.Card);
+    }
+
+    [Fact]
+    public void A_uProfile_goes_with_the_Blog_posts_section_and_can_be_hidden_and_pinned()
+    {
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var profile = Profile with
+        {
+            UProfiles = [new ProfileUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", Now, id)],
+        };
+
+        Assert.Equal(new ProfileFeaturedItem(PlatformActivityGroups.Blog, id, "uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", null, Now, "Featured in uProfile", null),
+            Assert.Single(ProfileDisplay.ActivityItems(profile), i => i.ActivityId == id));
+        Assert.Empty(ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Blog], [], []) }).UProfiles);
+        Assert.Empty(ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([], [id], []) }).UProfiles);
+        Assert.Single(ProfileDisplay.Apply(profile with { DisplayChoices = new ProfileDisplayChoices([PlatformActivityGroups.Meetups], [], []) }).UProfiles);
     }
 }

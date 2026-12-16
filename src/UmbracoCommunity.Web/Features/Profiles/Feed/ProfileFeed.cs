@@ -13,46 +13,24 @@ namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 /// </summary>
 public static class ProfileFeed
 {
-    /// <summary>
-    /// The query string parameter for "load more": the day (<c>yyyy-MM-dd</c>, UTC) the next page starts before. Prefixed,
-    /// as the block shares the page's query string with other blocks.
-    /// </summary>
-    public const string BeforeQueryKey = "activity-before";
-
-    /// <summary>How many entries a page shows when the block doesn't say; a page always ends with a whole day, so it can have more.</summary>
-    public const int DefaultPageSize = 10;
-
-    /// <summary>The most entries a page asks for, whatever the block or the API request says.</summary>
+    /// <summary>The most entries a page asks for, whatever the block says.</summary>
     public const int MaxPageSize = 40;
 
-    /// <summary>The page size to use for a requested one: <see cref="DefaultPageSize"/> when none (or 0), at most <see cref="MaxPageSize"/>.</summary>
-    public static int PageSizeFor(int? requested) =>
-        requested is > 0 ? Math.Min(requested.Value, MaxPageSize) : DefaultPageSize;
-
-    /// <summary>Social platforms whose activity never goes in the feed.</summary>
-    private static readonly string[] ExcludedPlatforms = ["linkedin", "discord"];
-
-    /// <summary>The "load more" day from the query string, or null for the first page.</summary>
-    public static DateOnly? ParseBefore(string? requested) =>
-        DateOnly.TryParseExact(requested?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
+    /// <summary>
+    /// Social platforms whose activity never goes in the feed: Discord messages are chat, not posts. LinkedIn posts do go
+    /// in, as they show on the profile.
+    /// </summary>
+    private static readonly string[] ExcludedPlatforms = ["discord"];
 
     /// <summary>
     /// The items to store from a member's activity (not hidden by their choices: those are checked when the feed is read, so
     /// changing them takes effect at once): everything <see cref="IsStored"/> lets through, each marked
     /// <see cref="ProfileFeedItem.InFeed"/> when <see cref="IsIncluded"/> puts it in the feed. The rest (issues, routine package
-    /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). LinkedIn and Discord
-    /// posts are never stored.
+    /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). Discord messages are
+    /// never stored.
     /// </summary>
-    public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile)
-    {
-        var withoutExcluded = profile with
-        {
-            SocialPosts = profile.SocialPosts.Where(p => !IsExcludedPlatform(p.Platform)).ToList(),
-        };
-
-        return ProfileTimeline.Entries(withoutExcluded)
-            .Where(IsStored)
-            .DistinctBy(e => e.ActivityId, StringComparer.Ordinal)
+    public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile) =>
+        StoredEntries(profile)
             .Select(e => new ProfileFeedItem(
                 memberKey,
                 e.ActivityId!,
@@ -63,21 +41,35 @@ public static class ProfileFeed
                 Truncate(e.Meta, ProfileFeedItemEntity.MaxMetaLength),
                 e.OwnImageUrl is { Length: <= ProfileFeedItemEntity.MaxUrlLength } image ? image : null,
                 e.Date.UtcDateTime,
-                InFeed: IsIncluded(e)))
+                InFeed: IsIncluded(e),
+                PreviewSourceUrl: e.ImageUrl is { Length: <= ProfileFeedItemEntity.MaxUrlLength } source ? source : null))
+            .ToList();
+
+    /// <summary>The timeline entries of a member's activity that <see cref="ItemsFrom"/> stores, one per activity id.</summary>
+    public static IReadOnlyList<ProfileTimelineEntry> StoredEntries(CommunityProfile profile)
+    {
+        var withoutExcluded = profile with
+        {
+            SocialPosts = profile.SocialPosts.Where(p => !IsExcludedPlatform(p.Platform)).ToList(),
+        };
+
+        return ProfileTimeline.Entries(withoutExcluded)
+            .Where(IsStored)
+            .DistinctBy(e => e.ActivityId, StringComparer.Ordinal)
             .ToList();
     }
 
     /// <summary>
     /// True when a timeline entry goes in the feed: what the profile's highlights show (so no routine package releases and no
     /// issues, see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>), with an activity id to keep it by, and not from
-    /// LinkedIn or Discord. A member's own highlight choices don't apply.
+    /// Discord. A member's own highlight choices don't apply.
     /// </summary>
     public static bool IsIncluded(ProfileTimelineEntry entry) =>
         !entry.IsOutsideHighlights && IsStored(entry);
 
     /// <summary>
     /// True when a timeline entry is stored at all: any activity with an activity id to keep it by and a title, not from
-    /// LinkedIn or Discord. Issues and routine package releases are stored too, outside the feed, so the profile directory
+    /// Discord. Issues and routine package releases are stored too, outside the feed, so the profile directory
     /// can order members by any activity (<see cref="ProfileRecencyService"/>).
     /// </summary>
     public static bool IsStored(ProfileTimelineEntry entry) =>
@@ -160,7 +152,8 @@ public static class ProfileFeed
     /// </summary>
     public static IReadOnlyList<ProfileFeedEntry> Group(IEnumerable<(ProfileFeedPerson Person, ProfileFeedItem Item)> shown) =>
         shown
-            .GroupBy(s => (s.Item.MemberKey, s.Item.Group, Day: DateOnly.FromDateTime(s.Item.DateUtc)))
+            // A uProfile is kept apart from the member's own blog posts of the same day: it says something else.
+            .GroupBy(s => (s.Item.MemberKey, s.Item.Group, UProfile: ProfileUProfile.IsActivityId(s.Item.ActivityId), Day: DateOnly.FromDateTime(s.Item.DateUtc)))
             .Select(g =>
             {
                 var items = g.Select(s => s.Item).OrderByDescending(i => i.DateUtc).ThenBy(i => i.ActivityId, StringComparer.Ordinal).ToList();
@@ -178,14 +171,6 @@ public static class ProfileFeed
             .ThenBy(e => e.Group, StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>The entries by day, newest day first, keeping their order within a day.</summary>
-    public static IReadOnlyList<(DateOnly Day, IReadOnlyList<ProfileFeedEntry> Entries)> ByDay(IEnumerable<ProfileFeedEntry> entries) =>
-        entries
-            .GroupBy(e => e.Day)
-            .OrderByDescending(g => g.Key)
-            .Select(g => (g.Key, (IReadOnlyList<ProfileFeedEntry>)g.ToList()))
-            .ToList();
-
     /// <summary>A day's heading: "Today", "Yesterday", otherwise DD-MM-YYYY.</summary>
     public static string DayLabel(DateOnly day, DateOnly today) =>
         day == today ? "Today"
@@ -198,10 +183,14 @@ public static class ProfileFeed
         var n = items.Count;
         return group switch
         {
+            PlatformActivityGroups.Blog when items.All(i => ProfileUProfile.IsActivityId(i.ActivityId)) =>
+                n == 1 ? "was featured in uProfile" : $"was featured in {n} uProfiles",
             PlatformActivityGroups.Blog => n == 1 ? "published a blog post" : $"published {n} blog posts",
             PlatformActivityGroups.Videos => n == 1 ? "published a video" : $"published {n} videos",
             PlatformActivityGroups.Packages => n == 1 ? "released a new package" : $"released {n} new packages",
             PlatformActivityGroups.PullRequests => n == 1 ? "merged a pull request" : $"merged {n} pull requests",
+            PlatformActivityGroups.Meetups when items.All(i => i.IconKey == ProfileTimelineEntry.TalkIconKey) =>
+                n == 1 ? "gave a talk" : $"gave {n} talks",
             PlatformActivityGroups.Meetups => n == 1 ? "took part in an event" : $"took part in {n} events",
             PlatformActivityGroups.Forum when items.All(i => i.IconKey == "solved") =>
                 n == 1 ? "had an answer accepted on the forum" : $"had {n} answers accepted on the forum",
@@ -230,6 +219,10 @@ public static class ProfileFeed
 /// True when the community activity feed shows it (<see cref="ProfileFeed.IsIncluded"/>); false for activity only kept for
 /// the profile directory's order, such as issues and routine package releases.
 /// </param>
+/// <param name="PreviewSourceUrl">
+/// A picture the activity itself comes with (a video's thumbnail), at its own site's address: only shown once we hold a
+/// copy (see <see cref="CommunityActivityPictureService"/>).
+/// </param>
 public sealed record ProfileFeedItem(
     Guid MemberKey,
     string ActivityId,
@@ -240,7 +233,8 @@ public sealed record ProfileFeedItem(
     string? Meta,
     string? ImageUrl,
     DateTime DateUtc,
-    bool InFeed = true);
+    bool InFeed = true,
+    string? PreviewSourceUrl = null);
 
 /// <summary>
 /// Just enough of a stored feed item to tell whether it may be shown (<see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>)

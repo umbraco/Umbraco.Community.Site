@@ -26,6 +26,13 @@ public class SeasonCardStore
             .ToListAsync(ct);
     }
 
+    /// <summary>True when the member has made at least one card for the season.</summary>
+    public async Task<bool> AnyAsync(Guid memberKey, int seasonYear, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        return await context.SeasonCards.AsNoTracking().AnyAsync(c => c.MemberKey == memberKey && c.SeasonYear == seasonYear, ct);
+    }
+
     public async Task<SeasonCardEntity?> GetByShareIdAsync(string shareId, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(shareId) || shareId.Length > SeasonCardEntity.MaxShareIdLength)

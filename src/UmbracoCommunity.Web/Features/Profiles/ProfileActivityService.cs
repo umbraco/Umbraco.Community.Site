@@ -79,8 +79,11 @@ public sealed class ProfileActivityService
                 Meetups = activity.Meetups,
                 PullRequests = activity.PullRequests,
                 Issues = activity.Issues,
-                Codegarden = activity.Codegarden,
+                EventsAttended = activity.EventsAttended,
+                EventTalks = activity.EventTalks,
+                UProfiles = activity.UProfiles,
                 PartialGroups = activity.PartialGroups,
+                IsTeammate = activity.IsTeammate,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
@@ -195,7 +198,10 @@ public sealed class ProfileActivityService
                 .ToList(),
             Meetups = profile.Meetups
                 .Concat(InSection(PlatformActivityGroups.Meetups, profile.Meetups.Select(m => m.Url ?? string.Empty))
-                    .Select(e => new ProfileMeetup("Took part in", e.Title, null, At(e), e.Url, ProfileActivityEntry.ActivityId(e.Id))))
+                    .Select(e => new ProfileMeetup("Took part in", e.Title, null, At(e), e.Url, ProfileActivityEntry.ActivityId(e.Id))
+                    {
+                        Description = e.Description,
+                    }))
                 .OrderByDescending(m => m.Date)
                 .ToList(),
             OtherActivities = profile.OtherActivities
@@ -290,7 +296,7 @@ public sealed class ProfileActivityService
         // The GitHub counts too, over the same window (both dates included).
         var gitHubStatsTask = GetGitHubStatsAsync(platformProfile.Id, windowStart, today, handle, cancellationToken);
 
-        string[] platformGroups = [.. PlatformActivityGroups.FromPlatform, LinkedInGroup, CodegardenGroup];
+        string[] platformGroups = [.. PlatformActivityGroups.FromPlatform, LinkedInGroup, EventsGroup, TalksGroup];
         var fetched = await Task.WhenAll(platformGroups.Select(async group =>
         {
             try
@@ -301,7 +307,7 @@ public sealed class ProfileActivityService
             }
             catch (Exception ex) when (IsNewerGroup(group) && (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
             {
-                // The GitHub and Codegarden groups are newer than the rest: losing them must not lose the profile's other activity.
+                // The GitHub, events and talks groups are newer than the rest: losing them must not lose the profile's other activity.
                 _logger.LogWarning(ex, "Could not load the {Group} activity of {Handle} from the content platform", group, handle);
                 return (Group: group, Newest: (IReadOnlyList<PlatformActivity>)[], Window: (IReadOnlyList<PlatformActivity>)[]);
             }
@@ -352,8 +358,8 @@ public sealed class ProfileActivityService
             // which would drop answers from the first weeks of the rolling window.
             [PlatformActivityGroups.Forum] = counted.ForumPosts.Count(p => !p.IsSolution),
             [ProfileActivityGraph.SolvedKey] = counted.ForumPosts.Count(p => p.IsSolution),
-            // Codegardens attended are events, so they count with the meet-ups.
-            [PlatformActivityGroups.Meetups] = counted.Meetups.Count + counted.Codegarden.Count,
+            // Events attended and talks at Umbraco's events are events, so they count with the meet-ups.
+            [PlatformActivityGroups.Meetups] = counted.Meetups.Count + counted.EventsAttended.Count + counted.EventTalks.Count,
             // The platform's exact GitHub counts when it has them (no cap), else what was listed in the window.
             [PlatformActivityGroups.PullRequests] = gitHubStats?.PullRequestsMerged ?? counted.PullRequests.Count,
             [PlatformActivityGroups.Issues] = gitHubStats?.IssuesOpened ?? counted.Issues.Count,
@@ -492,7 +498,8 @@ public sealed class ProfileActivityService
             ForumPosts = built.ForumPosts,
             Packages = built.Packages,
             Meetups = built.Meetups,
-            Codegarden = built.Codegarden,
+            EventsAttended = built.EventsAttended,
+            EventTalks = built.EventTalks,
             PullRequests = built.PullRequests,
             Issues = built.Issues,
         };
@@ -565,11 +572,28 @@ public sealed class ProfileActivityService
     private const string LinkedInGroup = "linkedin";
 
     /// <summary>
-    /// The platform's group for the Codegarden conferences the member attended, in person or online: at most one item per
-    /// year, without a link. They are events, shown in the Events section (<see cref="PlatformActivityGroups.Meetups"/>)
-    /// with the meet-ups, so the group is not a section of its own in <see cref="PlatformActivityGroups.FromPlatform"/>.
+    /// The platform's group for the events Umbraco organises that the member attended (Codegarden, Umbraco DK Festival and
+    /// the other events it imports), in person or online: one item per event, without a link, Codegarden's with the
+    /// platform <see cref="CodegardenPlatform"/>. They are shown in the Events section
+    /// (<see cref="PlatformActivityGroups.Meetups"/>) with the meet-ups, so the group is not a section of its own in
+    /// <see cref="PlatformActivityGroups.FromPlatform"/>. It holds everything the platform's older <c>codegarden</c> group
+    /// does, so that one is never asked for as well (Codegarden would show twice).
     /// </summary>
-    internal const string CodegardenGroup = "codegarden";
+    internal const string EventsGroup = "events";
+
+    /// <summary>The platform an attended Codegarden comes with; every other event attended has <c>event</c>.</summary>
+    internal const string CodegardenPlatform = "codegarden";
+
+    /// <summary>
+    /// The platform's group for the talks the member gave at events Umbraco organises, imported from Sessionize: the
+    /// session title, "Spoke at {event}" as the summary, dated on the event day, without a link. They are events too,
+    /// shown in the Events section (<see cref="PlatformActivityGroups.Meetups"/>) beside the meet-up talks, so the group is
+    /// not a section of its own in <see cref="PlatformActivityGroups.FromPlatform"/>.
+    /// </summary>
+    internal const string TalksGroup = "talks";
+
+    /// <summary>The groups whose items have no page to link to: events attended and talks at Umbraco's events.</summary>
+    private static bool HasNoPages(string group) => group is EventsGroup or TalksGroup;
 
     /// <summary>The most items counted per section; a member with more is counted as having this many.</summary>
     private const int MaxCountedPerSection = 500;
@@ -607,13 +631,13 @@ public sealed class ProfileActivityService
     }
 
     /// <summary>
-    /// The items that can be shown: with a title, and a web address to link to. Codegarden items have no address, so
-    /// for them none is needed (but one they do have must still be a web address).
+    /// The items that can be shown: with a title, and a web address to link to. Events attended and talks have no
+    /// address, so for them none is needed (but one they do have must still be a web address).
     /// </summary>
     private static IReadOnlyList<PlatformActivity> Usable(string group, IReadOnlyList<PlatformActivity> items, int limit) =>
         items
             .Where(a => !string.IsNullOrWhiteSpace(a.Title)
-                && (IsWebUrl(a.Url) || (group == CodegardenGroup && a.Url == null)))
+                && (IsWebUrl(a.Url) || (HasNoPages(group) && a.Url == null)))
             .OrderByDescending(a => a.OccurredAt)
             .Take(limit)
             .ToList();
@@ -659,32 +683,59 @@ public sealed class ProfileActivityService
         {
             PullRequests = GitHubItems(items(PlatformActivityGroups.PullRequests)),
             Issues = GitHubItems(items(PlatformActivityGroups.Issues)),
-            Codegarden = CodegardenItems(items(CodegardenGroup)),
+            EventsAttended = EventAttendanceItems(items(EventsGroup)),
+            EventTalks = EventTalkItems(items(TalksGroup)),
+            UProfiles = UProfileItems(platformProfile.UProfiles),
+            IsTeammate = platformProfile.IsTeammate,
         };
+
+    /// <summary>
+    /// The uProfiles featuring the member, newest first, each once. They come with the profile itself (all of them, not
+    /// a window of activity), so the timeline's full history needs nothing more for them.
+    /// </summary>
+    internal static IReadOnlyList<ProfileUProfile> UProfileItems(IReadOnlyList<PlatformUProfile> items) =>
+        items
+            .Where(u => !string.IsNullOrWhiteSpace(u.Title) && IsWebUrl(u.Url))
+            .Select(u => new ProfileUProfile(u.Title.Trim(), u.Url.Trim(), u.PublishedAt, ProfileUProfile.ActivityIdFor(u.Url)))
+            .DistinctBy(u => u.ActivityId, StringComparer.Ordinal)
+            .OrderByDescending(u => u.Date)
+            .ToList();
 
     /// <summary>The groups added to the platform after the others, whose failing must not lose the rest of the activity.</summary>
     private static bool IsNewerGroup(string group) =>
-        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues or CodegardenGroup;
+        group is PlatformActivityGroups.PullRequests or PlatformActivityGroups.Issues or EventsGroup or TalksGroup;
 
     /// <summary>
-    /// The Codegardens attended, newest first. The platform sends at most one per event; should it send two (in person
-    /// and online), the one in person is kept.
+    /// The events attended, newest first. The platform sends at most one per event; should it send two (in person and
+    /// online), the one in person is kept.
     /// </summary>
-    private static IReadOnlyList<ProfileCodegarden> CodegardenItems(IReadOnlyList<PlatformActivity> items) =>
+    private static IReadOnlyList<ProfileEventAttendance> EventAttendanceItems(IReadOnlyList<PlatformActivity> items) =>
         items
             .GroupBy(a => a.Title!.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.OrderByDescending(a => CodegardenAttendance(a) == InPerson).ThenByDescending(a => a.OccurredAt).First())
+            .Select(g => g.OrderByDescending(a => HowAttended(a) == InPerson).ThenByDescending(a => a.OccurredAt).First())
             .OrderByDescending(a => a.OccurredAt)
-            .Select(a => new ProfileCodegarden(a.Title!.Trim(), CodegardenAttendance(a), a.OccurredAt, a.Id))
+            .Select(a => new ProfileEventAttendance(a.Title!.Trim(), HowAttended(a), a.OccurredAt, a.Id)
+            {
+                IsCodegarden = string.Equals(a.Platform, CodegardenPlatform, StringComparison.OrdinalIgnoreCase),
+            })
             .ToList();
 
     private const string InPerson = "In person";
 
+    /// <summary>The talks given at Umbraco's events, newest first, once each.</summary>
+    private static IReadOnlyList<ProfileEventTalk> EventTalkItems(IReadOnlyList<PlatformActivity> items) =>
+        items
+            .DistinctBy(a => a.Id)
+            .OrderByDescending(a => a.OccurredAt)
+            .Select(a => new ProfileEventTalk(
+                a.Title!.Trim(), string.IsNullOrWhiteSpace(a.Summary) ? null : a.Summary.Trim(), a.OccurredAt, a.Id))
+            .ToList();
+
     /// <summary>
-    /// How the member took part in a Codegarden: from the type (<c>event:attended:in_person</c> or
+    /// How the member took part in an event: from the type (<c>event:attended:in_person</c> or
     /// <c>event:attended:online</c>), else the platform's own summary.
     /// </summary>
-    internal static string? CodegardenAttendance(PlatformActivity activity) =>
+    internal static string? HowAttended(PlatformActivity activity) =>
         activity.Type.EndsWith(":in_person", StringComparison.OrdinalIgnoreCase) ? InPerson
         : activity.Type.EndsWith(":online", StringComparison.OrdinalIgnoreCase) ? "Online"
         : string.IsNullOrWhiteSpace(activity.Summary) ? null
@@ -861,7 +912,14 @@ public sealed class ProfileActivityService
 
         public IReadOnlyList<ProfileGitHubItem> Issues { get; init; } = [];
 
-        public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+        public IReadOnlyList<ProfileEventAttendance> EventsAttended { get; init; } = [];
+
+        public IReadOnlyList<ProfileEventTalk> EventTalks { get; init; } = [];
+
+        public IReadOnlyList<ProfileUProfile> UProfiles { get; init; } = [];
+
+        /// <summary>See <see cref="CommunityProfile.IsTeammate"/>.</summary>
+        public bool IsTeammate { get; init; }
 
         /// <summary>See <see cref="CommunityProfile.PartialGroups"/>.</summary>
         public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();

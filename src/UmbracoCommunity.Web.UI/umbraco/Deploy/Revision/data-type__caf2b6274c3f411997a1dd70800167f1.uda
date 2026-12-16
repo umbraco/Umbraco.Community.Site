@@ -1,0 +1,34 @@
+{
+  "Name": "Checkbox list - community activity sections",
+  "EditorAlias": "Umbraco.Community.Contentment.DataList",
+  "EditorUiAlias": "Umb.Contentment.PropertyEditorUi.DataList",
+  "Configuration": {
+    "dataSource": [
+      {
+        "key": "UmbracoCommunity.Web.Features.Profiles.Feed.CommunityActivitySectionsDataSource, UmbracoCommunity.Web",
+        "value": {}
+      }
+    ],
+    "listEditor": [
+      {
+        "key": "Umbraco.Community.Contentment.DataEditors.CheckboxListDataListEditor, Umbraco.Community.Contentment",
+        "value": {
+          "checkAll": false,
+          "showDescriptions": false,
+          "showIcons": false,
+          "allowClear": false
+        }
+      }
+    ]
+  },
+  "Parent": "umb://data-type-container/93184e7d425144b9969a4eb1a9bc6bd4",
+  "Udi": "umb://data-type/caf2b6274c3f411997a1dd70800167f1",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/93184e7d425144b9969a4eb1a9bc6bd4",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0"
+}

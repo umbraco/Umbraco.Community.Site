@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace UmbracoCommunity.Web.Features.Feeds.CommunityBlogs;
 
@@ -51,7 +52,14 @@ public sealed record ProfileLookupDto(
     IReadOnlyList<int>? MvpYears,
     IReadOnlyList<ProfileIdentityDto>? Identities = null,
     IReadOnlyList<ProfileFeedDto>? Feeds = null,
-    bool IsTeammate = false);
+    bool IsTeammate = false,
+    [property: JsonPropertyName("uprofiles")] IReadOnlyList<ProfileUProfileDto>? UProfiles = null);
+
+/// <summary>A uProfile article on umbraco.com that features the member (Umbraco's community member spotlight).</summary>
+public sealed record ProfileUProfileDto(
+    string? Title,
+    string? Url,
+    DateTimeOffset? PublishedAt);
 
 /// <summary>An account on another platform that the content platform ties to the profile.</summary>
 public sealed record ProfileIdentityDto(

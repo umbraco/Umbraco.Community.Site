@@ -79,6 +79,33 @@ public class ProfileFeedServiceTests : IDisposable
         return memberKey;
     }
 
+    [Fact]
+    public async Task Shows_only_the_sections_the_block_includes()
+    {
+        var ada = await AddProfileAsync("ada");
+        await SyncAsync(ada,
+            Item(ada, "post-1", Now.AddHours(-1), PlatformActivityGroups.Blog),
+            Item(ada, "pr-1", Now.AddHours(-2)));
+
+        var page = await CreateService().GetPageAsync(Community, null, ProfileFeed.MaxPageSize, onlySections: [PlatformActivityGroups.PullRequests, PlatformActivityGroups.Forum]);
+
+        Assert.Equal(new[] { "pr-1" }, page.Entries.SelectMany(e => e.Items).Select(i => i.ActivityId));
+    }
+
+    [Fact]
+    public async Task Lists_the_sections_the_feed_has_items_in()
+    {
+        var ada = await AddProfileAsync("ada");
+        await SyncAsync(ada,
+            Item(ada, "post-1", Now.AddHours(-1), PlatformActivityGroups.Blog),
+            Item(ada, "pr-1", Now.AddHours(-2)),
+            Item(ada, "pr-2", Now.AddHours(-3)));
+
+        Assert.Equal(
+            new[] { PlatformActivityGroups.Blog, PlatformActivityGroups.PullRequests }.Order(),
+            _feedStore.ListSections().Order());
+    }
+
     private static ProfileFeedItem Item(Guid member, string id, DateTimeOffset date, string group = PlatformActivityGroups.PullRequests, string? url = null) =>
         new(member, id, group, ProfileTimeline.IconKey(group), "Title " + id, url ?? $"https://example.com/{id}", null, null, date.UtcDateTime);
 
@@ -140,6 +167,19 @@ public class ProfileFeedServiceTests : IDisposable
         await _store.SetListedInDirectoryAsync(ada, false);
 
         Assert.Empty(await ShownIdsAsync());
+    }
+
+    [Fact]
+    public async Task Umbraco_HQ_teammates_are_not_in_the_feed()
+    {
+        var ada = await AddProfileAsync("ada");
+        var bo = await AddProfileAsync("bo");
+        await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)));
+        await SyncAsync(bo, Item(bo, "pr-2", Now.AddHours(-2)));
+
+        await _store.SetTeammateAsync(bo, true);
+
+        Assert.Equal(new[] { "pr-1" }, await ShownIdsAsync());
     }
 
     [Theory]

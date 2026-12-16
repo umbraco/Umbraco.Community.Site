@@ -334,6 +334,53 @@ body.mobile .nav-header .header .nav {
     }
 }
 
+/* Account section at the end of the open menu (Menu.cshtml RenderMobileAccount): the member with their links, or
+   "Sign in". */
+.mobile .nav-header .header .nav-account {
+    margin: var(--unit-md) 31px var(--unit);
+    animation: fadeIn 0.3s ease-in;
+}
+
+.mobile .nav-header .header .nav-account__member {
+    display: flex;
+    align-items: center;
+    gap: var(--unit-sm);
+    margin-bottom: var(--unit-xs);
+}
+
+.mobile .nav-header .header .nav-account__avatar {
+    display: block;
+    flex: none;
+    line-height: 0;
+}
+
+.mobile .nav-header .header .nav-account__avatar img {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.mobile .nav-header .header .nav-account__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: var(--font-weight-bold);
+    color: var(--color-identity-blue);
+}
+
+/* Finger-sized rows, lined up with the name. */
+.mobile .nav-header .header .nav-account .member-links__link {
+    min-height: 44px;
+    padding-inline: 0;
+    font-size: var(--font-size);
+}
+
+.mobile .nav-header .header .nav-account__signin {
+    justify-content: center;
+}
+
 /* Hero full-width changes */
 
 body.mobile.hero-full-width:not(.scroll) .nav-mobile .logo-link svg path,

@@ -64,8 +64,9 @@ public sealed record ProfileActivityGraph(
         var inWindow = entries
             .Where(e => DateOnly.FromDateTime(e.Date.UtcDateTime) is var d && d >= windowStart && d <= today)
             .ToList();
+        // A uProfile is in the Blog posts section but isn't a post the member wrote, so it is never counted.
         var counts = inWindow
-            .Where(e => !e.IsSolution)
+            .Where(e => !e.IsSolution && !e.IsUProfile)
             .GroupBy(e => e.Group)
             .ToDictionary(g => g.Key, g => g.Count());
         // The timeline only holds the newest few items of a section; the exact counts cover the whole window.

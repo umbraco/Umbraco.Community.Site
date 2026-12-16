@@ -73,7 +73,7 @@ public class MemberProfileStore
         }
 
         var rows = await query
-            .Select(p => new { p.MemberKey, p.GitHubHandle, p.Slug, p.DisplayName, p.DisplayNameOverride, p.Headline, p.AvatarMediaKey, p.UpdatedUtc, p.IsListedInDirectory })
+            .Select(p => new { p.MemberKey, p.GitHubHandle, p.Slug, p.DisplayName, p.DisplayNameOverride, p.Headline, p.AvatarMediaKey, p.UpdatedUtc, p.IsListedInDirectory, p.IsTeammate })
             .ToListAsync(ct);
         return [.. rows.Select(r => new VisibleProfile(
             r.MemberKey,
@@ -83,7 +83,8 @@ public class MemberProfileStore
             ProfileText.Normalize(r.Headline),
             r.AvatarMediaKey,
             r.UpdatedUtc,
-            r.IsListedInDirectory))];
+            r.IsListedInDirectory,
+            r.IsTeammate))];
     }
 
     /// <summary>
@@ -393,6 +394,22 @@ public class MemberProfileStore
 
         entity.IsProfileVisible = isVisible;
         entity.UpdatedUtc = DateTime.UtcNow;
+        await context.SaveChangesAsync(ct);
+        return true;
+    }
+
+    /// <summary>
+    /// Records whether the content platform marks the member as a teammate (see <see cref="MemberProfileEntity.IsTeammate"/>).
+    /// Writes only when it changed. Returns false when the member has no profile row.
+    /// </summary>
+    public async Task<bool> SetTeammateAsync(Guid memberKey, bool isTeammate, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var entity = await context.MemberProfiles.FirstOrDefaultAsync(p => p.MemberKey == memberKey, ct);
+        if (entity == null) return false;
+        if (entity.IsTeammate == isTeammate) return true;
+
+        entity.IsTeammate = isTeammate;
         await context.SaveChangesAsync(ct);
         return true;
     }

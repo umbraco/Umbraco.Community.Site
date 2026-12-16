@@ -47,6 +47,16 @@ public sealed class SeasonCardAccessService
     }
 
     /// <summary>
+    /// The season running today for everyone, or null when the feature is off or today is outside every season. Unlike
+    /// <see cref="GetAvailableSeasonYearAsync"/> there is no late access: it is for visitors who aren't signed in.
+    /// </summary>
+    public int? CurrentSeasonYear()
+    {
+        var options = _options.CurrentValue;
+        return options.Enabled ? SeasonCardSeason.SeasonYearFor(Today(), options) : null;
+    }
+
+    /// <summary>
     /// The season the member may create or see a card for, or null when they may not (feature off, outside the season
     /// and not in the late-access group).
     /// </summary>

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteDeletedAccountsByIdData, DeleteDeletedAccountsByIdErrors, DeleteDeletedAccountsByIdResponses, GetAccessData, GetAccessErrors, GetAccessResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetDeletedAccountsData, GetDeletedAccountsErrors, GetDeletedAccountsResponses, GetMatchesData, GetMatchesErrors, GetMatchesResponses, PostActivityByIdRejectData, PostActivityByIdRejectErrors, PostActivityByIdRejectResponses, PostActivityByIdVerifyData, PostActivityByIdVerifyErrors, PostActivityByIdVerifyResponses, PostMatchesByIdLinkData, PostMatchesByIdLinkErrors, PostMatchesByIdLinkResponses, PostMatchesByIdRejectData, PostMatchesByIdRejectErrors, PostMatchesByIdRejectResponses } from './types.gen';
+import type { DeleteDeletedAccountsByIdData, DeleteDeletedAccountsByIdErrors, DeleteDeletedAccountsByIdResponses, GetAccessData, GetAccessErrors, GetAccessResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetCommunityStatsData, GetCommunityStatsErrors, GetCommunityStatsResponses, GetDeletedAccountsData, GetDeletedAccountsErrors, GetDeletedAccountsResponses, GetMatchesData, GetMatchesErrors, GetMatchesResponses, PostActivityByIdRejectData, PostActivityByIdRejectErrors, PostActivityByIdRejectResponses, PostActivityByIdVerifyData, PostActivityByIdVerifyErrors, PostActivityByIdVerifyResponses, PostMatchesByIdLinkData, PostMatchesByIdLinkErrors, PostMatchesByIdLinkResponses, PostMatchesByIdRejectData, PostMatchesByIdRejectErrors, PostMatchesByIdRejectResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -43,6 +43,12 @@ export const postActivityByIdReject = <ThrowOnError extends boolean = true>(opti
 export const postActivityByIdVerify = <ThrowOnError extends boolean = true>(options: Options<PostActivityByIdVerifyData, ThrowOnError>): RequestResult<PostActivityByIdVerifyResponses, PostActivityByIdVerifyErrors, ThrowOnError> => (options.client ?? client).post<PostActivityByIdVerifyResponses, PostActivityByIdVerifyErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/umbraco/profilematchreview/api/v1/activity/{id}/verify',
+    ...options
+});
+
+export const getCommunityStats = <ThrowOnError extends boolean = true>(options?: Options<GetCommunityStatsData, ThrowOnError>): RequestResult<GetCommunityStatsResponses, GetCommunityStatsErrors, ThrowOnError> => (options?.client ?? client).get<GetCommunityStatsResponses, GetCommunityStatsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/profilematchreview/api/v1/community-stats',
     ...options
 });
 

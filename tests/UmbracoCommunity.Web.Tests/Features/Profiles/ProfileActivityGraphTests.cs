@@ -183,4 +183,18 @@ public class ProfileActivityGraphTests
 
         Assert.Equal(new[] { new ProfileActivitySummaryItem(2, "events", "meetup") }, summary);
     }
+
+    [Fact]
+    public void A_uProfile_is_not_counted_as_a_blog_post()
+    {
+        var uProfile = new ProfileTimelineEntry(
+            Web.Features.Profiles.Models.PlatformActivityGroups.Blog,
+            Web.Features.Profiles.Models.ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-x/"),
+            "uProfile", "https://umbraco.com/blog/uprofile-x/", null, On(2026, 9, 3), null, null);
+
+        Assert.Empty(ProfileActivityGraph.Summarise([uProfile], Today));
+        Assert.Equal(
+            new[] { new ProfileActivitySummaryItem(1, "blog post", "blog") },
+            ProfileActivityGraph.Summarise([uProfile, Entry(Web.Features.Profiles.Models.PlatformActivityGroups.Blog, On(2026, 9, 1))], Today));
+    }
 }

@@ -267,10 +267,23 @@ public sealed class DummyProfileDataProvider : IProfileDataProvider
                 null),
         })
     {
-        Codegarden =
+        EventsAttended =
         [
-            new ProfileCodegarden("Codegarden 2026", "In person", new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2026"),
-            new ProfileCodegarden("Codegarden 2024", "Online", new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2024"),
+            new ProfileEventAttendance("Codegarden 2026", "In person", new DateTimeOffset(2026, 6, 10, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2026") { IsCodegarden = true },
+            new ProfileEventAttendance("Codegarden 2024", "Online", new DateTimeOffset(2024, 6, 12, 0, 0, 0, TimeSpan.Zero), "dummy-codegarden-2024") { IsCodegarden = true },
+            new ProfileEventAttendance("Umbraco DK Festival", "In person", new DateTimeOffset(2026, 11, 25, 0, 0, 0, TimeSpan.Zero), "dummy-dk-festival-2026"),
+        ],
+        EventTalks =
+        [
+            new ProfileEventTalk("Engineering Agentic Loops and Graphs", "Spoke at Umbraco DK Festival 2026", new DateTimeOffset(2026, 11, 20, 0, 0, 0, TimeSpan.Zero), "dummy-talk-dk-festival-2026"),
+        ],
+        UProfiles =
+        [
+            new ProfileUProfile(
+                "uProfile September 2025 - Alex Penrose",
+                "https://umbraco.com/blog/uprofile-september-2025-alex-penrose/",
+                new DateTimeOffset(2025, 9, 3, 0, 0, 0, TimeSpan.Zero),
+                ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-alex-penrose/")),
         ],
     };
 }

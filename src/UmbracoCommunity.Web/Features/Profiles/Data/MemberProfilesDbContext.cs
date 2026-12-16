@@ -141,6 +141,7 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.Url).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
             entity.Property(e => e.Meta).HasMaxLength(ProfileFeedItemEntity.MaxMetaLength);
             entity.Property(e => e.ImageUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+            entity.Property(e => e.PreviewSourceUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
 
             entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
             entity.HasIndex(e => new { e.DateUtc, e.Id });
@@ -153,6 +154,7 @@ public class MemberProfilesDbContext : DbContext
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.AnimalName).IsRequired().HasMaxLength(SeasonCardEntity.MaxAnimalNameLength);
+            entity.Property(e => e.AnimalKind).HasMaxLength(SeasonCardEntity.MaxAnimalKindLength);
             entity.Property(e => e.Reason).IsRequired().HasMaxLength(SeasonCardEntity.MaxReasonLength);
             entity.Property(e => e.Svg).IsRequired();
             entity.Property(e => e.Story).HasMaxLength(SeasonCardEntity.MaxStoryLength);
