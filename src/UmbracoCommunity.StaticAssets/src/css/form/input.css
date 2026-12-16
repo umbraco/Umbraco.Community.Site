@@ -123,6 +123,25 @@
     }
   }
 
+  @supports selector(::-webkit-calendar-picker-indicator) {
+    input[type="date"] {
+      background: var(--color-white) var(--form-date-icon, none) no-repeat right var(--unit) center / 18px;
+
+      &::-webkit-calendar-picker-indicator {
+        opacity: var(--form-date-indicator-opacity, 1);
+        cursor: pointer;
+      }
+
+      &::-webkit-datetime-edit-day-field:focus,
+      &::-webkit-datetime-edit-month-field:focus,
+      &::-webkit-datetime-edit-year-field:focus {
+        background: var(--form-date-segment-focus-background, highlight);
+        color: var(--form-date-segment-focus-color, highlighttext);
+        border-radius: 4px;
+      }
+    }
+  }
+
   input[type="file"] {
     font-size: var(--font-size-sm);
     cursor: pointer;
