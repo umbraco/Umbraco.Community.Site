@@ -26,9 +26,9 @@ public static class ProfileImageSizes
     /// </summary>
     public const int HighlightWidth = 800;
 
-    /// <summary>The community activity block's picture (<c>community-activity-block.css</c>): 96 × 64px, cropped to cover.</summary>
-    public const int ActivityFeedPictureWidth = 192;
-
-    /// <inheritdoc cref="ActivityFeedPictureWidth"/>
-    public const int ActivityFeedPictureHeight = 128;
+    /// <summary>
+    /// A card's picture on the community activity block (<c>community-activity-block.css</c>): the card's full width, at
+    /// most about 380px (five columns across a wide screen, or one column on a phone), cropped to cover.
+    /// </summary>
+    public const int ActivityCardPictureWidth = 760;
 }

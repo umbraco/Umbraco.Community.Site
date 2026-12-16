@@ -1,115 +1,340 @@
 @import "../base/media-queries.css";
 
-/* The Community activity block (Views/Partials/Blocks/CommunityActivityBlock.cshtml): entries grouped by day. */
+/*
+ * The Community activity block (Views/Partials/Blocks/CommunityActivityBlock.cshtml): a full-width wall of activity
+ * cards, two rows from --sm, where <dc-community-activity> swaps one card at a time. Every card has the same fixed
+ * height, so a swap never moves the rest of the page. The number of columns (and so of cards shown, as the server
+ * renders up to ten slots) goes up per breakpoint: slots beyond two rows are hidden, and the element uses them as
+ * cards to swap in.
+ */
 
 .community-activity {
-  max-width: calc(var(--measure) + 2 * var(--unit));
-  margin: 0 auto;
+  --activity-columns: 1;
+  --activity-rows: 3;
+  --activity-card-height: 21rem;
+  --activity-media-height: 9.5rem;
+  --activity-text-color: var(--color-blue);
+
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  padding-inline: var(--unit);
+  color: var(--activity-text-color);
+
+  @media (--sm) {
+    --activity-columns: 2;
+    --activity-rows: 2;
+    padding-inline: var(--unit-md);
+  }
+
+  @media (--md) {
+    --activity-columns: 3;
+  }
+
+  @media (--lg) {
+    --activity-columns: 4;
+  }
+
+  @media (--xxl) {
+    --activity-columns: 5;
+  }
 }
 
 .community-activity.has-bg {
-  max-width: var(--max-width);
-  padding: var(--unit-lg) var(--unit) var(--unit-md);
-  border-radius: var(--border-radius-lg);
+  padding-block: var(--unit-lg) var(--unit-md);
   background-color: var(--block-background-color);
-
-  & .community-activity__inner {
-    max-width: var(--measure);
-    margin: 0 auto;
-  }
 }
 
 .community-activity.bg-dark {
   --block-heading-color: var(--color-white);
-  color: var(--color-white);
+  --activity-text-color: var(--color-white);
+}
 
-  & .community-activity__day-title {
-    color: var(--color-white);
-
-    &:focus-visible {
-      outline-color: var(--color-white);
-    }
-  }
-
-  & .community-activity__empty {
-    color: var(--color-white);
-  }
+/* The backoffice preview is narrow and has no breakout room. */
+.community-activity.is-preview {
+  width: auto;
+  margin-left: 0;
 }
 
 .community-activity__intro {
+  max-width: var(--max-width);
+  margin: 0 auto var(--unit-md);
   text-align: center;
-  margin-bottom: var(--unit-md);
-}
-
-.community-activity__days[aria-busy="true"] {
-  opacity: 0.6;
 }
 
 .community-activity__empty {
-  padding-block: var(--unit);
-  color: var(--color-dark);
-  text-align: center;
-
-  & p {
-    margin: 0 0 var(--unit-xs);
-  }
-}
-
-.community-activity__day + .community-activity__day {
-  margin-top: var(--unit-md);
-}
-
-.community-activity__day-title {
-  margin: 0 0 var(--unit-sm);
-  font-size: var(--font-size-h4);
-  color: var(--color-blue);
-
-  &:focus {
-    outline: none;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--color-blue);
-    outline-offset: 2px;
-  }
-}
-
-.community-activity__list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--unit-sm);
   margin: 0;
+  padding-block: var(--unit);
+  text-align: center;
+}
+
+.community-activity__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--activity-columns), minmax(0, 1fr));
+  gap: 1.25rem;
+  max-width: 120rem;
+  margin: 0 auto;
   padding: 0;
   list-style: none;
 }
 
-.community-activity__entry {
+.community-activity__slot {
   display: flex;
-  align-items: flex-start;
-  gap: var(--unit-sm);
-  padding: var(--unit-sm) var(--unit);
+  min-width: 0;
+  height: var(--activity-card-height);
+
+  /* Only as many slots as fill the rows; the rest wait to be swapped in. */
+  &:nth-child(n + 4) {
+    display: none;
+  }
+
+  @media (--sm) {
+    &:nth-child(n + 4) {
+      display: flex;
+    }
+
+    &:nth-child(n + 5) {
+      display: none;
+    }
+  }
+
+  @media (--md) {
+    &:nth-child(n + 5) {
+      display: flex;
+    }
+
+    &:nth-child(n + 7) {
+      display: none;
+    }
+  }
+
+  @media (--lg) {
+    &:nth-child(n + 7) {
+      display: flex;
+    }
+
+    &:nth-child(n + 9) {
+      display: none;
+    }
+  }
+
+  @media (--xxl) {
+    &:nth-child(n + 9) {
+      display: flex;
+    }
+  }
+}
+
+.community-activity__card {
+  --activity-tone: var(--color-light);
+  --activity-glyph: var(--color-blue);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
   border-radius: var(--radius-card);
   background: var(--color-white);
+  color: var(--color-dark);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  transition: box-shadow 200ms ease;
+
+  &:hover {
+    box-shadow: 0 8px 20px rgb(0 0 0 / 0.12);
+  }
+
+  /* A card that just arrived glows pink for a moment, then settles. */
+  &.is-arriving {
+    animation: community-activity-arrive 2.4s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &.is-arriving {
+      animation: none;
+    }
+  }
+}
+
+@keyframes community-activity-arrive {
+  0%,
+  20% {
+    box-shadow: 0 0 0 3px var(--color-pink), 0 8px 24px rgb(245 193 188 / 0.6);
+  }
+
+  100% {
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+  }
+}
+
+/* The colour of a card's top when it has no picture, one per section (CommunityActivityWall.ToneOf). */
+.community-activity__card--pink {
+  --activity-tone: var(--color-identity-pink);
+}
+
+.community-activity__card--orange {
+  --activity-tone: var(--color-identity-orange);
+  --activity-glyph: var(--color-identity-dark);
+}
+
+.community-activity__card--yellow {
+  --activity-tone: var(--color-identity-yellow);
+  --activity-glyph: var(--color-identity-dark);
+}
+
+.community-activity__card--blue {
+  --activity-tone: var(--color-identity-blue);
+  --activity-glyph: var(--color-white);
+}
+
+.community-activity__card--lilac {
+  --activity-tone: var(--color-identity-red);
+}
+
+.community-activity__card--purple {
+  --activity-tone: var(--color-identity-purple);
+  --activity-glyph: var(--color-identity-dark);
+}
+
+.community-activity__card--smoke {
+  --activity-tone: #dfe2f1;
+}
+
+.community-activity__media {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  height: var(--activity-media-height);
+  overflow: hidden;
+  background-color: var(--activity-tone);
+  background-image: radial-gradient(circle at 85% 15%, rgb(255 255 255 / 0.35), transparent 45%),
+    radial-gradient(circle at 10% 110%, rgb(0 0 0 / 0.08), transparent 40%);
+}
+
+/* The picture is shown whole (a square logo stays a logo, a share image keeps its text) on top of a blurred, slightly
+   enlarged copy of itself, so a picture of any shape fills the top without being cut off. */
+.community-activity__backdrop,
+.community-activity__picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.community-activity__backdrop {
+  object-fit: cover;
+  filter: blur(18px) saturate(1.15);
+  transform: scale(1.25);
+  opacity: 0.85;
+}
+
+.community-activity__picture {
+  object-fit: contain;
+  transition: transform 400ms ease;
+
+  .community-activity__card:hover & {
+    transform: scale(1.04);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.community-activity__glyph {
+  display: grid;
+  font-size: 3.25rem;
+  color: var(--activity-glyph);
+  opacity: 0.9;
+
+  & svg {
+    stroke-width: 1.5;
+  }
+}
+
+/* The person's avatar overlaps the media and the text, like the blog cards. */
+/* The link around the avatar goes to the person's profile, like their name. */
+.community-activity__avatar-link {
+  position: absolute;
+  top: calc(var(--activity-media-height) - 22px);
+  right: 1.25rem;
+  z-index: 1;
+  display: block;
+  border-radius: 50%;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+
+  #main-content .community-activity__card &:not(.btn) {
+    background: none;
+  }
+
+  &:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 3px var(--color-pink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &:hover {
+      transform: none;
+    }
+  }
 }
 
 .community-activity__avatar {
-  flex-shrink: 0;
-  width: 48px;
-  height: 48px;
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--color-white);
   border-radius: 50%;
   object-fit: cover;
-  background: var(--color-page-surface);
+  background: var(--color-white);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
 }
 
 .community-activity__body {
+  display: flex;
   flex: 1 1 auto;
-  min-width: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 0;
+  padding: 1rem 1.25rem 1.1rem;
   overflow-wrap: anywhere;
+
+  & p {
+    margin: 0;
+  }
+}
+
+/* The body's lines keep their own height rather than being squeezed into each other. */
+.community-activity__summary,
+.community-activity__title,
+.community-activity__extra {
+  flex-shrink: 0;
 }
 
 .community-activity__summary {
-  margin: 0;
-  color: var(--color-dark);
+  /* Clear of the avatar. */
+  padding-right: 2.75rem;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--color-light-blue);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Ten underlined titles make a busy wall: the global pink highlight only grows in on hover here. */
+#main-content .community-activity__card a:not(.btn) {
+  background-size: 100% 0;
+
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 100%;
+  }
 }
 
 .community-activity__person {
@@ -117,54 +342,92 @@
   color: var(--color-blue);
 }
 
-.community-activity__items {
-  margin: var(--unit-xxs) 0 0;
-  padding-left: 1.25rem;
-}
+.community-activity__title {
+  font-size: 18px;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.3;
+  color: var(--color-blue);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 
-.community-activity__item {
-  margin: var(--unit-xxs) 0 0;
+  /* With "and N more" below, two lines, so the card's fixed height always fits the lot. */
+  &:has(+ .community-activity__extra) {
+    -webkit-line-clamp: 2;
+  }
 
   & a {
-    color: var(--color-blue);
+    color: inherit;
   }
 }
 
-.community-activity__meta {
-  color: var(--color-dark-grey);
+.community-activity__extra {
   font-size: var(--font-size-sm);
+  color: var(--color-dark-grey);
 }
 
-.community-activity__picture {
-  display: none;
-  flex-shrink: 0;
-  width: 96px;
-  height: 64px;
-  border-radius: var(--border-radius);
-  object-fit: cover;
+.community-activity__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: auto !important;
+  font-size: var(--font-size-sm);
+  color: var(--color-dark-grey);
+  white-space: nowrap;
+}
 
-  @media (--sm) {
-    display: block;
+.community-activity__kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  & svg {
+    flex-shrink: 0;
   }
 }
 
-.community-activity__icon {
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  background: var(--color-light);
-  color: var(--color-identity-blue);
-}
-
-.community-activity__more {
+.community-activity__controls {
   display: flex;
-  justify-content: center;
-  margin-top: var(--unit-md);
+  justify-content: flex-end;
+  max-width: 120rem;
+  margin: var(--unit) auto 0;
 
-  &:empty {
+  &:not(:has(button:not([hidden]))) {
     display: none;
   }
+}
+
+.community-activity__toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--activity-text-color);
+  cursor: pointer;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 2px;
+  }
+}
+
+.community-activity__icon-play,
+.community-activity__toggle.is-paused .community-activity__icon-pause {
+  display: none;
+}
+
+.community-activity__toggle.is-paused .community-activity__icon-play {
+  display: block;
 }

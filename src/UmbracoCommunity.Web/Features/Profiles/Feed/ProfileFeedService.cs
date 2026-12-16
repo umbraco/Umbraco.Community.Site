@@ -9,7 +9,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 /// <list type="bullet">
 /// <item>the person's profile is one <see cref="VisibleProfilesService"/> lists on the tenant (so the tenant shows
 /// profiles, the profile is shown and the member area is open to them) and they haven't left the directory
-/// (<see cref="VisibleProfile.IsListedInDirectory"/>), and</item>
+/// (<see cref="VisibleProfile.IsListedInDirectory"/>), and they don't work at Umbraco HQ
+/// (<see cref="VisibleProfile.IsTeammate"/>, as <see cref="ProfileFeedJob"/> last read it from the content platform), and</item>
 /// <item>the item passes <see cref="ProfileFeed.IsShown"/> with their current choices.</item>
 /// </list>
 /// Items dated in the future (an event still to come) wait until their day. Pages always end with a whole day, so an
@@ -30,16 +31,18 @@ public sealed class ProfileFeedService(
 
     /// <summary>
     /// About <paramref name="pageSize"/> entries of <paramref name="tenant"/>'s feed, newest first, before the day
-    /// <paramref name="before"/> (UTC) when given.
+    /// <paramref name="before"/> (UTC) when given, only of the sections in <paramref name="onlySections"/> when it has any
+    /// (all but blog posts for a block on a page that already lists them, say).
     /// </summary>
     public async Task<ProfileFeedPage> GetPageAsync(
         ProfileTenant tenant,
         DateOnly? before,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyCollection<string>? onlySections = null)
     {
         var people = (await visibleProfiles.ListAsync(tenant, cancellationToken: cancellationToken))
-            .Where(p => p.IsListedInDirectory)
+            .Where(p => p.IsListedInDirectory && !p.IsTeammate)
             .ToDictionary(p => p.MemberKey);
         if (people.Count == 0)
         {
@@ -61,7 +64,7 @@ public sealed class ProfileFeedService(
 
         while (read < MaxRowsPerPage)
         {
-            var rows = await store.ListAsync(nowUtc, beforeUtc, after, BatchSize, cancellationToken);
+            var rows = await store.ListAsync(nowUtc, beforeUtc, after, BatchSize, cancellationToken, onlySections);
             if (rows.Count == 0)
             {
                 break;

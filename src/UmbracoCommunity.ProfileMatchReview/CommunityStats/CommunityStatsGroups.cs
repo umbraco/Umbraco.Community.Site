@@ -1,3 +1,4 @@
+using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Mvp.Models;
 using UmbracoCommunity.Web.Features.Profiles;
 
@@ -10,10 +11,9 @@ public static class CommunityStatsGroups
 {
     /// <summary>
     /// The member group editors tick on a member's Groups tab to count them as HQ when the content platform doesn't know
-    /// them as a teammate. Created by Umbraco Deploy from
-    /// <c>umbraco/Deploy/Revision/member-group__91af427ed5cc47c8a47c965d752e33d6.uda</c>, like Early access.
+    /// them as a teammate (<see cref="HqMemberGroup"/>, which the Community activity block uses too).
     /// </summary>
-    public const string HqMemberGroupName = "Umbraco HQ";
+    public const string HqMemberGroupName = HqMemberGroup.Name;
 
     /// <summary>
     /// The member's place on the MVP list in the site, matched on GitHub handle (case-insensitive) by the same rule as the

@@ -59,14 +59,15 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
     /// Up to <paramref name="take"/> feed items (<see cref="ProfileFeedItem.InFeed"/>), newest first (by date, then by row), dated no later than <paramref name="nowUtc"/>
     /// and before <paramref name="beforeUtc"/> when given, of members whose profile is finished and shown (the database part
     /// of <see cref="VisibleProfilesService"/>; the caller still checks the rest). <paramref name="after"/> continues after
-    /// the last item of the previous call.
+    /// the last item of the previous call. Only sections in <paramref name="onlySections"/>, when it has any.
     /// </summary>
     public async Task<IReadOnlyList<ProfileFeedRow>> ListAsync(
         DateTime nowUtc,
         DateTime? beforeUtc,
         ProfileFeedRow? after,
         int take,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlyCollection<string>? onlySections = null)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
         var shownMembers = context.MemberProfiles
@@ -82,6 +83,12 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
             query = query.Where(f => f.DateUtc < before);
         }
 
+        if (onlySections is { Count: > 0 })
+        {
+            var only = onlySections.ToList();
+            query = query.Where(f => only.Contains(f.Group));
+        }
+
         if (after != null)
         {
             var date = after.Item.DateUtc;
@@ -95,6 +102,16 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
             .Take(take)
             .ToListAsync(ct);
         return [.. rows.Select(r => new ProfileFeedRow(r.Id, ToItem(r)))];
+    }
+
+    /// <summary>
+    /// The sections the feed has items in (<see cref="ProfileFeedItem.InFeed"/>), for editors to pick from
+    /// (<see cref="CommunityActivitySectionsDataSource"/>). Synchronous, as Contentment asks for its items that way.
+    /// </summary>
+    public IReadOnlyList<string> ListSections()
+    {
+        using var context = contextFactory.CreateDbContext();
+        return context.ProfileFeedItems.AsNoTracking().Where(f => f.InFeed).Select(f => f.Group).Distinct().ToList();
     }
 
     /// <summary>
@@ -202,7 +219,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
     }
 
     private static ProfileFeedItem ToItem(ProfileFeedItemEntity r) =>
-        new(r.MemberKey, r.ActivityId, r.Group, r.IconKey, r.Title, r.Url, r.Meta, r.ImageUrl, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc), r.InFeed);
+        new(r.MemberKey, r.ActivityId, r.Group, r.IconKey, r.Title, r.Url, r.Meta, r.ImageUrl, DateTime.SpecifyKind(r.DateUtc, DateTimeKind.Utc), r.InFeed, r.PreviewSourceUrl);
 
     private static bool Same(ProfileFeedItem item, ProfileFeedItemEntity row) =>
         row.Group == item.Group
@@ -212,7 +229,8 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         && row.Meta == item.Meta
         && row.ImageUrl == item.ImageUrl
         && row.DateUtc == item.DateUtc
-        && row.InFeed == item.InFeed;
+        && row.InFeed == item.InFeed
+        && row.PreviewSourceUrl == item.PreviewSourceUrl;
 
     private static void Copy(ProfileFeedItem item, ProfileFeedItemEntity row)
     {
@@ -224,6 +242,7 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         row.ImageUrl = item.ImageUrl;
         row.DateUtc = item.DateUtc;
         row.InFeed = item.InFeed;
+        row.PreviewSourceUrl = item.PreviewSourceUrl;
     }
 }
 

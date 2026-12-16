@@ -40,6 +40,12 @@ public class ProfileFeedItemEntity
     /// <summary>A picture the member attached themselves, already served from this site. Null for the rest.</summary>
     public string? ImageUrl { get; set; }
 
+    /// <summary>
+    /// A picture the activity itself comes with (a video's thumbnail), at its address on its own site. Never shown as is:
+    /// only our stored copy (<c>ProfileTimelineImageStore</c>) is, once there is one.
+    /// </summary>
+    public string? PreviewSourceUrl { get; set; }
+
     /// <summary>When it happened (UTC), as on the timeline.</summary>
     public DateTime DateUtc { get; set; }
 

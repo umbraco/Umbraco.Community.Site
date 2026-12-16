@@ -4,41 +4,39 @@
 @using UmbracoCommunity.Web.Features.Profiles.Feed
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<BlockGridItem<CommunityActivityBlock, SettingsCommunityActivityBlock>>
 @inject ProfileFeedService FeedService
+@inject CommunityActivityPictureService PictureService
 @inject IPublishedUrlProvider PublishedUrlProvider
 @inject TimeProvider TimeProvider
 @*
-    The community activity feed (see ProfileFeedService): what people in the community did lately, grouped per person,
-    section and day. "Load more" is a plain link (?activity-before=, a prefixed key so other blocks' paging on the page
-    is kept), so the block works without JavaScript; <dc-community-activity> appends the next pages in place through
-    CommunityActivityApiController.
+    The community activity wall (see ProfileFeedService and CommunityActivityWall): a full-width grid of cards, two rows
+    on screens from --sm, one per person, section and day. The newest cards are rendered in place; the rest wait in a
+    <template>, and <dc-community-activity> swaps one card for a waiting one every few seconds, at a random place. Without
+    JavaScript, and in the backoffice preview, the newest cards just stay.
 *@
 @{
     var page = Umbraco.AssignedContentItem;
     var tenant = ProfileTenant.From(page.Root() ?? page, PublishedUrlProvider);
+    var isPreview = Context.Request.IsBlockPreviewRequest();
 
-    var anchor = CommunityActivityLinks.SafeAnchor(Model.Settings?.BlockId, Model.Content.IdHash);
-    // The backoffice preview shows the first page only.
-    var showLoadMore = (Model.Settings?.ShowLoadMore ?? true) && !Context.Request.IsBlockPreviewRequest();
-    var pageSize = ProfileFeed.PageSizeFor(Model.Content.NumberOfEntries);
-    var hasTitle = !string.IsNullOrEmpty(Model.Content.Title);
-    var before = showLoadMore ? ProfileFeed.ParseBefore(Context.Request.Query[ProfileFeed.BeforeQueryKey].FirstOrDefault()) : null;
+    var anchor = CommunityActivityWall.SafeAnchor(Model.Settings?.BlockId, Model.Content.IdHash);
+    var gridId = Model.Content.IdHash + "-cards";
 
+    var includedSections = Model.Content.IncludedSections?.ToList() ?? [];
     var feed = tenant.ListsProfiles
-        ? await FeedService.GetPageAsync(tenant, before, pageSize)
+        ? await FeedService.GetPageAsync(tenant, null, CommunityActivityWall.MaxCards, onlySections: includedSections)
         : ProfileFeedPage.Empty;
-    var view = CommunityActivityFeedView.Create(
-        feed,
-        tenant.ListsProfiles,
-        before,
-        DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime),
-        anchor,
-        hasTitle ? 3 : 2,
-        showLoadMore,
-        page.Key,
-        Context.Request.Path.Value ?? "/",
-        Context.Request.QueryString,
-        pageSize);
+    var (shown, waiting) = CommunityActivityWall.Split(
+        CommunityActivityWall.Pool(feed.Entries, CommunityActivityWall.MaxCards),
+        CommunityActivityWall.VisibleFor(Model.Content.NumberOfEntries));
+    if (isPreview)
+    {
+        waiting = [];
+    }
 
+    var pictures = await PictureService.GetAsync([.. shown, .. waiting]);
+
+    var today = DateOnly.FromDateTime(TimeProvider.GetUtcNow().UtcDateTime);
+    var hasTitle = !string.IsNullOrEmpty(Model.Content.Title);
     var hasBg = Model.Settings.HasBg();
     var bgIsDark = hasBg && Model.Settings.IsDark();
 }
@@ -52,28 +50,63 @@
     </style>
 }
 
-<section class="community-activity @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)" id="@anchor">
-    <div class="community-activity__inner">
-        @if (hasTitle || !Model.Content.Subtitle.IsEmptyHtmlString())
-        {
-            <div class="community-activity__intro">
-                @if (hasTitle)
-                {
-                    <h2 class="block-title">@Model.Content.Title</h2>
-                }
-                @if (!Model.Content.Subtitle.IsEmptyHtmlString())
-                {
-                    <div class="block-subtitle">
-                        @Html.Raw(Model.Content.Subtitle?.ToHtmlString())
-                    </div>
-                }
-            </div>
-        }
+<section class="community-activity @(hasBg ? "has-bg" : null) @(bgIsDark ? "bg-dark" : null) @(isPreview ? "is-preview" : null)" id="@anchor" aria-labelledby="@(hasTitle ? anchor + "-title" : null)">
+    @if (hasTitle || !Model.Content.Subtitle.IsEmptyHtmlString())
+    {
+        <div class="community-activity__intro">
+            @if (hasTitle)
+            {
+                <h2 class="block-title" id="@(anchor)-title">@Model.Content.Title</h2>
+            }
+            @if (!Model.Content.Subtitle.IsEmptyHtmlString())
+            {
+                <div class="block-subtitle">
+                    @Html.Raw(Model.Content.Subtitle?.ToHtmlString())
+                </div>
+            }
+        </div>
+    }
 
+    @if (shown.Count == 0)
+    {
+        <p class="community-activity__empty">
+            @(tenant.ListsProfiles ? "Nothing new yet. Check back soon." : "There's no community activity to show yet.")
+        </p>
+    }
+    else
+    {
         <dc-community-activity>
-            <p class="sr-only" role="status" data-activity-status></p>
+            <ul class="community-activity__grid" id="@gridId" data-activity-grid>
+                @foreach (var entry in shown)
+                {
+                    <li class="community-activity__slot" data-activity-slot>
+                        @await Html.PartialAsync("~/Views/Partials/Profiles/_ActivityCard.cshtml", (entry, today, pictures.GetValueOrDefault(entry.Key)))
+                    </li>
+                }
+            </ul>
 
-            @await Html.PartialAsync(UmbracoCommunity.Web.Controllers.Api.CommunityActivityApiController.PartialViewPath, view)
+            @if (waiting.Count > 0)
+            {
+                <template data-activity-pool>
+                    @foreach (var entry in waiting)
+                    {
+                        @await Html.PartialAsync("~/Views/Partials/Profiles/_ActivityCard.cshtml", (entry, today, pictures.GetValueOrDefault(entry.Key)))
+                    }
+                </template>
+            }
+
+            @* Shown by the element only while it has cards to swap in (WCAG 2.2.2: moving content can be paused). *@
+            <div class="community-activity__controls">
+                <button type="button" class="community-activity__toggle" data-activity-toggle aria-controls="@gridId" aria-label="Pause the activity" hidden>
+                    <svg class="community-activity__icon-pause" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <rect x="6" y="4" width="4" height="16" rx="1" />
+                        <rect x="14" y="4" width="4" height="16" rx="1" />
+                    </svg>
+                    <svg class="community-activity__icon-play" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M7 4.5v15a1 1 0 0 0 1.52.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5Z" />
+                    </svg>
+                </button>
+            </div>
         </dc-community-activity>
-    </div>
+    }
 </section>

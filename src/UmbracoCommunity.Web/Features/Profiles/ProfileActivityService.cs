@@ -83,6 +83,7 @@ public sealed class ProfileActivityService
                 EventTalks = activity.EventTalks,
                 UProfiles = activity.UProfiles,
                 PartialGroups = activity.PartialGroups,
+                IsTeammate = activity.IsTeammate,
             };
             enriched = WithoutRejectedSources(enriched, await GetRejectedSourcesAsync(profile.Handle, cancellationToken));
         }
@@ -685,6 +686,7 @@ public sealed class ProfileActivityService
             EventsAttended = EventAttendanceItems(items(EventsGroup)),
             EventTalks = EventTalkItems(items(TalksGroup)),
             UProfiles = UProfileItems(platformProfile.UProfiles),
+            IsTeammate = platformProfile.IsTeammate,
         };
 
     /// <summary>
@@ -915,6 +917,9 @@ public sealed class ProfileActivityService
         public IReadOnlyList<ProfileEventTalk> EventTalks { get; init; } = [];
 
         public IReadOnlyList<ProfileUProfile> UProfiles { get; init; } = [];
+
+        /// <summary>See <see cref="CommunityProfile.IsTeammate"/>.</summary>
+        public bool IsTeammate { get; init; }
 
         /// <summary>See <see cref="CommunityProfile.PartialGroups"/>.</summary>
         public IReadOnlySet<string> PartialGroups { get; init; } = new HashSet<string>();
