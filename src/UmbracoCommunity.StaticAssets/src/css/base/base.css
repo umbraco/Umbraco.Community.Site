@@ -38,6 +38,10 @@ body.scroll-disabled {
   overflow: hidden;
 }
 
+main:has(dc-sessionize-program) {
+  overflow-x: clip;
+}
+
 main {
   overflow-x: hidden;
   padding: 0 var(--unit);

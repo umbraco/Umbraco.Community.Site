@@ -78,6 +78,13 @@ public class CommunityProfilePageViewModel(IPublishedContent currentPage) : Page
     /// <summary>The activity graph, unless the member switched it off, when there was activity in the last 12 months.</summary>
     public ProfileActivityGraph? ActivityGraph { get; init; }
 
+    /// <summary>
+    /// True when the enriched sections are shown and no activity at all was found for the member (before their own
+    /// choices of what to hide), so the page says so instead of leaving the space empty. The owner also gets links to
+    /// add their links and activity on the account page. False while the timeline is still being built.
+    /// </summary>
+    public bool HasNoActivity { get; init; }
+
     /// <summary>Set while the timeline is still being built; the page then shows a progress bar and refreshes itself instead of the graph and timeline.</summary>
     public ProfileJudgingProgress? JudgingProgress { get; init; }
 }

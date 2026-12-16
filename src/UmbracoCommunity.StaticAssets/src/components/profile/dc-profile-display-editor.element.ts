@@ -832,16 +832,42 @@ export class ProfileDisplayEditorElement extends LitElement {
     );
   }
 
+  /**
+   * The member has no activity at all yet: we find it by their GitHub account, and found none. Links to the account
+   * page's Feeds & links and Add activity panels (in-page hashes, which <dc-account-nav> opens).
+   */
+  #renderNoActivity(): TemplateResult {
+    return html`
+      <div class="profile-no-activity" data-no-activity>
+        <h3 class="profile-no-activity__title">We haven't found any activity for you yet</h3>
+        <p class="profile-no-activity__text">
+          We look for your community activity through your GitHub account, and haven't found any so far. Add your blog,
+          YouTube channel, forum profile or social accounts under Feeds &amp; links, and we'll use them to look for your
+          activity. You can also add something you've done yourself.
+        </p>
+        <p class="profile-no-activity__actions">
+          <a class="btn" href="#feeds">Add your links</a>
+          <a class="btn is-transparent" href="#add-activity">Add activity</a>
+        </p>
+      </div>
+    `;
+  }
+
   render(): TemplateResult {
     if (this._loading) {
       return html`<p role="status">Loading your activity…</p>`;
     }
 
+    // With nothing found at all there's nothing to hide, pin or highlight: say so and point to what the member can do.
+    const hasActivity = this._sections.some((s) => s.items.length > 0);
+
     return html`
       <div class="dc-profile-display-editor" aria-busy=${this._saving ? "true" : "false"}>
-        ${this._sections.length > 0
+        ${hasActivity
           ? html`${this.#renderPins()} ${this.#renderSettings()} ${this.#renderTimeline()}`
-          : nothing}
+          : this._errorMessage
+            ? nothing
+            : this.#renderNoActivity()}
         <p class="dc-profile-display-editor__status" role="status" aria-live="polite">${this._statusMessage}</p>
         ${this._errorMessage
           ? html`<p class="dc-profile-display-editor__error" role="alert">${this._errorMessage}</p>`

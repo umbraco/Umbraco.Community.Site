@@ -2,7 +2,7 @@ import { render } from "lit";
 import { customElement } from "lit/decorators.js";
 import { SeasonCardLimitError, SeasonCardService, type SeasonCard, type SeasonCardCreated } from "../../services/season-card.service.js";
 import { copyToClipboard } from "../../util/clipboard.js";
-import { iconCheck } from "../../svg/lucide-icons.js";
+import { iconArrowRight, iconCheck } from "../../svg/lucide-icons.js";
 
 const elementName = "dc-season-card";
 
@@ -12,9 +12,13 @@ const FAILED_MESSAGE = "We couldn't draw your card just now. Please try again la
 const COPIED_TITLE = "Link copied";
 const COPIED_HINT = "Paste it wherever you'd like to share your card.";
 const COPY_FAILED_MESSAGE = "Couldn't copy the link. Please try again.";
+const OPEN_PAGE_LABEL = "Open my Wrapped page";
 
-/** How long a card shows its back after its link was copied (like the persona picker's "Copied" state). */
-export const COPIED_RESET_MS = 2800;
+/**
+ * How long a card shows its back after its link was copied. Long enough to reach the back's "Open my Wrapped page"
+ * link; the time doesn't run while the pointer is over the card or focus is in it.
+ */
+export const COPIED_RESET_MS = 5000;
 
 /** The announcement once a card is made, saying how many the member can still make. */
 export function readyMessage(cardsLeft: number): string {
@@ -45,8 +49,9 @@ export function allMadeMessage(maxCards: number): string {
  *   gives way to the note;
  * - shares a card's own link with the Web Share API when the browser has it (the share sheet is the feedback),
  *   otherwise copies it: the card then turns over to a back saying the link was copied (a crossfade with reduced
- *   motion) and turns back after `COPIED_RESET_MS` or when the back is clicked; a failed copy shows a message under
- *   the Share button. Both are announced through the status line, which then stays visually hidden.
+ *   motion) and turns back after `COPIED_RESET_MS` (paused while hovered or focused), when the back is clicked or on
+ *   Escape. The back also links to the card's share page ("Open my Wrapped page", #436), so the member can go
+ *   straight there instead of pasting the link. A failed copy shows a message under the Share button. Both are announced through the status line, which then stays visually hidden.
  * One request at a time; while one runs the element is `aria-busy` and the make button `aria-disabled`. When a card
  * can't be made the cards stay as they were and the server's message is announced.
  *
@@ -59,6 +64,9 @@ export class SeasonCardElement extends HTMLElement {
 
   readonly #onClick = (event: MouseEvent) => {
     const target = event.target as Element | null;
+    // The back's link to the share page just navigates; it mustn't also turn the card back.
+    if (target?.closest("[data-season-card-open]")) return;
+
     if (target?.closest("[data-season-card-create]")) {
       event.preventDefault();
       void this.create();
@@ -79,14 +87,46 @@ export class SeasonCardElement extends HTMLElement {
     }
   };
 
+  // While the pointer is over a turned card or focus is in it, it stays turned (its link must stay reachable).
+  readonly #onPointerOver = (event: PointerEvent) => this.#hold(event.target, true);
+  readonly #onPointerOut = (event: PointerEvent) => {
+    const flip = (event.target as Element | null)?.closest<HTMLElement>("[data-season-card-flip]");
+    if (flip && !flip.contains(event.relatedTarget as Node | null)) this.#hold(flip, false);
+  };
+  readonly #onFocusIn = (event: FocusEvent) => this.#hold(event.target, true);
+  readonly #onFocusOut = (event: FocusEvent) => {
+    const flip = (event.target as Element | null)?.closest<HTMLElement>("[data-season-card-flip]");
+    if (flip && !flip.contains(event.relatedTarget as Node | null)) this.#hold(flip, false);
+  };
+  readonly #onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape") return;
+    const flip = (event.target as Element | null)?.closest<HTMLElement>("[data-season-card-flip]");
+    if (flip?.classList.contains("is-flipped")) {
+      event.preventDefault();
+      this.#flipBack(flip);
+    }
+  };
+
   readonly #flipTimers = new Map<HTMLElement, number>();
+  readonly #held = new Set<HTMLElement>();
 
   connectedCallback() {
     this.addEventListener("click", this.#onClick);
+    this.addEventListener("pointerover", this.#onPointerOver);
+    this.addEventListener("pointerout", this.#onPointerOut);
+    this.addEventListener("focusin", this.#onFocusIn);
+    this.addEventListener("focusout", this.#onFocusOut);
+    this.addEventListener("keydown", this.#onKeyDown);
   }
 
   disconnectedCallback() {
     this.removeEventListener("click", this.#onClick);
+    this.removeEventListener("pointerover", this.#onPointerOver);
+    this.removeEventListener("pointerout", this.#onPointerOut);
+    this.removeEventListener("focusin", this.#onFocusIn);
+    this.removeEventListener("focusout", this.#onFocusOut);
+    this.removeEventListener("keydown", this.#onKeyDown);
+    this.#held.clear();
     for (const timer of this.#flipTimers.values()) window.clearTimeout(timer);
     this.#flipTimers.clear();
   }
@@ -142,7 +182,7 @@ export class SeasonCardElement extends HTMLElement {
     item.querySelector("[data-season-card-share-error]")?.remove();
     if (await copyToClipboard(url)) {
       // The card turns round to say so; screen readers hear it once, from the status line.
-      this.#flip(item);
+      this.#flip(item, url);
       this.#setStatus(`${COPIED_TITLE}. ${COPIED_HINT}`, { visible: false });
     } else {
       const error = document.createElement("p");
@@ -196,8 +236,9 @@ export class SeasonCardElement extends HTMLElement {
 
   // Turns the card in the item over to its back (built on first use) and back again after COPIED_RESET_MS. The Share
   // button sits outside the turning part, so focus stays on it; the front is hidden from screen readers while turned
-  // away and the back always is (the status line announces the copy).
-  #flip(item: HTMLElement) {
+  // away. The back's words are hidden from them too (the status line announces the copy), but its link isn't, and it
+  // is inert while the card faces up, so it can't be tabbed to then.
+  #flip(item: HTMLElement, url: string) {
     const figure = item.querySelector<HTMLElement>(".dc-season-card");
     if (!figure) return;
 
@@ -207,7 +248,7 @@ export class SeasonCardElement extends HTMLElement {
       flip.className = "dc-season-card__flip";
       flip.dataset.seasonCardFlip = "";
       figure.replaceWith(flip);
-      flip.append(figure, renderCopiedBack());
+      flip.append(figure, renderCopiedBack(url));
       // Let the browser lay out the new wrapper face up first; otherwise it starts out turned over, with nothing to
       // animate, and the back simply replaces the front on the first Share.
       flip.getBoundingClientRect();
@@ -215,17 +256,38 @@ export class SeasonCardElement extends HTMLElement {
 
     flip.classList.add("is-flipped");
     figure.setAttribute("aria-hidden", "true");
+    const back = flip.querySelector<HTMLElement>("[data-season-card-back]");
+    if (back) back.inert = false;
+    this.#scheduleFlipBack(flip);
+  }
+
+  #scheduleFlipBack(flip: HTMLElement) {
     window.clearTimeout(this.#flipTimers.get(flip));
-    const turned = flip;
-    this.#flipTimers.set(flip, window.setTimeout(() => this.#flipBack(turned), COPIED_RESET_MS));
+    this.#flipTimers.delete(flip);
+    if (!flip.classList.contains("is-flipped") || this.#held.has(flip)) return;
+    this.#flipTimers.set(flip, window.setTimeout(() => this.#flipBack(flip), COPIED_RESET_MS));
+  }
+
+  #hold(target: EventTarget | null, held: boolean) {
+    const flip = target instanceof Element ? target.closest<HTMLElement>("[data-season-card-flip]") : null;
+    if (!flip) return;
+    if (held) this.#held.add(flip);
+    else this.#held.delete(flip);
+    this.#scheduleFlipBack(flip);
   }
 
   #flipBack(flip: HTMLElement | null) {
     if (!flip) return;
     window.clearTimeout(this.#flipTimers.get(flip));
     this.#flipTimers.delete(flip);
+    this.#held.delete(flip);
+    // Focus on the back's link would be lost when the back goes inert: put it on the card's Share button.
+    const hadFocus = flip.contains(document.activeElement);
     flip.classList.remove("is-flipped");
     flip.querySelector(".dc-season-card")?.removeAttribute("aria-hidden");
+    const back = flip.querySelector<HTMLElement>("[data-season-card-back]");
+    if (back) back.inert = true;
+    if (hadFocus) flip.closest("[data-season-card-item]")?.querySelector<HTMLElement>("[data-season-card-share]")?.focus();
   }
 
   // The status line, or (visible: false) only its announcement, when the message shows elsewhere on the page.
@@ -237,24 +299,37 @@ export class SeasonCardElement extends HTMLElement {
   }
 }
 
-/** The back of a card, shown when its link was copied. Hidden from screen readers: the status line announces it. */
-export function renderCopiedBack(): HTMLElement {
+/**
+ * The back of a card, shown when its link was copied, with a link to the card's share page. Its words are hidden from
+ * screen readers (the status line announces the copy); the link isn't. Inert until the card turns over.
+ */
+export function renderCopiedBack(url: string): HTMLElement {
   const back = document.createElement("div");
   back.className = "dc-season-card__back";
   back.dataset.seasonCardBack = "";
-  back.setAttribute("aria-hidden", "true");
+  back.inert = true;
 
   const icon = document.createElement("span");
   icon.className = "dc-season-card__back-icon";
+  icon.setAttribute("aria-hidden", "true");
   render(iconCheck, icon);
   const title = document.createElement("p");
   title.className = "dc-season-card__back-title";
   title.textContent = COPIED_TITLE;
+  title.setAttribute("aria-hidden", "true");
   const hint = document.createElement("p");
   hint.className = "dc-season-card__back-hint";
   hint.textContent = COPIED_HINT;
+  hint.setAttribute("aria-hidden", "true");
 
-  back.append(icon, title, hint);
+  const open = document.createElement("a");
+  open.className = "btn is-white dc-season-card__open";
+  open.href = url;
+  open.dataset.seasonCardOpen = "";
+  render(iconArrowRight, open);
+  open.prepend(OPEN_PAGE_LABEL);
+
+  back.append(icon, title, hint, open);
   return back;
 }
 

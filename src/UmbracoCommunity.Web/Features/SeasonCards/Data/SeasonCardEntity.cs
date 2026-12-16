@@ -9,6 +9,7 @@ namespace UmbracoCommunity.Web.Features.SeasonCards.Data;
 public class SeasonCardEntity
 {
     public const int MaxAnimalNameLength = 60;
+    public const int MaxAnimalKindLength = 40;
     public const int MaxReasonLength = 200;
     public const int MaxShareIdLength = 32;
     public const int MaxStoryLength = 600;
@@ -28,6 +29,12 @@ public class SeasonCardEntity
     public int Number { get; set; }
 
     public string AnimalName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The kind of animal (one of <see cref="SeasonCardAnimalKinds.All"/>), as the model gave it. Null on cards made
+    /// before kinds were stored, or when the model's answer wasn't one of them.
+    /// </summary>
+    public string? AnimalKind { get; set; }
 
     public string Reason { get; set; } = string.Empty;
 

@@ -24,11 +24,17 @@ public static class ProfileFeatured
         {
             var kind = item.Group switch
             {
-                PlatformActivityGroups.Blog => "Blog post",
+                PlatformActivityGroups.Blog => ProfileUProfile.IsActivityId(item.ActivityId) ? "uProfile" : "Blog post",
                 PlatformActivityGroups.Videos => "Video",
                 PlatformActivityGroups.Packages => "Package",
                 PlatformActivityGroups.Forum => "Forum post",
-                PlatformActivityGroups.Meetups => IsCodegarden(item) ? "Codegarden" : "Meet-up",
+                PlatformActivityGroups.Meetups => EventKind(profile, item) switch
+                {
+                    LinklessEvent.Talk => "Talk",
+                    LinklessEvent.Codegarden => "Codegarden",
+                    LinklessEvent.Attended => "Event",
+                    _ => "Meet-up",
+                },
                 PlatformActivityGroups.PullRequests => "Pull request",
                 PlatformActivityGroups.Issues => "Issue",
                 PlatformActivityGroups.Other => item.Source ?? "Activity",
@@ -40,7 +46,16 @@ public static class ProfileFeatured
                 ? profile.Videos.FirstOrDefault(v => v.ActivityId == item.ActivityId)?.ThumbnailUrl
                 : null;
 
-            var iconKey = IsCodegarden(item) ? "codegarden" : ProfileTimeline.IconKey(item.Group);
+            var iconKey = item.Group == PlatformActivityGroups.Meetups
+                ? EventKind(profile, item) switch
+                {
+                    LinklessEvent.Talk => ProfileTimelineEntry.TalkIconKey,
+                    LinklessEvent.Codegarden => ProfileTimelineEntry.CodegardenIconKey,
+                    LinklessEvent.Attended => ProfileTimelineEntry.AttendedIconKey,
+                    _ => ProfileTimeline.IconKey(item.Group),
+                }
+                : item.Group == PlatformActivityGroups.Blog && ProfileUProfile.IsActivityId(item.ActivityId) ? ProfileUProfile.IconKey
+                : ProfileTimeline.IconKey(item.Group);
             highlights.Add(new ProfileFeaturedHighlight(kind, iconKey, item.Title, item.Url)
             {
                 Meta = Join(item.Date is { } date ? Date(date) : null, item.Source),
@@ -94,12 +109,34 @@ public static class ProfileFeatured
         };
     }
 
+    private enum LinklessEvent { None, Talk, Codegarden, Attended }
+
     /// <summary>
-    /// True for a pinned Codegarden attended. It is in the Events section, where it is the only item without a link: a
-    /// meet-up can only be pinned when it has a page (see <see cref="ProfileDisplay.ActivityItems"/>).
+    /// What a pinned Events item is. Only talks at Umbraco's events and events attended have no link (a meet-up can only
+    /// be pinned when it has a page, see <see cref="ProfileDisplay.ActivityItems"/>). A loaded item is looked up in the
+    /// profile; the copy kept with a pin goes by its text: "Spoke at …" for a talk, "Attended Codegarden …" for a Codegarden.
     /// </summary>
-    private static bool IsCodegarden(ProfileFeaturedItem item) =>
-        item.Group == PlatformActivityGroups.Meetups && string.IsNullOrEmpty(item.Url);
+    private static LinklessEvent EventKind(CommunityProfile profile, ProfileFeaturedItem item)
+    {
+        if (item.Group != PlatformActivityGroups.Meetups || !string.IsNullOrEmpty(item.Url))
+        {
+            return LinklessEvent.None;
+        }
+
+        if (profile.EventTalks.Any(t => t.ActivityId == item.ActivityId))
+        {
+            return LinklessEvent.Talk;
+        }
+
+        if (profile.EventsAttended.FirstOrDefault(e => e.ActivityId == item.ActivityId) is { } attended)
+        {
+            return attended.IsCodegarden ? LinklessEvent.Codegarden : LinklessEvent.Attended;
+        }
+
+        return item.Source?.StartsWith("Spoke at ", StringComparison.OrdinalIgnoreCase) == true ? LinklessEvent.Talk
+            : item.Title.StartsWith("Attended Codegarden", StringComparison.OrdinalIgnoreCase) ? LinklessEvent.Codegarden
+            : LinklessEvent.Attended;
+    }
 
     private static string Date(DateTimeOffset value) => value.ToString("d MMM yyyy");
 

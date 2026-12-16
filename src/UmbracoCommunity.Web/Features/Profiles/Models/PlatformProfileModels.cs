@@ -11,7 +11,13 @@ public sealed record PlatformProfile(string Id, IReadOnlyList<int> MvpYears)
 
     /// <summary>True when the platform marks the profile as a teammate (someone who works at Umbraco).</summary>
     public bool IsTeammate { get; init; }
+
+    /// <summary>The uProfile articles on umbraco.com that feature the member, as the platform lists them.</summary>
+    public IReadOnlyList<PlatformUProfile> UProfiles { get; init; } = [];
 }
+
+/// <summary>A uProfile article (Umbraco's community member spotlight) that features the member.</summary>
+public sealed record PlatformUProfile(string Title, string Url, DateTimeOffset PublishedAt);
 
 /// <summary>An account on another platform (e.g. a social network) that the content platform ties to a profile.</summary>
 public sealed record PlatformIdentity(string? Platform, string? Username, string ProfileUrl);

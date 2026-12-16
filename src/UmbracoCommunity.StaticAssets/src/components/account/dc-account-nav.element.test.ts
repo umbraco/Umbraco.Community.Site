@@ -60,6 +60,7 @@ describe("dc-account-nav", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     setHash("");
+    vi.unstubAllGlobals();
   });
 
   it("shows the first panel when the address names none, and marks its link as current", () => {
@@ -152,5 +153,70 @@ describe("dc-account-nav", () => {
     link("feeds").dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
 
     expect(shown()).toEqual(["profile"]);
+  });
+
+  describe("bringing the chosen panel into view", () => {
+    // jsdom has no layout: places the menu and a panel on the screen (tops and bottoms in px from the top of a
+    // 800px-tall screen) and records what the panel is scrolled with.
+    function layout(menu: { top: number; bottom: number }, panel: { top: number }, reduceMotion = false) {
+      vi.stubGlobal("innerHeight", 800);
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduceMotion && query.includes("reduce") }));
+      vi.spyOn(document.querySelector("nav")!, "getBoundingClientRect").mockReturnValue({ ...menu } as DOMRect);
+      const target = document.querySelector<HTMLElement>("#feeds")!;
+      vi.spyOn(target, "getBoundingClientRect").mockReturnValue({ top: panel.top } as DOMRect);
+      const scrollIntoView = vi.fn();
+      target.scrollIntoView = scrollIntoView;
+      return scrollIntoView;
+    }
+
+    beforeEach(() => {
+      vi.spyOn(history, "pushState").mockImplementation(() => {});
+    });
+
+    it("scrolls to a panel that starts low on the screen when the menu sits above it (small screens)", () => {
+      mount();
+      const scrollIntoView = layout({ top: 300, bottom: 600 }, { top: 640 });
+
+      link("feeds").click();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+      expect(document.activeElement).toBe(document.querySelector("#feeds h2"));
+    });
+
+    it("jumps instead of scrolling smoothly when the visitor prefers reduced motion", () => {
+      mount();
+      const scrollIntoView = layout({ top: 300, bottom: 600 }, { top: 640 }, true);
+
+      link("feeds").click();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
+    });
+
+    it("leaves the page where it is when the panel already starts in the top half of the screen", () => {
+      mount();
+      const scrollIntoView = layout({ top: 20, bottom: 220 }, { top: 250 });
+
+      link("feeds").click();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("leaves the page where it is when the menu is beside the panel (--md up), however low the panel starts", () => {
+      mount();
+      const scrollIntoView = layout({ top: 640, bottom: 1000 }, { top: 640 });
+
+      link("feeds").click();
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("scrolls back up to a panel whose top is above the screen", () => {
+      mount();
+      const scrollIntoView = layout({ top: -900, bottom: -700 }, { top: -650 });
+
+      link("feeds").click();
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    });
   });
 });

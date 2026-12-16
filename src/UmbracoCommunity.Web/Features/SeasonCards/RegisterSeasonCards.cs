@@ -30,6 +30,7 @@ public sealed class RegisterSeasonCards : IComposer
         builder.Services.AddScoped<SeasonCardService>();
         builder.Services.AddScoped<SeasonCardTenant>();
         builder.Services.AddScoped<SeasonCardPanelService>();
+        builder.Services.AddScoped<SeasonCardInvitations>();
 
         // After the profile finder: ours only fires for {tenant root}/wrapped/{share id}.
         builder.ContentFinders().Append<SeasonCardContentFinder>();

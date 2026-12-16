@@ -106,6 +106,12 @@ public class MemberProfileEntity
     /// </summary>
     public bool IsListedInDirectory { get; set; } = true;
 
+    /// <summary>
+    /// True when the external content platform marks the member as a teammate (someone who works at Umbraco HQ), as
+    /// <c>ProfileFeedJob</c> last read it. The Community activity block leaves teammates out; nothing else uses it.
+    /// </summary>
+    public bool IsTeammate { get; set; }
+
     /// <summary>The external platform's internal profile id, once it has a real claim endpoint. Null today.</summary>
     public string? PlatformProfileId { get; set; }
 

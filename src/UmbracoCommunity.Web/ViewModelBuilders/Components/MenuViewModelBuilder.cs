@@ -11,6 +11,7 @@ using Umbraco.Extensions;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
 using UmbracoCommunity.Web.Features.Profiles.Data;
+using UmbracoCommunity.Web.Features.SeasonCards;
 using UmbracoCommunity.Web.Models.PublishedModels;
 using UmbracoCommunity.Web.Models.ViewModels.Components;
 using UmbracoCommunity.Web.Models.ViewModels.Components.Navigation;
@@ -24,6 +25,7 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
     private readonly IMemberManager _memberManager;
     private readonly MemberProfileStore _memberProfileStore;
     private readonly ProfileAvatarUrlResolver _avatarUrlResolver;
+    private readonly SeasonCardInvitations _seasonCardInvitations;
     private readonly ILogger<MenuViewModelBuilder> _logger;
 
     public MenuViewModelBuilder(
@@ -34,6 +36,7 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
         IMemberManager memberManager,
         MemberProfileStore memberProfileStore,
         ProfileAvatarUrlResolver avatarUrlResolver,
+        SeasonCardInvitations seasonCardInvitations,
         ILogger<MenuViewModelBuilder> logger)
     {
         _publishedUrlProvider = publishedUrlProvider;
@@ -41,6 +44,7 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
         _memberManager = memberManager;
         _memberProfileStore = memberProfileStore;
         _avatarUrlResolver = avatarUrlResolver;
+        _seasonCardInvitations = seasonCardInvitations;
         _logger = logger;
     }
 
@@ -89,6 +93,24 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
         }
     }
 
+    /// <summary>
+    /// The "Your Umbraco Wrapped" link and its "new" marker (see <see cref="SeasonCardInvitations.ForMenuAsync"/>). Any
+    /// failure leaves the link out, so the header always renders.
+    /// </summary>
+    private async Task PopulateWrappedAsync(MenuViewModel viewModel, IPublishedContent currentPage)
+    {
+        try
+        {
+            var link = await _seasonCardInvitations.ForMenuAsync(currentPage, viewModel.AccountPageUrl, _httpContextAccessor.HttpContext?.RequestAborted ?? default);
+            viewModel.WrappedUrl = link?.Url;
+            viewModel.HasNewWrapped = link?.IsNew ?? false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Could not work out the header's Umbraco Wrapped link; leaving it out.");
+        }
+    }
+
     private async Task<MenuViewModel> CreateViewModelAndPopulateTopLevelNavigation(IPublishedContent currentPage)
     {
         MenuViewModel viewModel = new();
@@ -124,6 +146,8 @@ internal class MenuViewModelBuilder : IAsyncViewModelBuilder<MenuViewModel>
             {
                 viewModel.AccountPageUrl = accountPage.Url(_publishedUrlProvider);
             }
+
+            await PopulateWrappedAsync(viewModel, currentPage);
         }
 
         var navSettings = currentPage.GetNavigationSettings(siteSettings);

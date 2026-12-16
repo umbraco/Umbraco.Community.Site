@@ -9,7 +9,8 @@ const elementName = "dc-account-nav";
  *   inside a panel opens that panel, and a closed `<details>` it names (or that holds what it names) is opened too
  *   (`/account#delete-account`);
  * - choosing a menu link adds a history entry, so back and forward move between panels;
- * - the open panel's link gets `aria-current="page"`, and on a switch focus moves to the panel's heading.
+ * - the open panel's link gets `aria-current="page"`, and on a switch focus moves to the panel's heading and the panel's
+ *   top is scrolled into view when it would otherwise be missed (see `#bringIntoView`).
  *
  * Markup: menu links carry `data-account-nav-link` and `href="#{panel id}"`; panels carry `data-account-panel` and an
  * id, and start with a heading (`tabindex="-1"`).
@@ -91,7 +92,6 @@ export class AccountNavElement extends HTMLElement {
     for (const link of this.#links) {
       if (link.hash === `#${panel.id}`) {
         link.setAttribute("aria-current", "page");
-        this.#scrollLinkIntoRow(link);
       } else {
         link.removeAttribute("aria-current");
       }
@@ -100,24 +100,28 @@ export class AccountNavElement extends HTMLElement {
     if (moveFocus) {
       const heading = panel.querySelector<HTMLElement>("h2, h3, [tabindex='-1']");
       heading?.focus({ preventScroll: true });
-      // Bring the panel's top into view, clear of the site's fixed header and, from --md up, the compact profile bar
-      // (the page's scroll padding plus the panel's scroll margin): on small screens the menu sits above it, and a long
-      // panel may have been scrolled far down.
-      const clearOfHeader =
-        (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) +
-        (parseFloat(getComputedStyle(panel).scrollMarginTop) || 0);
-      if (panel.getBoundingClientRect().top < clearOfHeader) panel.scrollIntoView?.({ block: "start" });
+      this.#bringIntoView(panel);
     }
   }
 
-  /** In the menu's scrolling row on small screens, keeps the open panel's link in view (sideways only, never the page). */
-  #scrollLinkIntoRow(link: HTMLElement) {
-    const row = link.closest<HTMLElement>(".account-page__nav");
-    if (!row || row.scrollWidth <= row.clientWidth) return;
-    const rowRect = row.getBoundingClientRect();
-    const linkRect = link.getBoundingClientRect();
-    if (linkRect.left < rowRect.left) row.scrollLeft -= rowRect.left - linkRect.left;
-    else if (linkRect.right > rowRect.right) row.scrollLeft += linkRect.right - rowRect.right;
+  /**
+   * Scrolls the panel's top into view, clear of the site's fixed header and, from --md up, the compact profile bar (the
+   * page's scroll padding plus the panel's scroll margin), when it is above the screen (a long panel may have been
+   * scrolled far down) or, where the menu sits above the panels (small screens), when it starts in the lower half of
+   * the screen or below it, so a switch made from the menu doesn't go unnoticed. Left alone otherwise, so the page
+   * doesn't jump; smooth unless the visitor prefers reduced motion.
+   */
+  #bringIntoView(panel: HTMLElement) {
+    const top = panel.getBoundingClientRect().top;
+    const clearOfHeader =
+      (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) +
+      (parseFloat(getComputedStyle(panel).scrollMarginTop) || 0);
+    const menu = this.querySelector("nav");
+    const menuAbove = !!menu && menu.getBoundingClientRect().bottom <= top;
+    if (top >= clearOfHeader && !(menuAbove && top > window.innerHeight / 2)) return;
+
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    panel.scrollIntoView?.({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
   }
 }
 

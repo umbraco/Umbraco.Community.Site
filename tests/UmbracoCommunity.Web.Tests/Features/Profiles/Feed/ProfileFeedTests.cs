@@ -35,17 +35,33 @@ public class ProfileFeedTests
             ],
             PullRequests = [new ProfileGitHubItem("Fix a bug", "https://github.com/umbraco/Umbraco-CMS/pull/1", "umbraco/Umbraco-CMS", Day, "pr-1")],
             Issues = [new ProfileGitHubItem("Report a bug", "https://github.com/umbraco/Umbraco-CMS/issues/2", "umbraco/Umbraco-CMS", Day, "issue-1")],
-            Codegarden = [new ProfileCodegarden("Codegarden 2026", "In person", Day, "cg-2026")],
+            EventsAttended = [new ProfileEventAttendance("Codegarden 2026", "In person", Day, "cg-2026") { IsCodegarden = true }],
+            EventTalks = [new ProfileEventTalk("A talk", "Spoke at Codegarden 2026", Day, "talk-1")],
         };
 
         var items = ProfileFeed.ItemsFrom(Ada, profile);
 
-        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pkg-routine", "pr-1", "issue-1", "cg-2026" }, items.Select(i => i.ActivityId), strict: true);
-        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026" }, items.Where(i => i.InFeed).Select(i => i.ActivityId), strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pkg-routine", "pr-1", "issue-1", "cg-2026", "talk-1" }, items.Select(i => i.ActivityId), strict: true);
+        Assert.Equivalent(new[] { "blog-1", "pkg-new", "pr-1", "cg-2026", "talk-1" }, items.Where(i => i.InFeed).Select(i => i.ActivityId), strict: true);
+        Assert.Equal("talk", items.Single(i => i.ActivityId == "talk-1").IconKey);
     }
 
     [Fact]
-    public void Leaves_out_LinkedIn_and_Discord_posts()
+    public void Keeps_the_picture_an_activity_comes_with_apart_from_the_members_own()
+    {
+        var profile = Profile() with
+        {
+            Videos = [new ProfileVideo("A video", "https://youtube.example/watch?v=1", "https://i.ytimg.example/1.jpg", Day, null, "video-1")],
+        };
+
+        var item = Assert.Single(ProfileFeed.ItemsFrom(Ada, profile));
+
+        Assert.Equal("https://i.ytimg.example/1.jpg", item.PreviewSourceUrl);
+        Assert.Null(item.ImageUrl);
+    }
+
+    [Fact]
+    public void Keeps_LinkedIn_posts_and_leaves_out_Discord_messages()
     {
         var profile = Profile() with
         {
@@ -57,16 +73,16 @@ public class ProfileFeedTests
             ],
         };
 
-        Assert.Equal(new[] { "social-bsky" }, ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId));
+        Assert.Equal(new[] { "social-bsky", "social-li" }, ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId));
     }
 
     [Fact]
-    public void Leaves_out_a_shared_post_that_was_also_on_LinkedIn()
+    public void Keeps_a_shared_post_that_was_also_on_LinkedIn_but_not_one_also_on_Discord()
     {
         var merged = new ProfileTimelineEntry(PlatformActivityGroups.Social, "social-1", "Hello", "https://bsky.app/post/1", null, Day, "bluesky, linkedin", null);
 
-        Assert.False(ProfileFeed.IsIncluded(merged));
-        Assert.True(ProfileFeed.IsIncluded(merged with { Meta = "bluesky, mastodon" }));
+        Assert.True(ProfileFeed.IsIncluded(merged));
+        Assert.False(ProfileFeed.IsIncluded(merged with { Meta = "bluesky, discord" }));
     }
 
     [Fact]
@@ -173,6 +189,19 @@ public class ProfileFeedTests
         Assert.Equal("posted 2 times on the forum", forumEntry.Summary);
     }
 
+    [Fact]
+    public void Talks_on_a_day_say_so_and_a_talk_with_another_event_is_taking_part()
+    {
+        var ada = Person(Ada, "Ada");
+        var talk = Item("talk-1", PlatformActivityGroups.Meetups, icon: "talk");
+        var talk2 = Item("talk-2", PlatformActivityGroups.Meetups, Day.UtcDateTime.AddHours(-1), icon: "talk");
+        var meetup = Item("meetup-1", PlatformActivityGroups.Meetups, Day.UtcDateTime.AddHours(-2), icon: "meetup");
+
+        Assert.Equal("gave a talk", ProfileFeed.Group([(ada, talk)]).Single().Summary);
+        Assert.Equal("gave 2 talks", ProfileFeed.Group([(ada, talk), (ada, talk2)]).Single().Summary);
+        Assert.Equal("took part in 2 events", ProfileFeed.Group([(ada, talk), (ada, meetup)]).Single().Summary);
+    }
+
     // Keeping the table in step
 
     [Fact]
@@ -190,15 +219,7 @@ public class ProfileFeedTests
         Assert.Equal(new[] { "pr-gone" }, ProfileFeed.Removed(stored, current).Select(i => i.ActivityId));
     }
 
-    // Query string
-
-    [Theory]
-    [InlineData("2026-12-07", true)]
-    [InlineData("07-12-2026", false)]
-    [InlineData("tomorrow", false)]
-    [InlineData(null, false)]
-    public void Reads_the_load_more_day(string? requested, bool valid) =>
-        Assert.Equal(valid, ProfileFeed.ParseBefore(requested).HasValue);
+    // Day labels
 
     [Fact]
     public void Labels_days_for_people()
@@ -208,5 +229,34 @@ public class ProfileFeedTests
         Assert.Equal("Today", ProfileFeed.DayLabel(today, today));
         Assert.Equal("Yesterday", ProfileFeed.DayLabel(today.AddDays(-1), today));
         Assert.Equal("30-11-2026", ProfileFeed.DayLabel(new DateOnly(2026, 11, 30), today));
+    }
+
+    [Fact]
+    public void A_uProfile_is_its_own_entry_saying_the_member_was_featured()
+    {
+        var ada = Person(Ada, "Ada");
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var entries = ProfileFeed.Group(
+        [
+            (ada, Item(id, PlatformActivityGroups.Blog, icon: "uprofile")),
+            (ada, Item("blog-1", PlatformActivityGroups.Blog, Day.UtcDateTime.AddHours(-1), icon: "blog")),
+        ]);
+
+        Assert.Equal(
+            new[] { ("was featured in uProfile", "uprofile"), ("published a blog post", "blog") },
+            entries.Select(e => (e.Summary, e.IconKey)));
+    }
+
+    [Fact]
+    public void A_uProfile_is_stored_and_in_the_feed()
+    {
+        var id = ProfileUProfile.ActivityIdFor("https://umbraco.com/blog/uprofile-september-2025-ada/");
+        var profile = Profile() with
+        {
+            UProfiles = [new ProfileUProfile("uProfile September 2025 - Ada", "https://umbraco.com/blog/uprofile-september-2025-ada/", Day, id)],
+        };
+
+        var item = Assert.Single(ProfileFeed.ItemsFrom(Ada, profile));
+        Assert.Equal((id, PlatformActivityGroups.Blog, "uprofile", "Featured in uProfile", true), (item.ActivityId, item.Group, item.IconKey, item.Meta, item.InFeed));
     }
 }

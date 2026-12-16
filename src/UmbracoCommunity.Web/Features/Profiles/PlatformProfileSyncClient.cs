@@ -47,6 +47,10 @@ public sealed class PlatformProfileSyncClient : IProfileSyncClient
                 .Where(f => !string.IsNullOrWhiteSpace(f.Url))
                 .Select(f => new PlatformFeed(f.Url!.Trim(), f.Name))
                 .ToList(),
+            UProfiles = (profile.UProfiles ?? [])
+                .Where(u => !string.IsNullOrWhiteSpace(u.Title) && !string.IsNullOrWhiteSpace(u.Url) && u.PublishedAt != null)
+                .Select(u => new PlatformUProfile(u.Title!.Trim(), u.Url!.Trim(), u.PublishedAt!.Value))
+                .ToList(),
         };
     }
 

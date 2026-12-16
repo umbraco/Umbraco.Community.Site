@@ -42,7 +42,7 @@ public static class ProfileHistory
     /// </summary>
     public const int WindowOverlapDays = 7;
 
-    /// <summary>The platform groups whose older items can be fetched: every activity section except social and other, and Codegardens attended.</summary>
+    /// <summary>The platform groups whose older items can be fetched: every activity section except social and other, events attended and talks at Umbraco's events.</summary>
     public static readonly IReadOnlyList<string> FillableGroups =
     [
         PlatformActivityGroups.Blog,
@@ -50,7 +50,8 @@ public static class ProfileHistory
         PlatformActivityGroups.Forum,
         PlatformActivityGroups.Packages,
         PlatformActivityGroups.Meetups,
-        ProfileActivityService.CodegardenGroup,
+        ProfileActivityService.EventsGroup,
+        ProfileActivityService.TalksGroup,
         PlatformActivityGroups.PullRequests,
         PlatformActivityGroups.Issues,
     ];
@@ -62,7 +63,7 @@ public static class ProfileHistory
     /// <summary>
     /// The profile's items together with <paramref name="older"/>'s, in the groups it covers. An item in both is shown once,
     /// as the profile holds it: matched by activity id, by address in the sections that show one item per address (an
-    /// event signed up for and spoken at is one item, shown as the most notable), and by name for Codegardens.
+    /// event signed up for and spoken at is one item, shown as the most notable), and by name for events attended.
     /// </summary>
     public static CommunityProfile Merge(CommunityProfile profile, ProfileHistorySnapshot older)
     {
@@ -83,9 +84,12 @@ public static class ProfileHistory
                 ? Union(profile.Packages, older.Packages, p => Keys(p.ActivityId, p.Url, null), p => p.Date ?? DateTimeOffset.MinValue)
                 : profile.Packages,
             Meetups = Covers(PlatformActivityGroups.Meetups) ? MergeMeetups(profile.Meetups, older.Meetups) : profile.Meetups,
-            Codegarden = Covers(ProfileActivityService.CodegardenGroup)
-                ? Union(profile.Codegarden, older.Codegarden, c => Keys(c.ActivityId, null, c.EventName), c => c.Date)
-                : profile.Codegarden,
+            EventsAttended = Covers(ProfileActivityService.EventsGroup)
+                ? Union(profile.EventsAttended, older.EventsAttended, c => Keys(c.ActivityId, null, c.EventName), c => c.Date)
+                : profile.EventsAttended,
+            EventTalks = Covers(ProfileActivityService.TalksGroup)
+                ? Union(profile.EventTalks, older.EventTalks, t => Keys(t.ActivityId, null, null), t => t.Date)
+                : profile.EventTalks,
             PullRequests = Covers(PlatformActivityGroups.PullRequests)
                 ? Union(profile.PullRequests, older.PullRequests, p => Keys(p.ActivityId, p.Url, null), p => p.Date)
                 : profile.PullRequests,
@@ -164,7 +168,9 @@ public sealed record ProfileHistorySnapshot(IReadOnlySet<string> Groups, DateTim
 
     public IReadOnlyList<ProfileMeetup> Meetups { get; init; } = [];
 
-    public IReadOnlyList<ProfileCodegarden> Codegarden { get; init; } = [];
+    public IReadOnlyList<ProfileEventAttendance> EventsAttended { get; init; } = [];
+
+    public IReadOnlyList<ProfileEventTalk> EventTalks { get; init; } = [];
 
     public IReadOnlyList<ProfileGitHubItem> PullRequests { get; init; } = [];
 
@@ -172,7 +178,7 @@ public sealed record ProfileHistorySnapshot(IReadOnlySet<string> Groups, DateTim
 
     /// <summary>How many items it holds.</summary>
     public int Count =>
-        BlogPosts.Count + Videos.Count + ForumPosts.Count + Packages.Count + Meetups.Count + Codegarden.Count + PullRequests.Count + Issues.Count;
+        BlogPosts.Count + Videos.Count + ForumPosts.Count + Packages.Count + Meetups.Count + EventsAttended.Count + EventTalks.Count + PullRequests.Count + Issues.Count;
 }
 
 /// <summary>A profile's full activity (see <see cref="ProfileHistory"/>), and whether its older part is still being fetched.</summary>

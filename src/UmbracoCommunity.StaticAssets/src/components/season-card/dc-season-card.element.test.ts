@@ -270,13 +270,74 @@ describe("SeasonCardElement", () => {
       expect(back.textContent).toContain("Link copied");
       expect(back.textContent).toContain("Paste it wherever you'd like to share your card.");
       expect(back.querySelector("svg")).not.toBeNull();
-      expect(back.getAttribute("aria-hidden")).toBe("true");
+      expect(back.inert).toBe(false);
+      // The words are announced by the status line instead; the link stays reachable.
+      expect(back.querySelector(".dc-season-card__back-title")?.getAttribute("aria-hidden")).toBe("true");
+      expect(back.querySelector(".dc-season-card__back-hint")?.getAttribute("aria-hidden")).toBe("true");
       expect(flip()!.querySelector(".dc-season-card")?.getAttribute("aria-hidden")).toBe("true");
       expect(document.activeElement).toBe(shareButton());
       // Announced once, without showing the same words again under the button.
       const statusLine = document.querySelector("[data-season-card-status]")!;
       expect(statusLine.textContent).toContain("Link copied");
       expect(statusLine.classList.contains("sr-only")).toBe(true);
+    });
+
+    it("links from the back to the card's share page", async () => {
+      vi.spyOn(clipboard, "copyToClipboard").mockResolvedValue(true);
+      mount(cardMarkup);
+
+      shareButton().click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      const open = flip()!.querySelector<HTMLAnchorElement>("[data-season-card-open]")!;
+      expect(open.getAttribute("href")).toBe(card.shareUrl);
+      expect(open.textContent).toContain("Open my Wrapped page");
+      expect(open.closest("[aria-hidden]")).toBeNull();
+
+      // Following the link doesn't turn the card back.
+      open.addEventListener("click", (event) => event.preventDefault());
+      open.click();
+      expect(flip()?.classList.contains("is-flipped")).toBe(true);
+    });
+
+    it("keeps the back's link out of reach while the card faces up", async () => {
+      vi.spyOn(clipboard, "copyToClipboard").mockResolvedValue(true);
+      mount(cardMarkup);
+
+      shareButton().click();
+      await vi.advanceTimersByTimeAsync(COPIED_RESET_MS + 100);
+
+      expect(flip()?.classList.contains("is-flipped")).toBe(false);
+      expect(flip()!.querySelector<HTMLElement>("[data-season-card-back]")!.inert).toBe(true);
+    });
+
+    it("stays turned while focus is on the back's link, and turns back once it leaves", async () => {
+      vi.spyOn(clipboard, "copyToClipboard").mockResolvedValue(true);
+      mount(cardMarkup);
+
+      shareButton().click();
+      await vi.advanceTimersByTimeAsync(0);
+      flip()!.querySelector<HTMLAnchorElement>("[data-season-card-open]")!.focus();
+      await vi.advanceTimersByTimeAsync(COPIED_RESET_MS * 2);
+      expect(flip()?.classList.contains("is-flipped")).toBe(true);
+
+      shareButton().focus();
+      await vi.advanceTimersByTimeAsync(COPIED_RESET_MS + 100);
+      expect(flip()?.classList.contains("is-flipped")).toBe(false);
+    });
+
+    it("turns back on Escape, moving focus from the back's link to Share", async () => {
+      vi.spyOn(clipboard, "copyToClipboard").mockResolvedValue(true);
+      mount(cardMarkup);
+
+      shareButton().click();
+      await vi.advanceTimersByTimeAsync(0);
+      const open = flip()!.querySelector<HTMLAnchorElement>("[data-season-card-open]")!;
+      open.focus();
+      open.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+      expect(flip()?.classList.contains("is-flipped")).toBe(false);
+      expect(document.activeElement).toBe(shareButton());
     });
 
     it("turns back by itself after a moment", async () => {

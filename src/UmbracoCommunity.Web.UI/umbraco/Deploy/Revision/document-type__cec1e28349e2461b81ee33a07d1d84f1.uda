@@ -2,7 +2,6 @@
   "Name": "Community activity",
   "Alias": "communityActivityBlock",
   "AllowedTemplates": [],
-  "HistoryCleanup": {},
   "Icon": "icon-activity",
   "Thumbnail": "folder.png",
   "Permissions": {
@@ -25,8 +24,17 @@
           "Alias": "numberOfEntries",
           "DataType": "umb://data-type/16475fdf08f14127be207dfad649583e",
           "ValueType": "System.Int32",
-          "Description": "How many entries to show at first and each time \u0027Load more\u0027 is pressed. Defaults to 10, at most 40.",
+          "Description": "How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 100 newest. Leave empty for 10.",
           "Name": "Number of entries"
+        },
+        {
+          "Key": "5cfa498f-85ba-48da-b6c9-8d5e73ef8540",
+          "Alias": "includedSections",
+          "DataType": "umb://data-type/caf2b6274c3f411997a1dd70800167f1",
+          "ValueType": "System.Collections.Generic.List\u003CSystem.String\u003E",
+          "Description": "Tick the sections to show, for example all but blog posts on a page that already lists them. Leave all unticked to show everything.",
+          "Name": "Include",
+          "SortOrder": 1
         }
       ]
     }
@@ -39,6 +47,10 @@
       "Ordering": true
     },
     {
+      "Udi": "umb://data-type/caf2b6274c3f411997a1dd70800167f1",
+      "Ordering": true
+    },
+    {
       "Udi": "umb://document-type-container/8dcdcd6b2f0b491087882d31f81a9237",
       "Ordering": true
     },
@@ -48,5 +60,5 @@
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
-  "__version": "19.0.0-rc1"
+  "__version": "19.0.0"
 }
