@@ -38,6 +38,21 @@ public class ProfileTimelinePreviewStore
             .ToDictionary(r => r.PageUrl, StringComparer.Ordinal);
     }
 
+    /// <summary>
+    /// The share images at least <paramref name="minPages"/> kept pages have in common: a site's default picture (the
+    /// forum's logo, NuGet's package icon, a meet-up group's photo) rather than one about the page.
+    /// </summary>
+    public async Task<IReadOnlySet<string>> ListSharedImagesAsync(int minPages, CancellationToken ct = default)
+    {
+        await using var context = await _contextFactory.CreateDbContextAsync(ct);
+        var images = await context.ProfileTimelinePreviews.AsNoTracking()
+            .GroupBy(p => p.ImageUrl)
+            .Where(g => g.Count() >= minPages)
+            .Select(g => g.Key)
+            .ToListAsync(ct);
+        return images.ToHashSet(StringComparer.Ordinal);
+    }
+
     /// <summary>Keeps (or replaces) what the page at <paramref name="pageUrl"/> offered.</summary>
     public async Task SaveAsync(string pageUrl, string imageUrl, string? description, CancellationToken ct = default)
     {

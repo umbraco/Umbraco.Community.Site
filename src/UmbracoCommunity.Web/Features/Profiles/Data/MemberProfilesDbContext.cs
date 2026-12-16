@@ -141,6 +141,7 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.Url).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
             entity.Property(e => e.Meta).HasMaxLength(ProfileFeedItemEntity.MaxMetaLength);
             entity.Property(e => e.ImageUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
+            entity.Property(e => e.PreviewSourceUrl).HasMaxLength(ProfileFeedItemEntity.MaxUrlLength);
 
             entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
             entity.HasIndex(e => new { e.DateUtc, e.Id });

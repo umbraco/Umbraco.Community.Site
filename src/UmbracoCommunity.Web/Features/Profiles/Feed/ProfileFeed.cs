@@ -13,28 +13,11 @@ namespace UmbracoCommunity.Web.Features.Profiles.Feed;
 /// </summary>
 public static class ProfileFeed
 {
-    /// <summary>
-    /// The query string parameter for "load more": the day (<c>yyyy-MM-dd</c>, UTC) the next page starts before. Prefixed,
-    /// as the block shares the page's query string with other blocks.
-    /// </summary>
-    public const string BeforeQueryKey = "activity-before";
-
-    /// <summary>How many entries a page shows when the block doesn't say; a page always ends with a whole day, so it can have more.</summary>
-    public const int DefaultPageSize = 10;
-
-    /// <summary>The most entries a page asks for, whatever the block or the API request says.</summary>
+    /// <summary>The most entries a page asks for, whatever the block says.</summary>
     public const int MaxPageSize = 40;
-
-    /// <summary>The page size to use for a requested one: <see cref="DefaultPageSize"/> when none (or 0), at most <see cref="MaxPageSize"/>.</summary>
-    public static int PageSizeFor(int? requested) =>
-        requested is > 0 ? Math.Min(requested.Value, MaxPageSize) : DefaultPageSize;
 
     /// <summary>Social platforms whose activity never goes in the feed.</summary>
     private static readonly string[] ExcludedPlatforms = ["linkedin", "discord"];
-
-    /// <summary>The "load more" day from the query string, or null for the first page.</summary>
-    public static DateOnly? ParseBefore(string? requested) =>
-        DateOnly.TryParseExact(requested?.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day) ? day : null;
 
     /// <summary>
     /// The items to store from a member's activity (not hidden by their choices: those are checked when the feed is read, so
@@ -43,16 +26,8 @@ public static class ProfileFeed
     /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). LinkedIn and Discord
     /// posts are never stored.
     /// </summary>
-    public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile)
-    {
-        var withoutExcluded = profile with
-        {
-            SocialPosts = profile.SocialPosts.Where(p => !IsExcludedPlatform(p.Platform)).ToList(),
-        };
-
-        return ProfileTimeline.Entries(withoutExcluded)
-            .Where(IsStored)
-            .DistinctBy(e => e.ActivityId, StringComparer.Ordinal)
+    public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile) =>
+        StoredEntries(profile)
             .Select(e => new ProfileFeedItem(
                 memberKey,
                 e.ActivityId!,
@@ -63,7 +38,21 @@ public static class ProfileFeed
                 Truncate(e.Meta, ProfileFeedItemEntity.MaxMetaLength),
                 e.OwnImageUrl is { Length: <= ProfileFeedItemEntity.MaxUrlLength } image ? image : null,
                 e.Date.UtcDateTime,
-                InFeed: IsIncluded(e)))
+                InFeed: IsIncluded(e),
+                PreviewSourceUrl: e.ImageUrl is { Length: <= ProfileFeedItemEntity.MaxUrlLength } source ? source : null))
+            .ToList();
+
+    /// <summary>The timeline entries of a member's activity that <see cref="ItemsFrom"/> stores, one per activity id.</summary>
+    public static IReadOnlyList<ProfileTimelineEntry> StoredEntries(CommunityProfile profile)
+    {
+        var withoutExcluded = profile with
+        {
+            SocialPosts = profile.SocialPosts.Where(p => !IsExcludedPlatform(p.Platform)).ToList(),
+        };
+
+        return ProfileTimeline.Entries(withoutExcluded)
+            .Where(IsStored)
+            .DistinctBy(e => e.ActivityId, StringComparer.Ordinal)
             .ToList();
     }
 
@@ -179,14 +168,6 @@ public static class ProfileFeed
             .ThenBy(e => e.Group, StringComparer.Ordinal)
             .ToList();
 
-    /// <summary>The entries by day, newest day first, keeping their order within a day.</summary>
-    public static IReadOnlyList<(DateOnly Day, IReadOnlyList<ProfileFeedEntry> Entries)> ByDay(IEnumerable<ProfileFeedEntry> entries) =>
-        entries
-            .GroupBy(e => e.Day)
-            .OrderByDescending(g => g.Key)
-            .Select(g => (g.Key, (IReadOnlyList<ProfileFeedEntry>)g.ToList()))
-            .ToList();
-
     /// <summary>A day's heading: "Today", "Yesterday", otherwise DD-MM-YYYY.</summary>
     public static string DayLabel(DateOnly day, DateOnly today) =>
         day == today ? "Today"
@@ -235,6 +216,10 @@ public static class ProfileFeed
 /// True when the community activity feed shows it (<see cref="ProfileFeed.IsIncluded"/>); false for activity only kept for
 /// the profile directory's order, such as issues and routine package releases.
 /// </param>
+/// <param name="PreviewSourceUrl">
+/// A picture the activity itself comes with (a video's thumbnail), at its own site's address: only shown once we hold a
+/// copy (see <see cref="CommunityActivityPictureService"/>).
+/// </param>
 public sealed record ProfileFeedItem(
     Guid MemberKey,
     string ActivityId,
@@ -245,7 +230,8 @@ public sealed record ProfileFeedItem(
     string? Meta,
     string? ImageUrl,
     DateTime DateUtc,
-    bool InFeed = true);
+    bool InFeed = true,
+    string? PreviewSourceUrl = null);
 
 /// <summary>
 /// Just enough of a stored feed item to tell whether it may be shown (<see cref="ProfileFeed.IsShown(ProfileFeedActivityDate, ProfileFeedMemberChoices, IReadOnlySet{Guid}, IReadOnlySet{string})"/>)

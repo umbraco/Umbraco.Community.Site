@@ -12,6 +12,10 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// The member's choice to appear in the profile directory (<c>MemberProfileEntity.IsListedInDirectory</c>). The
 /// directory, the site search and the community activity feed leave out members who switched it off; the profile is public either way.
 /// </param>
+/// <param name="IsTeammate">
+/// True when the content platform marks the member as working at Umbraco HQ (<c>MemberProfileEntity.IsTeammate</c>);
+/// the community activity feed leaves them out.
+/// </param>
 public sealed record VisibleProfile(
     Guid MemberKey,
     string Handle,
@@ -20,4 +24,5 @@ public sealed record VisibleProfile(
     string? Headline,
     Guid? AvatarMediaKey,
     DateTime UpdatedUtc,
-    bool IsListedInDirectory = true);
+    bool IsListedInDirectory = true,
+    bool IsTeammate = false);

@@ -2,85 +2,212 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createTestContainer, removeTestContainer } from '../../test/test-utils'
 import type { DcCommunityActivityElement } from './dc-community-activity.element'
 
-const api = '/api/community-activity/11111111-1111-1111-1111-111111111111'
+// "A#event" is card A about the topic "event"; "A@ada" is card A by ada.
+const card = (label: string) => {
+  const [rest, person] = label.split('@')
+  const [name, topic] = rest.split('#')
+  return `<article class="community-activity__card" data-activity-card${topic ? ` data-activity-topic="${topic}"` : ''}${person ? ` data-activity-person="${person}"` : ''}>${name}</article>`
+}
 
-const day = (date: string, entries: string[]) => `
-  <section class="community-activity__day">
-    <h3 id="activity-${date}" tabindex="-1">${date}</h3>
-    <ol>${entries.map((e) => `<li class="community-activity__entry">${e}</li>`).join('')}</ol>
-  </section>`
+const slot = (name: string, hidden = false) =>
+  `<li data-activity-slot${hidden ? ' style="display: none"' : ''}>${card(name)}</li>`
 
-const moreFor = (date: string) =>
-  `<a href="/hub/?activity-before=${date}#activity" data-activity-more-link data-api-url="${api}?before=${date}&take=10">Load more</a>`
-
-const page = (days: string, more: string) => `
-  <div data-activity-days>${days}</div>
-  <div data-activity-more>${more}</div>`
-
-const markup = `
-  <dc-community-activity>
-    <p role="status" data-activity-status></p>
-    ${page(day('2026-12-07', ['Ada published a blog post']), moreFor('2026-12-07'))}
-  </dc-community-activity>`
-
-function respondWith(html: string, ok = true) {
-  return vi.fn(async (_url: string, _init?: RequestInit) => ({ ok, status: ok ? 200 : 500, text: async () => html }) as Response)
+function markup(shown: string[], { hidden = [] as string[], pool = [] as string[] } = {}) {
+  return `
+    <dc-community-activity data-interval="1000">
+      <ul data-activity-grid>
+        ${shown.map((n) => slot(n)).join('')}
+        ${hidden.map((n) => slot(n, true)).join('')}
+      </ul>
+      ${pool.length ? `<template data-activity-pool>${pool.map(card).join('')}</template>` : ''}
+      <button type="button" data-activity-toggle aria-label="Pause the activity" hidden></button>
+    </dc-community-activity>`
 }
 
 describe('dc-community-activity', () => {
   let container: HTMLElement
-  let element: DcCommunityActivityElement
 
   beforeEach(async () => {
     await import('./dc-community-activity.element')
     container = createTestContainer()
-    container.innerHTML = markup
-    element = container.querySelector('dc-community-activity')!
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query }))
   })
 
   afterEach(() => {
     removeTestContainer()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
-  const moreLink = () => container.querySelector<HTMLAnchorElement>('[data-activity-more-link]')
-  const entries = () => Array.from(container.querySelectorAll('.community-activity__entry')).map((e) => e.textContent)
-  const status = () => container.querySelector('[data-activity-status]')!.textContent
+  function render(html: string) {
+    container.innerHTML = html
+    return container.querySelector<DcCommunityActivityElement>('dc-community-activity')!
+  }
 
-  it('appends the next page from the API, swaps the Load more link, focuses the new day and announces it', async () => {
-    const fetchMock = respondWith(page(
-      day('2026-12-05', ['Bo merged 2 pull requests', 'Cy took part in an event']),
-      moreFor('2026-12-05')))
-    vi.stubGlobal('fetch', fetchMock)
+  const visibleCards = () =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-activity-slot]'))
+      .filter((s) => s.style.display !== 'none')
+      .map((s) => s.textContent)
+  const allSlotCards = () => Array.from(container.querySelectorAll('[data-activity-slot]'), (s) => s.textContent)
+  const toggle = () => container.querySelector<HTMLButtonElement>('[data-activity-toggle]')!
 
-    moreLink()!.click()
-    await vi.waitFor(() => expect(entries()).toHaveLength(3))
+  it('swaps one visible card for one from the pool', async () => {
+    const element = render(markup(['A', 'B', 'C'], { pool: ['D'] }))
 
-    expect(fetchMock).toHaveBeenCalledWith(`${api}?before=2026-12-07&take=10`, expect.anything())
-    expect(entries()).toEqual(['Ada published a blog post', 'Bo merged 2 pull requests', 'Cy took part in an event'])
-    expect(moreLink()!.dataset.apiUrl).toContain('before=2026-12-05')
-    expect(document.activeElement?.id).toBe('activity-2026-12-05')
-    expect(status()).toBe('2 more entries loaded.')
-    expect(container.querySelector('[data-activity-days]')!.hasAttribute('aria-busy')).toBe(false)
+    await element.swap()
+
+    const shown = visibleCards()
+    expect(shown).toHaveLength(3)
+    expect(shown).toContain('D')
+    expect(shown.filter((c) => ['A', 'B', 'C'].includes(c!))).toHaveLength(2)
   })
 
-  it('removes the Load more link on the last page', async () => {
-    vi.stubGlobal('fetch', respondWith(page(day('2026-12-01', ['Dee posted on the forum']), '')))
+  it('puts the card it took out back in the pool, so it can come round again', async () => {
+    const element = render(markup(['A'], { pool: ['B'] }))
 
-    moreLink()!.click()
-    await vi.waitFor(() => expect(entries()).toHaveLength(2))
+    await element.swap()
+    expect(visibleCards()).toEqual(['B'])
 
-    expect(moreLink()).toBeNull()
+    await element.swap()
+    expect(visibleCards()).toEqual(['A'])
   })
 
-  it('follows the link when the next page cannot be fetched', async () => {
-    vi.stubGlobal('fetch', respondWith('', false))
-    const assign = vi.fn()
-    vi.stubGlobal('location', { ...window.location, assign })
+  it('swaps in cards from slots the screen is too narrow to show, and parks the old card there', async () => {
+    const element = render(markup(['A'], { hidden: ['B'] }))
 
-    await element.loadMore(moreLink()!)
+    await element.swap()
 
-    expect(assign).toHaveBeenCalledWith(moreLink()!.href)
-    expect(entries()).toHaveLength(1)
+    expect(allSlotCards()).toEqual(['B', 'A'])
+    expect(visibleCards()).toEqual(['B'])
+  })
+
+  it('shows every waiting card once before any comes back', async () => {
+    const element = render(markup(['A'], { pool: ['B', 'C', 'D', 'E'] }))
+    const seen: string[] = []
+
+    for (let i = 0; i < 4; i++) {
+      await element.swap()
+      seen.push(visibleCards()[0]!)
+    }
+
+    expect(seen.slice().sort()).toEqual(['B', 'C', 'D', 'E'])
+  })
+
+  it('does not swap the same place twice in a row', async () => {
+    const element = render(markup(['A', 'B'], { pool: ['C', 'D', 'E', 'F'] }))
+    const slots = Array.from(container.querySelectorAll('[data-activity-slot]'))
+
+    let previous = slots.map((s) => s.textContent)
+    let lastChanged = -1
+    for (let i = 0; i < 6; i++) {
+      await element.swap()
+      const now = slots.map((s) => s.textContent)
+      const changed = now.findIndex((c, index) => c !== previous[index])
+      expect(changed).not.toBe(lastChanged)
+      lastChanged = changed
+      previous = now
+    }
+  })
+
+  it('varies the transition, never using the same one twice in a row', async () => {
+    const element = render(markup(['A', 'B'], { pool: ['C', 'D', 'E', 'F', 'G', 'H'] }))
+    const slots = Array.from(container.querySelectorAll<HTMLElement>('[data-activity-slot]'))
+    const names: string[] = []
+
+    for (let i = 0; i < 8; i++) {
+      const before = slots.map((s) => s.textContent)
+      await element.swap()
+      const swapped = slots.find((s, index) => s.textContent !== before[index])!
+      names.push(swapped.dataset.activityTransition!)
+    }
+
+    for (let i = 1; i < names.length; i++) expect(names[i]).not.toBe(names[i - 1])
+    expect(new Set(names).size).toBeGreaterThan(1)
+  })
+
+  it('never brings in a card about something already on screen', async () => {
+    const element = render(markup(['A#cheer', 'B#post', 'C#talk'], { pool: ['D#cheer', 'E#cheer', 'F#other'] }))
+
+    for (let i = 0; i < 12; i++) {
+      await element.swap()
+      const topics = Array.from(container.querySelectorAll<HTMLElement>('[data-activity-slot] [data-activity-card]'))
+        .map((c) => c.dataset.activityTopic)
+      expect(new Set(topics).size).toBe(topics.length)
+    }
+  })
+
+  it('brings in someone not on screen before someone who is', async () => {
+    const element = render(markup(['A@bo', 'B@bo'], { pool: ['C@bo', 'D@cy', 'E@bo'] }))
+
+    await element.swap()
+
+    const shown = Array.from(container.querySelectorAll('[data-activity-slot]')).map((s) => s.textContent)
+    expect(shown).toContain('D')
+  })
+
+  it('swaps a card for one about the same thing in its own slot', async () => {
+    const element = render(markup(['A#cheer'], { pool: ['D#cheer'] }))
+
+    await element.swap()
+
+    expect(container.querySelector('[data-activity-slot]')!.textContent).toBe('D')
+  })
+
+  it('does nothing and hides the toggle when there is nothing to swap in', async () => {
+    const element = render(markup(['A', 'B']))
+
+    await element.swap()
+
+    expect(visibleCards()).toEqual(['A', 'B'])
+    expect(toggle().hidden).toBe(true)
+    expect(element.running).toBe(false)
+  })
+
+  it('swaps by itself every interval and shows the pause button', async () => {
+    vi.useFakeTimers()
+    render(markup(['A'], { pool: ['B'] }))
+
+    expect(toggle().hidden).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+
+    expect(visibleCards()).toEqual(['B'])
+  })
+
+  it('pauses and plays with the toggle', async () => {
+    vi.useFakeTimers()
+    const element = render(markup(['A'], { pool: ['B'] }))
+
+    toggle().click()
+    expect(element.running).toBe(false)
+    expect(toggle().getAttribute('aria-label')).toBe('Play the activity')
+    expect(toggle().classList.contains('is-paused')).toBe(true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(visibleCards()).toEqual(['A'])
+
+    toggle().click()
+    expect(element.running).toBe(true)
+    expect(toggle().getAttribute('aria-label')).toBe('Pause the activity')
+  })
+
+  it('holds still while the pointer is over the cards or focus is inside', () => {
+    const element = render(markup(['A'], { pool: ['B'] }))
+    const grid = container.querySelector('[data-activity-grid]')!
+
+    grid.dispatchEvent(new Event('pointerenter'))
+    expect(element.running).toBe(false)
+    grid.dispatchEvent(new Event('pointerleave'))
+    expect(element.running).toBe(true)
+
+    container.querySelector('[data-activity-card]')!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+    expect(element.running).toBe(false)
+  })
+
+  it('starts paused when the visitor prefers reduced motion', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce'), media: query }))
+    const element = render(markup(['A'], { pool: ['B'] }))
+
+    expect(element.running).toBe(false)
+    expect(toggle().hidden).toBe(false)
+    expect(toggle().getAttribute('aria-label')).toBe('Play the activity')
   })
 })

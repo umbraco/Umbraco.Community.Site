@@ -77,6 +77,12 @@ public sealed record CommunityProfile(
     /// </summary>
     public IReadOnlyList<ProfileUProfile> UProfiles { get; init; } = [];
 
+    /// <summary>
+    /// True when the external content platform marks the member as a teammate (someone who works at Umbraco HQ). Only
+    /// set by <c>ProfileActivityService.EnrichAsync</c> when the platform's activity loaded.
+    /// </summary>
+    public bool IsTeammate { get; init; }
+
     /// <summary>Activity the member added by hand that has no section of its own (a talk, a contribution, a podcast, anything else).</summary>
     public IReadOnlyList<ProfileOtherActivity> OtherActivities { get; init; } = [];
 

@@ -47,6 +47,20 @@ public class ProfileFeedTests
     }
 
     [Fact]
+    public void Keeps_the_picture_an_activity_comes_with_apart_from_the_members_own()
+    {
+        var profile = Profile() with
+        {
+            Videos = [new ProfileVideo("A video", "https://youtube.example/watch?v=1", "https://i.ytimg.example/1.jpg", Day, null, "video-1")],
+        };
+
+        var item = Assert.Single(ProfileFeed.ItemsFrom(Ada, profile));
+
+        Assert.Equal("https://i.ytimg.example/1.jpg", item.PreviewSourceUrl);
+        Assert.Null(item.ImageUrl);
+    }
+
+    [Fact]
     public void Leaves_out_LinkedIn_and_Discord_posts()
     {
         var profile = Profile() with
@@ -205,15 +219,7 @@ public class ProfileFeedTests
         Assert.Equal(new[] { "pr-gone" }, ProfileFeed.Removed(stored, current).Select(i => i.ActivityId));
     }
 
-    // Query string
-
-    [Theory]
-    [InlineData("2026-12-07", true)]
-    [InlineData("07-12-2026", false)]
-    [InlineData("tomorrow", false)]
-    [InlineData(null, false)]
-    public void Reads_the_load_more_day(string? requested, bool valid) =>
-        Assert.Equal(valid, ProfileFeed.ParseBefore(requested).HasValue);
+    // Day labels
 
     [Fact]
     public void Labels_days_for_people()

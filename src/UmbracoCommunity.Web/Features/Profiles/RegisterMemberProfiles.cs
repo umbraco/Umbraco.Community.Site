@@ -170,6 +170,7 @@ public sealed class RegisterMemberProfiles : IComposer
         // The community activity feed: filled every half hour on the publisher, read with today's visibility rules.
         builder.Services.AddScoped<Feed.ProfileFeedStore>();
         builder.Services.AddScoped<Feed.ProfileFeedService>();
+        builder.Services.AddScoped<Feed.CommunityActivityPictureService>();
         builder.Services.AddScoped<Feed.ProfileRecencyService>();
         builder.Services.AddRecurringBackgroundJob<Feed.ProfileFeedJob>();
 
