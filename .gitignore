@@ -422,6 +422,10 @@ healthchecksdb
 !/src/Umbraco.Community.FormsSpamGuard/Views/Partials/Forms/Themes/default/**
 !/src/UmbracoCommunity.FormsEntryLimit/Views/Partials/Forms/Themes/default/
 !/src/UmbracoCommunity.FormsEntryLimit/Views/Partials/Forms/Themes/default/**
+!/src/UmbracoCommunity.Web.UI/Views/Partials/Forms/Themes/default/
+/src/UmbracoCommunity.Web.UI/Views/Partials/Forms/Themes/default/**
+!/src/UmbracoCommunity.Web.UI/Views/Partials/Forms/Themes/default/Fieldtypes/
+!/src/UmbracoCommunity.Web.UI/Views/Partials/Forms/Themes/default/Fieldtypes/FieldType.DropDownList.cshtml
 
 # Tests
 tests/**/appsettings-schema.*.json
