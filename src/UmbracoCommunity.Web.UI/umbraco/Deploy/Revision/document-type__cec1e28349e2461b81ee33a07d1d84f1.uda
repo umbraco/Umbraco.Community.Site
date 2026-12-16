@@ -24,7 +24,7 @@
           "Alias": "numberOfEntries",
           "DataType": "umb://data-type/16475fdf08f14127be207dfad649583e",
           "ValueType": "System.Int32",
-          "Description": "How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 50 newest. Leave empty for 10.",
+          "Description": "How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 100 newest. Leave empty for 10.",
           "Name": "Number of entries"
         },
         {

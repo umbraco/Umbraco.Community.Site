@@ -16,15 +16,18 @@ public static class ProfileFeed
     /// <summary>The most entries a page asks for, whatever the block says.</summary>
     public const int MaxPageSize = 40;
 
-    /// <summary>Social platforms whose activity never goes in the feed.</summary>
-    private static readonly string[] ExcludedPlatforms = ["linkedin", "discord"];
+    /// <summary>
+    /// Social platforms whose activity never goes in the feed: Discord messages are chat, not posts. LinkedIn posts do go
+    /// in, as they show on the profile.
+    /// </summary>
+    private static readonly string[] ExcludedPlatforms = ["discord"];
 
     /// <summary>
     /// The items to store from a member's activity (not hidden by their choices: those are checked when the feed is read, so
     /// changing them takes effect at once): everything <see cref="IsStored"/> lets through, each marked
     /// <see cref="ProfileFeedItem.InFeed"/> when <see cref="IsIncluded"/> puts it in the feed. The rest (issues, routine package
-    /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). LinkedIn and Discord
-    /// posts are never stored.
+    /// releases) only count for when the member was last active (<see cref="ProfileRecencyService"/>). Discord messages are
+    /// never stored.
     /// </summary>
     public static IReadOnlyList<ProfileFeedItem> ItemsFrom(Guid memberKey, CommunityProfile profile) =>
         StoredEntries(profile)
@@ -59,14 +62,14 @@ public static class ProfileFeed
     /// <summary>
     /// True when a timeline entry goes in the feed: what the profile's highlights show (so no routine package releases and no
     /// issues, see <see cref="ProfileTimelineEntry.IsOutsideHighlights"/>), with an activity id to keep it by, and not from
-    /// LinkedIn or Discord. A member's own highlight choices don't apply.
+    /// Discord. A member's own highlight choices don't apply.
     /// </summary>
     public static bool IsIncluded(ProfileTimelineEntry entry) =>
         !entry.IsOutsideHighlights && IsStored(entry);
 
     /// <summary>
     /// True when a timeline entry is stored at all: any activity with an activity id to keep it by and a title, not from
-    /// LinkedIn or Discord. Issues and routine package releases are stored too, outside the feed, so the profile directory
+    /// Discord. Issues and routine package releases are stored too, outside the feed, so the profile directory
     /// can order members by any activity (<see cref="ProfileRecencyService"/>).
     /// </summary>
     public static bool IsStored(ProfileTimelineEntry entry) =>

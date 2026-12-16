@@ -58,7 +58,7 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
 		public virtual global::System.Collections.Generic.IEnumerable<string> IncludedSections => this.Value<global::System.Collections.Generic.IEnumerable<string>>(_publishedValueFallback, "includedSections");
 
 		///<summary>
-		/// Number of entries: How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 50 newest. Leave empty for 10.
+		/// Number of entries: How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 100 newest. Leave empty for 10.
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
 		[ImplementPropertyType("numberOfEntries")]

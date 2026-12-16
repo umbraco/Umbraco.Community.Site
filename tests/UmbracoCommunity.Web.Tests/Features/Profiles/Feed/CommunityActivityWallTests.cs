@@ -51,7 +51,7 @@ public class CommunityActivityWallTests
     [Fact]
     public void Keeps_at_most_the_card_limit()
     {
-        var entries = Enumerable.Range(0, 100).Select(i => Entry($"title-{i}")).ToList();
+        var entries = Enumerable.Range(0, CommunityActivityWall.MaxCards + 20).Select(i => Entry($"title-{i}")).ToList();
 
         var (shown, waiting) = CommunityActivityWall.Split(entries);
 
