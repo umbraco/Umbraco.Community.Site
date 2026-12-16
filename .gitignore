@@ -420,6 +420,8 @@ healthchecksdb
 # the same conventional path so that consumers can still theme-override it.
 !/src/Umbraco.Community.FormsSpamGuard/Views/Partials/Forms/Themes/default/
 !/src/Umbraco.Community.FormsSpamGuard/Views/Partials/Forms/Themes/default/**
+!/src/UmbracoCommunity.FormsEntryLimit/Views/Partials/Forms/Themes/default/
+!/src/UmbracoCommunity.FormsEntryLimit/Views/Partials/Forms/Themes/default/**
 
 # Tests
 tests/**/appsettings-schema.*.json
