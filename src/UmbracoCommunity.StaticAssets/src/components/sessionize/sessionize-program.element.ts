@@ -458,7 +458,7 @@ export class SessionizeProgramElement extends LitElement {
     return html`
       <div class="session-badges">
         ${when(audienceLabel, () => html`<span class="audience-badge is-${audienceLabel!.toLowerCase()}">${audienceLabel!.toLowerCase()}</span>`)}
-        ${when(isFreeTicket, () => html`<span class="free-ticket-badge">streamed</span>`)}
+        ${when(isFreeTicket, () => html`<span class="free-ticket-badge">livestreamed</span>`)}
         ${topics.map((t) => html`<span class="topic-badge">${t}</span>`)}
       </div>
     `;
@@ -614,7 +614,7 @@ export class SessionizeProgramElement extends LitElement {
   #setStreamed(streamed: boolean) {
     if (this._freeTicketOnly === streamed) return;
     this._freeTicketOnly = streamed;
-    this.#announceCount(streamed ? "Showing streamed sessions only." : "Showing all sessions.");
+    this.#announceCount(streamed ? "Showing livestreamed sessions only." : "Showing all sessions.");
   }
 
   #selectedIdsFor(dropdown: CategoryDropdown): string[] {
@@ -714,7 +714,7 @@ export class SessionizeProgramElement extends LitElement {
           class=${this._freeTicketOnly ? "is-on" : ""}
           aria-pressed=${this._freeTicketOnly}
           @click=${() => this.#setStreamed(true)}
-        >Streamed</button>
+        >Livestreamed</button>
       </div>
     `;
   }
@@ -1147,7 +1147,7 @@ export class SessionizeProgramElement extends LitElement {
 
           return html`
             <div
-              class="timeline-session ${isBreakOrActivity ? "service-session" : ""} ${isShortBreak ? "short-break" : ""} ${isShortSession ? "short-session" : ""} ${isFreeTicket ? "free-ticket" : ""}"
+              class="timeline-session ${isBreakOrActivity ? "service-session" : ""} ${audienceLabel === "Business" ? "is-business" : ""} ${isShortBreak ? "short-break" : ""} ${isShortSession ? "short-session" : ""} ${isFreeTicket ? "free-ticket" : ""}"
               style="top: ${top}%; height: ${height}%;"
               @click=${() => this.#openSessionDialog(session)}
               role="button"
@@ -1720,6 +1720,15 @@ export class SessionizeProgramElement extends LitElement {
       border-color: #f7bdbb;
     }
 
+    .timeline-session.is-business {
+      background: var(--program-business-bg, var(--color-blue, #283a97));
+    }
+
+    .timeline-session.is-business :is(.session-title, .session-speakers, .session-time),
+    .timeline-session.is-business.short-session .session-speakers::after {
+      color: var(--color-white, #fff);
+    }
+
     .session-kind {
       display: block;
       margin-bottom: 0.15rem;
@@ -1991,23 +2000,24 @@ export class SessionizeProgramElement extends LitElement {
     }
 
     .audience-badge {
-      background: var(--color-blue, #283a97);
-      color: var(--color-white, #fff);
-    }
-
-    .audience-badge.is-technical {
       background: var(--color-dark, #1b264f);
+      color: var(--color-white, #fff);
     }
 
     .free-ticket-badge,
     .topic-badge {
-      border: 1px solid var(--color-dark-grey, #707070);
+      border: 1px solid var(--color-dark, #1b264f);
       color: var(--color-dark, #1b264f);
       background: var(--color-white, #fff);
     }
 
     .topic-badge {
       background: transparent;
+    }
+
+    .timeline-session.is-business .topic-badge {
+      border-color: var(--color-white, #fff);
+      color: var(--color-white, #fff);
     }
 
     .timeline-session.short-session .session-badges {
