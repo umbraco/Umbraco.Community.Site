@@ -188,6 +188,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.Property<bool>("IsProfileVisible");
 
+                    b.Property<bool>("IsTeammate");
+
                     b.Property<Guid>("MemberKey");
 
                     b.PrimitiveCollection<string>("NoCardActivityIds")
@@ -352,6 +354,9 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.Property<string>("Meta")
                         .HasMaxLength(200);
+
+                    b.Property<string>("PreviewSourceUrl")
+                        .HasMaxLength(2048);
 
                     b.Property<string>("Title")
                         .IsRequired()

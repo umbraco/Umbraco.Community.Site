@@ -50,7 +50,15 @@ namespace UmbracoCommunity.Web.Models.PublishedModels
 		// properties
 
 		///<summary>
-		/// Number of entries: How many entries to show at first and each time 'Load more' is pressed. Defaults to 10, at most 40.
+		/// Include: Tick the sections to show, for example all but blog posts on a page that already lists them. Leave all unticked to show everything.
+		///</summary>
+		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
+		[global::System.Diagnostics.CodeAnalysis.MaybeNull]
+		[ImplementPropertyType("includedSections")]
+		public virtual global::System.Collections.Generic.IEnumerable<string> IncludedSections => this.Value<global::System.Collections.Generic.IEnumerable<string>>(_publishedValueFallback, "includedSections");
+
+		///<summary>
+		/// Number of entries: How many cards are on screen at once, at most 10 (two rows of five on wide screens). The wall swaps one every few seconds from the 50 newest. Leave empty for 10.
 		///</summary>
 		[global::System.CodeDom.Compiler.GeneratedCodeAttribute("Umbraco.ModelsBuilder.Embedded", "")]
 		[ImplementPropertyType("numberOfEntries")]

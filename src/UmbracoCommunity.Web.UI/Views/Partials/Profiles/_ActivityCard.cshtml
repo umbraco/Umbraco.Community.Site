@@ -1,0 +1,67 @@
+@using UmbracoCommunity.Web.Features.Profiles
+@using UmbracoCommunity.Web.Features.Profiles.Feed
+@using UmbracoCommunity.Web.Services
+@inject IMediaImageResizer ImageResizer
+@model (ProfileFeedEntry Entry, DateOnly Today, string? Picture)
+@*
+    One card of the Community activity block's wall: what one person did in one section on one day. The block renders
+    the first cards in place and the rest inside a <template>, which <dc-community-activity> swaps in one at a time, so
+    every card must stand on its own (no ids, no state). Picture is the one CommunityActivityPictureService found, if any.
+*@
+@{
+    var entry = Model.Entry;
+    var first = entry.Items[0];
+    var more = entry.Items.Count - 1;
+    var picture = Model.Picture;
+    var sectionLabel = ProfileDisplay.SectionLabel(entry.Group);
+}
+
+<article class="community-activity__card community-activity__card--@CommunityActivityWall.ToneOf(entry.Group)" data-activity-card data-activity-key="@entry.Key" data-activity-topic="@CommunityActivityWall.TopicOf(entry)" data-activity-person="@entry.Person.ProfileUrl">
+    <div class="community-activity__media">
+        @if (picture != null)
+        {
+            var pictureUrl = ImageResizer.Resize(picture, ProfileImageSizes.ActivityCardPictureWidth);
+            @* The whole picture, never cropped (logos, share images with text), over a blurred copy of itself that fills the rest. *@
+            <img class="community-activity__backdrop" src="@pictureUrl" alt="" loading="lazy" decoding="async" aria-hidden="true" />
+            <img class="community-activity__picture" src="@pictureUrl" alt="" loading="lazy" decoding="async" />
+        }
+        else
+        {
+            <span class="community-activity__glyph">
+                @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", entry.IconKey)
+            </span>
+        }
+    </div>
+    @* A second way to the profile for pointer users; the name below is the one link for keyboards and screen readers. *@
+    <a class="community-activity__avatar-link" href="@entry.Person.ProfileUrl" tabindex="-1" aria-hidden="true">
+        <img class="community-activity__avatar" src="@entry.Person.AvatarUrl" alt="" width="44" height="44" loading="lazy" decoding="async" />
+    </a>
+    <div class="community-activity__body">
+        <p class="community-activity__summary">
+            <a class="community-activity__person" href="@entry.Person.ProfileUrl">@entry.Person.Name</a>
+            @entry.Summary
+        </p>
+        <p class="community-activity__title">
+            @if (!string.IsNullOrEmpty(first.Url))
+            {
+                <a href="@first.Url" target="_blank" rel="noopener">@first.Title</a>
+            }
+            else
+            {
+                @first.Title
+            }
+        </p>
+        @if (more > 0)
+        {
+            <p class="community-activity__extra">and @more more</p>
+        }
+        <p class="community-activity__footer">
+            <span class="community-activity__kind">
+                @await Html.PartialAsync("~/Views/Partials/Profiles/_KindIcon.cshtml", entry.IconKey)
+                @sectionLabel
+            </span>
+            <span aria-hidden="true">·</span>
+            <time datetime="@entry.Day.ToString("yyyy-MM-dd")">@ProfileFeed.DayLabel(entry.Day, Model.Today)</time>
+        </p>
+    </div>
+</article>
