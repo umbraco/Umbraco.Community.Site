@@ -20,7 +20,7 @@ public static partial class CommunityActivityWall
     /// How many cards the wall reads and takes turns showing: the newest, whatever the block says, so there are always
     /// cards waiting to swap in.
     /// </summary>
-    public const int MaxCards = 50;
+    public const int MaxCards = 100;
 
     /// <summary>
     /// How many cards are on screen at once for the block's <c>Number of entries</c>: <see cref="MaxVisible"/> when it's

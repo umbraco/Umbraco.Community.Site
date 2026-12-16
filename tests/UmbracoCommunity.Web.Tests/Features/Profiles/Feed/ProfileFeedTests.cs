@@ -61,7 +61,7 @@ public class ProfileFeedTests
     }
 
     [Fact]
-    public void Leaves_out_LinkedIn_and_Discord_posts()
+    public void Keeps_LinkedIn_posts_and_leaves_out_Discord_messages()
     {
         var profile = Profile() with
         {
@@ -73,16 +73,16 @@ public class ProfileFeedTests
             ],
         };
 
-        Assert.Equal(new[] { "social-bsky" }, ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId));
+        Assert.Equal(new[] { "social-bsky", "social-li" }, ProfileFeed.ItemsFrom(Ada, profile).Select(i => i.ActivityId));
     }
 
     [Fact]
-    public void Leaves_out_a_shared_post_that_was_also_on_LinkedIn()
+    public void Keeps_a_shared_post_that_was_also_on_LinkedIn_but_not_one_also_on_Discord()
     {
         var merged = new ProfileTimelineEntry(PlatformActivityGroups.Social, "social-1", "Hello", "https://bsky.app/post/1", null, Day, "bluesky, linkedin", null);
 
-        Assert.False(ProfileFeed.IsIncluded(merged));
-        Assert.True(ProfileFeed.IsIncluded(merged with { Meta = "bluesky, mastodon" }));
+        Assert.True(ProfileFeed.IsIncluded(merged));
+        Assert.False(ProfileFeed.IsIncluded(merged with { Meta = "bluesky, discord" }));
     }
 
     [Fact]

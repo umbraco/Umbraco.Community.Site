@@ -38,6 +38,27 @@ public class ProfileTimelineCrossPostTests
     }
 
     [Fact]
+    public void A_LinkedIn_post_with_a_copy_elsewhere_links_to_that_copy_and_keeps_its_id()
+    {
+        var merged = Assert.Single(ProfileTimeline.MergeCrossPosts(
+            [Post("mastodon", "one", 20, "m"), Post("linkedin", "two", 21, "l"), Post("bluesky", "three", 20, "b")],
+            Confirmed(("l", "m"), ("l", "b"))));
+
+        Assert.Equal("l", merged.ActivityId);
+        Assert.Equal("https://mastodon.example/m", merged.Url);
+        Assert.Equal("bluesky, linkedin, mastodon", merged.Meta);
+    }
+
+    [Fact]
+    public void A_post_only_on_LinkedIn_keeps_its_LinkedIn_link()
+    {
+        var merged = ProfileTimeline.MergeCrossPosts(
+            [Post("linkedin", "one", 21, "l1"), Post("linkedin", "two", 20, "l2")], Confirmed(("l1", "l2")));
+
+        Assert.Equal("https://linkedin.example/l1", Assert.Single(merged).Url);
+    }
+
+    [Fact]
     public void A_copy_on_the_same_platform_is_merged_and_the_platform_listed_once()
     {
         var merged = ProfileTimeline.MergeCrossPosts(

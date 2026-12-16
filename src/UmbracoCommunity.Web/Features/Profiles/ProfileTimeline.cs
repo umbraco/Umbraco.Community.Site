@@ -192,8 +192,10 @@ public static class ProfileTimeline
     /// Folds a post that was shared more than once (on Mastodon and Bluesky, or twice on one platform) into one entry. Which posts are
     /// the same post is decided by a model (see <see cref="ICrossPostJudge"/>); <paramref name="confirmedSamePosts"/> holds
     /// the pairs it confirmed (see <see cref="PairKey"/>). A post joins a group when it is the same post as any member, so
-    /// four copies join up even when the newest and the oldest don't match each other directly. The newest stays, linking
-    /// to its own post, and its meta lists the platforms ("bluesky, mastodon"). A copy on the same platform (posted twice) is merged too.
+    /// four copies join up even when the newest and the oldest don't match each other directly. The newest stays (its id, so
+    /// hide and pin choices keep matching), linking to its own post, except that a LinkedIn post with a copy elsewhere links to
+    /// the newest such copy instead, as LinkedIn often asks visitors to sign in. Its meta lists the platforms
+    /// ("bluesky, mastodon"). A copy on the same platform (posted twice) is merged too.
     /// </summary>
     internal static IReadOnlyList<ProfileTimelineEntry> MergeCrossPosts(
         IEnumerable<ProfileTimelineEntry> posts,
@@ -221,6 +223,9 @@ public static class ProfileTimeline
                 ? g.Lead
                 : g.Lead with
                 {
+                    Url = IsLinkedIn(g.Lead) && g.Members.FirstOrDefault(m => !IsLinkedIn(m) && !string.IsNullOrEmpty(m.Url)) is { } open
+                        ? open.Url
+                        : g.Lead.Url,
                     Meta = string.Join(", ", g.Members
                         .Select(m => m.Meta ?? string.Empty)
                         .Where(p => p.Length > 0)
@@ -229,6 +234,9 @@ public static class ProfileTimeline
                 })
             .ToList();
     }
+
+    private static bool IsLinkedIn(ProfileTimelineEntry post) =>
+        string.Equals(post.Meta?.Trim(), "linkedin", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>An order-independent key for two posts' activity ids, or an empty string when either has none.</summary>
     internal static string PairKey(string? idA, string? idB) =>
