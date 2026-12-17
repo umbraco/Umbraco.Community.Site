@@ -18,10 +18,12 @@ export interface MapRenderOptions {
     tiles: string;
     places: MapPlace[];
     onMarkerClick: (slug: string) => void;
+    onBack: () => void;
 }
 
 export interface MapHandle {
     marker(slug: string): HTMLButtonElement | undefined;
+    setSelected(slug: string | undefined): void;
     showPlace(slug: string, animate: boolean): void;
     showAll(animate: boolean): void;
     highlight(slug: string | undefined): void;
@@ -67,7 +69,8 @@ function createMarker(place: MapPlace, onClick: (slug: string) => void) {
     button.className = "dc-map-marker";
     button.dataset.mapMarker = place.slug;
     button.dataset.category = place.category;
-    button.setAttribute("aria-label", place.name);
+    button.setAttribute("aria-label", `${place.number} ${place.name}, ${place.categoryLabel}`);
+    button.setAttribute("aria-pressed", "false");
     button.innerHTML = `<span class="dc-map-marker__number" aria-hidden="true"></span><span class="dc-map-marker__label" aria-hidden="true"><strong></strong><small></small></span>`;
     button.querySelector(".dc-map-marker__number")!.textContent = place.number;
     button.querySelector(".dc-map-marker__label strong")!.textContent = place.name;
@@ -134,82 +137,121 @@ function buildingAt(map: maplibregl.Map, lng: number, lat: number): GeoJSON.Geom
     return nearest?.geometry;
 }
 
-class ResetControl implements maplibregl.IControl {
-    #element = document.createElement("div");
-    constructor(onClick: () => void) {
-        this.#element.className = "maplibregl-ctrl dc-map-reset";
-        const button = document.createElement("button");
-        button.type = "button";
-        button.textContent = "Show all places";
-        button.addEventListener("click", onClick);
-        this.#element.append(button);
-    }
-    onAdd() {
-        return this.#element;
-    }
-    onRemove() {
-        this.#element.remove();
-    }
+function createBackButton(label: string, onClick: () => void) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "dc-map-back";
+    button.hidden = true;
+    button.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/></svg><span></span>`;
+    button.querySelector("span")!.textContent = label;
+    button.addEventListener("click", onClick);
+    return button;
 }
 
-function distanceLabel(meters: number) {
-    return meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1)} km`;
+export function distanceLabel(meters: number) {
+    return meters < 1000 ? `${Math.max(50, Math.round(meters / 50) * 50)} m` : `${(meters / 1000).toFixed(1)} km`;
 }
 
-/** Small pills on the map edge pointing to places that are out of view. */
-function createEdgeArrows(container: HTMLElement, options: MapRenderOptions, bySlug: Map<string, MapPlace>, map: maplibregl.Map) {
+const EDGE_INSET = 30;
+const EDGE_CLAMP = 8;
+const GROUP_X = 150;
+const GROUP_Y = 40;
+const ZOOM_AREA = { right: 54, height: 86 };
+const ARROW = `<svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h9M7 3l4 4-4 4"/></svg>`;
+
+interface EdgePoint {
+    place: MapPlace;
+    distance: number;
+    x: number;
+    y: number;
+    angle: number;
+}
+
+/** Pills on the map edge pointing to places out of view; pills close together are grouped as "Name +N". */
+function createEdgeArrows(container: HTMLElement, places: MapPlace[], map: maplibregl.Map, onSelect: (slug: string) => void, onFit: (slugs: MapPlace[]) => void) {
     const layer = document.createElement("div");
     layer.className = "dc-map-edges";
     container.append(layer);
     const pills = new Map<string, HTMLButtonElement>();
-    for (const place of options.places) {
-        const pill = document.createElement("button");
-        pill.type = "button";
-        pill.className = "dc-map-edge";
-        pill.tabIndex = -1;
-        pill.setAttribute("aria-hidden", "true");
-        pill.hidden = true;
-        pill.addEventListener("click", () => options.onMarkerClick(place.slug));
-        layer.append(pill);
-        pills.set(place.slug, pill);
-    }
+
+    const pillFor = (key: string) => {
+        let pill = pills.get(key);
+        if (!pill) {
+            pill = document.createElement("button");
+            pill.type = "button";
+            pill.className = "dc-map-edge";
+            pill.dataset.mapEdge = key;
+            layer.append(pill);
+            pills.set(key, pill);
+        }
+        return pill;
+    };
+
     return {
         update() {
             const width = container.clientWidth;
             const height = container.clientHeight;
-            const centre = map.getCenter();
             const cx = width / 2;
             const cy = height / 2;
-            for (const [slug, pill] of pills) {
-                const place = bySlug.get(slug)!;
+            const centre = map.getCenter();
+            const points: EdgePoint[] = [];
+            for (const place of places) {
                 const point = map.project([place.lng, place.lat]);
-                const inside = point.x > 0 && point.x < width && point.y > 0 && point.y < height;
-                pill.hidden = inside;
-                if (inside) continue;
+                if (point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height) continue;
                 const dx = point.x - cx;
                 const dy = point.y - cy;
-                const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
-                pill.style.setProperty("--edge-angle", `${angle}deg`);
-                pill.textContent = "";
-                const arrow = document.createElement("span");
-                arrow.className = "dc-map-edge__arrow";
-                arrow.textContent = "➤";
-                const name = document.createElement("span");
-                name.className = "dc-map-edge__name";
-                name.textContent = place.name;
-                pill.append(name, ` · ${distanceLabel(centre.distanceTo(new maplibregl.LngLat(place.lng, place.lat)))} `, arrow);
-                const halfWidth = pill.offsetWidth / 2;
-                const halfHeight = pill.offsetHeight / 2;
-                const fit = (sideInset: number) => Math.min((cx - halfWidth - sideInset) / Math.abs(dx || 1), (cy - halfHeight - 10) / Math.abs(dy || 1));
-                let scale = fit(10);
-                const nearControls = cx + dx * scale + halfWidth > cx * 2 - 52 && cy + dy * scale - halfHeight < 84;
-                if (nearControls) scale = fit(52);
-                pill.style.left = `${cx + dx * scale}px`;
-                pill.style.top = `${cy + dy * scale}px`;
+                const scale = Math.min((cx - EDGE_INSET) / Math.abs(dx || 1), (cy - EDGE_INSET) / Math.abs(dy || 1));
+                points.push({ place, distance: centre.distanceTo(new maplibregl.LngLat(place.lng, place.lat)), x: cx + dx * scale, y: cy + dy * scale, angle: Math.atan2(dy, dx) });
+            }
+            points.sort((a, b) => a.distance - b.distance);
+            const groups: EdgePoint[][] = [];
+            for (const point of points) {
+                const group = groups.find(([first]) => Math.abs(first.x - point.x) < GROUP_X && Math.abs(first.y - point.y) < GROUP_Y);
+                if (group) group.push(point);
+                else groups.push([point]);
+            }
+
+            const used = new Set<string>();
+            for (const group of groups) {
+                const [first] = group;
+                const key = first.place.slug;
+                used.add(key);
+                const pill = pillFor(key);
+                const distance = distanceLabel(first.distance);
+                const name = group.length > 1 ? `${first.place.name} +${group.length - 1}` : first.place.name;
+                const signature = `${name}|${distance}`;
+                if (pill.dataset.signature !== signature) {
+                    pill.dataset.signature = signature;
+                    pill.innerHTML = `<i class="dc-map-edge__arrow">${ARROW}</i><strong></strong><small></small>`;
+                    pill.querySelector("strong")!.textContent = name;
+                    pill.querySelector("small")!.textContent = distance;
+                    pill.setAttribute(
+                        "aria-label",
+                        group.length > 1 ? `${group.length} places, nearest ${first.place.name}, ${distance} away. Show them` : `${first.place.name}, ${distance} away. Show it`,
+                    );
+                }
+                pill.onclick = () => (group.length > 1 ? onFit(group.map((point) => point.place)) : onSelect(key));
+                pill.querySelector("svg")!.style.transform = `rotate(${first.angle}rad)`;
+                const pillWidth = pill.offsetWidth;
+                const pillHeight = pill.offsetHeight;
+                let left = Math.min(Math.max(first.x - pillWidth / 2, EDGE_CLAMP), width - pillWidth - EDGE_CLAMP);
+                const top = Math.min(Math.max(first.y - pillHeight / 2, EDGE_CLAMP), height - pillHeight - EDGE_CLAMP);
+                if (left < ZOOM_AREA.right && top + pillHeight > height - ZOOM_AREA.height) left = ZOOM_AREA.right;
+                pill.style.left = `${left}px`;
+                pill.style.top = `${top}px`;
+            }
+            for (const [key, pill] of pills) {
+                if (used.has(key)) continue;
+                pill.remove();
+                pills.delete(key);
             }
         },
     };
 }
+
+const REVEAL_MARGIN = 70;
+const MOVE_DURATION = 380;
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 /** Resolves once the map has loaded; rejects when WebGL or the tiles fail, so the caller can keep the list. */
 export function renderMap(container: HTMLElement, options: MapRenderOptions): Promise<MapHandle> {
@@ -253,8 +295,8 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
         };
         map.once("error", fail);
 
-        map.addControl(new maplibregl.AttributionControl({ compact: true }));
-        map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
 
         const markers = new Map<string, HTMLButtonElement>();
         for (const place of options.places) {
@@ -265,7 +307,23 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
         const bySlug = new Map(options.places.map((place) => [place.slug, place]));
 
         const labelZoom = () => container.classList.toggle("is-zoomed-out", map.getZoom() < LABEL_MIN_ZOOM);
-        const arrows = createEdgeArrows(container, options, bySlug, map);
+        const home = options.places.find((place) => place.category === "main-venue") ?? options.places[0];
+        let selected: string | undefined;
+        let atHome = true;
+        const back = createBackButton(`Back to ${home.name}`, options.onBack);
+        container.append(back);
+        const updateBack = () => (back.hidden = !selected && atHome);
+        const leaveHome = () => {
+            atHome = false;
+            updateBack();
+        };
+        const move = (target: maplibregl.FitBoundsOptions & maplibregl.EaseToOptions) => ({ ...target, duration: reducedMotion() ? 0 : MOVE_DURATION, easing: easeInOutCubic });
+        const arrows = createEdgeArrows(container, options.places, map, options.onMarkerClick, (group) => {
+            const groupBounds = new maplibregl.LngLatBounds();
+            group.forEach((place) => groupBounds.extend([place.lng, place.lat]));
+            leaveHome();
+            map.fitBounds(groupBounds, move({ padding: FIT_PADDING, maxZoom: PLACE_ZOOM }));
+        });
         const flip = () => {
             const width = container.clientWidth;
             markers.forEach((element, slug) => {
@@ -279,7 +337,10 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
             arrows.update();
         };
         map.on("move", refresh);
-        map.addControl(new ResetControl(() => map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: PLACE_ZOOM, animate: !reducedMotion() })), "top-left");
+        map.on("resize", refresh);
+        map.on("movestart", (event) => {
+            if (event.originalEvent) leaveHome();
+        });
 
         map.once("load", () => {
             refresh();
@@ -288,15 +349,33 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
             map.off("error", fail);
             resolve({
                 marker: (slug) => markers.get(slug),
+                setSelected(slug) {
+                    selected = slug;
+                    container.classList.toggle("has-selection", !!slug);
+                    updateBack();
+                },
                 showPlace(slug, animate) {
                     const place = bySlug.get(slug);
                     if (!place) return;
-                    const target = { center: [place.lng, place.lat] as [number, number], zoom: Math.max(map.getZoom(), PLACE_ZOOM - 1) };
-                    if (animate) map.flyTo(target);
+                    const point = map.project([place.lng, place.lat]);
+                    const card = container.querySelector<HTMLElement>(".dc-map-card:not([hidden])");
+                    const covered = card && getComputedStyle(card).display !== "none" ? container.clientHeight - card.offsetTop : 0;
+                    const visibleHeight = container.clientHeight - covered;
+                    const inView =
+                        point.x > REVEAL_MARGIN && point.x < container.clientWidth - REVEAL_MARGIN && point.y > REVEAL_MARGIN && point.y < visibleHeight - REVEAL_MARGIN;
+                    if (inView && map.getZoom() >= LABEL_MIN_ZOOM) return;
+                    leaveHome();
+                    const zoom = Math.max(map.getZoom(), PLACE_ZOOM - 1);
+                    const shift = covered / 2 / 2 ** (zoom - map.getZoom());
+                    const center = map.unproject([point.x, point.y + shift]);
+                    const target = { center: [center.lng, center.lat] as [number, number], zoom };
+                    if (animate) map.easeTo(move(target));
                     else map.jumpTo(target);
                 },
                 showAll(animate) {
-                    map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: PLACE_ZOOM, animate });
+                    map.fitBounds(bounds, { padding: FIT_PADDING, maxZoom: PLACE_ZOOM, ...(animate ? move({}) : { animate: false }) });
+                    atHome = true;
+                    updateBack();
                 },
                 highlight(slug) {
                     const place = slug ? bySlug.get(slug) : undefined;

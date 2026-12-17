@@ -5,7 +5,10 @@ const map = vi.hoisted(() => ({
   renderMap: vi.fn(),
   markers: new Map<string, HTMLButtonElement>(),
   showPlace: vi.fn(),
+  setSelected: vi.fn(),
+  showAll: vi.fn(),
   onMarkerClick: undefined as undefined | ((slug: string) => void),
+  onBack: undefined as undefined | (() => void),
 }))
 
 vi.mock('./map-renderer.js', () => ({ renderMap: map.renderMap }))
@@ -26,21 +29,18 @@ function markup() {
         <div data-map-canvas hidden></div>
         <div class="dc-map-panel">
           <section data-map-list>
-            <ol>
+            <div class="dc-map-places__group"><h4>Main venue</h4><ol>
               <li data-place="ku-lighthouse" data-category="main-venue" data-lat="55.7" data-lng="12.6">
                 <span data-place-number>01</span>
-                <div><h5 data-place-name>KU Lighthouse</h5><p class="dc-map-place__address">Copenhagen</p>
+                <div class="dc-map-place__body"><h5 data-place-name>KU Lighthouse</h5><p class="dc-map-place__address">Copenhagen</p>
                 <p class="dc-map-place__links"><a href="#">Get directions</a></p></div>
-              </li>
+              </li></ol></div>
+            <div class="dc-map-places__group"><h4>Food</h4><ol>
               <li data-place="nyhavn" data-category="food" data-lat="55.68" data-lng="12.59">
                 <span data-place-number>02</span>
-                <div><h5 data-place-name>Nyhavn</h5></div>
+                <div class="dc-map-place__body"><h5 data-place-name>Nyhavn</h5><p class="dc-map-place__address">Strandgade 1, Copenhagen</p></div>
               </li>
-            </ol>
-          </section>
-          <section data-map-details hidden>
-            <button type="button" data-map-back>Back</button>
-            <div data-map-details-body></div>
+            </ol></div>
           </section>
         </div>
       </div>
@@ -71,15 +71,18 @@ describe('dc-map', () => {
 
     map.markers.clear()
     map.showPlace.mockClear()
+    map.setSelected.mockClear()
+    map.showAll.mockClear()
     map.renderMap.mockReset()
-    map.renderMap.mockImplementation(async (_canvas: HTMLElement, options: { places: { slug: string; name: string }[]; onMarkerClick: (slug: string) => void }) => {
+    map.renderMap.mockImplementation(async (_canvas: HTMLElement, options: { places: { slug: string; name: string }[]; onMarkerClick: (slug: string) => void; onBack: () => void }) => {
       map.onMarkerClick = options.onMarkerClick
+      map.onBack = options.onBack
       for (const place of options.places) {
         const button = document.createElement('button')
         button.setAttribute('aria-label', place.name)
         map.markers.set(place.slug, button)
       }
-      return { marker: (slug: string) => map.markers.get(slug), showPlace: map.showPlace, showAll: vi.fn(), highlight: vi.fn(), destroy: vi.fn() }
+      return { marker: (slug: string) => map.markers.get(slug), showPlace: map.showPlace, showAll: map.showAll, setSelected: map.setSelected, highlight: vi.fn(), destroy: vi.fn() }
     })
 
     replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -98,59 +101,69 @@ describe('dc-map', () => {
     const options = map.renderMap.mock.calls[0][1]
     expect(options.tiles).toBe('/map/test.pmtiles')
     expect(options.places).toEqual([
-      { slug: 'ku-lighthouse', name: 'KU Lighthouse', number: '01', category: 'main-venue', categoryLabel: '', lat: 55.7, lng: 12.6 },
-      { slug: 'nyhavn', name: 'Nyhavn', number: '02', category: 'food', categoryLabel: '', lat: 55.68, lng: 12.59 },
+      { slug: 'ku-lighthouse', name: 'KU Lighthouse', number: '01', category: 'main-venue', categoryLabel: 'Main venue', lat: 55.7, lng: 12.6 },
+      { slug: 'nyhavn', name: 'Nyhavn', number: '02', category: 'food', categoryLabel: 'Food', lat: 55.68, lng: 12.59 },
     ])
   })
 
-  it('shows the map and turns place names into buttons', async () => {
+  it('turns places into buttons that expand their details', async () => {
     const element = await render(container)
     expect(element.querySelector<HTMLElement>('[data-map-canvas]')!.hidden).toBe(false)
     const button = element.querySelector<HTMLButtonElement>('[data-map-select="nyhavn"]')!
-    expect(button.textContent).toBe('Nyhavn')
     expect(button.closest('h5')).not.toBeNull()
+    expect(button.querySelector('.dc-map-place__name')!.textContent).toBe('Nyhavn')
+    expect(button.querySelector('.dc-map-place__meta')!.textContent).toBe('Food · Strandgade 1')
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    const more = element.querySelector(`#${button.getAttribute('aria-controls')}`)!
+    expect(more.querySelector('.dc-map-place__walk')!.textContent).toMatch(/^About \d+ minutes on foot from KU Lighthouse\.$/)
+    expect(element.querySelector('li[data-place="ku-lighthouse"] .dc-map-place__walk')!.textContent).toBe('The main venue.')
   })
 
-  it('opens the details from the list, then goes back', async () => {
+  it('selects a place from the list, then deselects it on a second click', async () => {
     const element = await render(container)
     const button = element.querySelector<HTMLButtonElement>('[data-map-select="ku-lighthouse"]')!
     button.click()
 
-    const details = element.querySelector<HTMLElement>('[data-map-details]')!
-    expect(details.hidden).toBe(false)
-    expect(element.querySelector<HTMLElement>('[data-map-list]')!.hidden).toBe(true)
-    expect(document.activeElement?.textContent).toBe('KU Lighthouse')
-    expect(details.querySelector('.dc-map-place__address')!.textContent).toBe('Copenhagen')
+    expect(button.getAttribute('aria-expanded')).toBe('true')
     expect(element.querySelector('li[data-place="ku-lighthouse"]')!.classList.contains('is-selected')).toBe(true)
-    expect(map.markers.get('ku-lighthouse')!.classList.contains('is-selected')).toBe(true)
     expect(map.markers.get('ku-lighthouse')!.getAttribute('aria-pressed')).toBe('true')
     expect(map.showPlace).toHaveBeenCalledWith('ku-lighthouse', true)
+    expect(map.setSelected).toHaveBeenLastCalledWith('ku-lighthouse')
     expect(element.querySelector('[data-map-status]')!.textContent).toBe('Showing KU Lighthouse')
     expect((replaceState.mock.calls.at(-1)![2] as URL).searchParams.get('place')).toBe('ku-lighthouse')
+    expect(element.querySelector('[data-map-google]')!.getAttribute('aria-label')).toBe('Open KU Lighthouse in Google Maps (opens in a new tab)')
 
-    element.querySelector<HTMLButtonElement>('[data-map-back]')!.click()
-    expect(details.hidden).toBe(true)
-    expect(element.querySelector<HTMLElement>('[data-map-list]')!.hidden).toBe(false)
-    expect(document.activeElement).toBe(button)
+    button.click()
+    expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(map.markers.get('ku-lighthouse')!.classList.contains('is-selected')).toBe(false)
+    expect(map.setSelected).toHaveBeenLastCalledWith(undefined)
     expect((replaceState.mock.calls.at(-1)![2] as URL).searchParams.has('place')).toBe(false)
   })
 
-  it('selects a place from its pin and returns focus to the pin', async () => {
+  it('selects a place from its pin and returns focus to the pin on Escape', async () => {
     const element = await render(container)
     const marker = map.markers.get('nyhavn')!
     element.append(marker)
     map.onMarkerClick!('nyhavn')
     expect(element.querySelector('li[data-place="nyhavn"]')!.classList.contains('is-selected')).toBe(true)
 
-    element.querySelector<HTMLElement>('[data-map-details]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    expect(element.querySelector('li[data-place="nyhavn"]')!.classList.contains('is-selected')).toBe(false)
     expect(document.activeElement).toBe(marker)
+  })
+
+  it('goes back home from the back button', async () => {
+    const element = await render(container)
+    element.querySelector<HTMLButtonElement>('[data-map-select="nyhavn"]')!.click()
+    map.onBack!()
+    expect(element.querySelector('li[data-place="nyhavn"]')!.classList.contains('is-selected')).toBe(false)
+    expect(map.showAll).toHaveBeenCalled()
   })
 
   it('opens the place from the url without moving focus or animating', async () => {
     setUrl('/page?place=nyhavn')
     const element = await render(container)
-    expect(element.querySelector<HTMLElement>('[data-map-details]')!.hidden).toBe(false)
+    expect(element.querySelector('li[data-place="nyhavn"]')!.classList.contains('is-selected')).toBe(true)
     expect(map.showPlace).toHaveBeenCalledWith('nyhavn', false)
     expect(document.activeElement).toBe(document.body)
   })
@@ -158,7 +171,7 @@ describe('dc-map', () => {
   it('ignores an unknown place in the url', async () => {
     setUrl('/page?place=atlantis')
     const element = await render(container)
-    expect(element.querySelector<HTMLElement>('[data-map-details]')!.hidden).toBe(true)
+    expect(element.querySelector('li.is-selected')).toBeNull()
   })
 
   it('keeps the list as it is when the map fails', async () => {
@@ -168,5 +181,14 @@ describe('dc-map', () => {
     expect(element.classList.contains('is-enhanced')).toBe(false)
     expect(element.querySelector<HTMLElement>('[data-map-canvas]')!.hidden).toBe(true)
     expect(element.querySelector('[data-map-select]')).toBeNull()
+  })
+})
+
+describe('walkingMinutes', () => {
+  it('estimates the walk from the straight-line distance', async () => {
+    const { walkingMinutes } = await import('./dc-map.element')
+    const from = { slug: 'a', name: 'A', number: '01', category: 'venue', categoryLabel: '', lat: 55.6, lng: 12.5 }
+    expect(walkingMinutes(from, { ...from, lat: 55.6 + 0.009 })).toBe(16)
+    expect(walkingMinutes(from, from)).toBe(1)
   })
 })
