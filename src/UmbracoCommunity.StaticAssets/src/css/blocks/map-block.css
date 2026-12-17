@@ -163,3 +163,201 @@
         width: 10rem;
     }
 }
+
+.dc-map-block {
+    --map-height: 24rem;
+    --map-pin-background: var(--color-blue);
+    --map-pin-color: var(--color-white);
+    --map-pin-ring: var(--color-white);
+    --map-pin-selected-background: var(--color-pink);
+    --map-pin-selected-color: var(--color-blue);
+    --map-selected-background: rgba(245, 193, 188, 0.35);
+
+    @media (--md) {
+        --map-height: 32rem;
+    }
+}
+
+.dc-map-block--tall {
+    @media (--md) {
+        --map-height: 42rem;
+    }
+}
+
+.dc-map-layout {
+    margin-top: var(--unit-md);
+}
+
+.dc-map-block.is-enhanced .dc-map-layout {
+    display: grid;
+    gap: var(--unit-sm);
+
+    @media (--md) {
+        grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+        gap: var(--unit);
+    }
+}
+
+.dc-map-layout .dc-map-places {
+    margin-top: 0;
+}
+
+.dc-map-canvas {
+    height: var(--map-height);
+    overflow: hidden;
+    border-radius: var(--radius-card);
+    background-color: var(--color-identity-smoke);
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.dc-map-block.is-enhanced .dc-map-panel {
+    @media (--md) {
+        height: var(--map-height);
+        overflow-y: auto;
+        border-radius: var(--radius-card);
+        background-color: var(--color-white);
+    }
+}
+
+.dc-map-details {
+    padding: var(--unit);
+    background-color: var(--color-white);
+    border-radius: var(--radius-card);
+    color: var(--color-blue);
+
+    &[hidden] {
+        display: none;
+    }
+
+    @media (--md) {
+        padding: var(--unit-md);
+    }
+}
+
+.dc-map-details__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin-bottom: var(--unit-sm);
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.dc-map-details__name {
+    margin: 0 0 var(--unit-xs);
+    font-size: var(--font-size-h4);
+
+    &:focus {
+        outline: none;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--focus-outline-color);
+        outline-offset: 2px;
+    }
+}
+
+.dc-map-details__body {
+    > img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 4 / 3;
+        margin-bottom: var(--unit-sm);
+        object-fit: cover;
+        border-radius: 0.5rem;
+    }
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+.dc-map-place__select {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.dc-map-place.is-selected {
+    background-color: var(--map-selected-background);
+
+    .dc-map-place__number {
+        background-color: var(--map-pin-selected-background);
+    }
+}
+
+.dc-map-marker {
+    --pin-size: 2.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--pin-size);
+    height: var(--pin-size);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--map-pin-color);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border: 2px solid var(--map-pin-ring);
+        border-radius: 50% 50% 50% 0;
+        background-color: var(--map-pin-background);
+        box-shadow: 0 2px 6px rgba(27, 38, 79, 0.35);
+        translate: 0 calc(var(--pin-size) * -0.207);
+        rotate: -45deg;
+    }
+
+    &:hover,
+    &.is-selected {
+        z-index: 1;
+        color: var(--map-pin-selected-color);
+
+        &::before {
+            background-color: var(--map-pin-selected-background);
+        }
+    }
+
+    &.is-selected {
+        --pin-size: 2.75rem;
+    }
+
+    &:focus-visible {
+        z-index: 1;
+        outline: 3px solid var(--focus-outline-color);
+        outline-offset: 2px;
+    }
+}
+
+.dc-map-marker__number {
+    position: relative;
+    translate: 0 calc(var(--pin-size) * -0.207);
+}

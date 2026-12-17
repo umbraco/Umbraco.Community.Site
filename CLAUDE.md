@@ -507,12 +507,13 @@ The **Map location** property editor (schema `UmbracoCommunity.MapLocation`, UI 
 - **Server** (`UmbracoCommunity.Web/Features/Maps/`):
   - `MapLocationPropertyEditor` validates the value and stores it as `{ "lat": …, "lng": … }`, rounded to 6 decimals (`MapLocationValue`).
   - `MapLocationValueConverter` returns a `MapPoint` (`Latitude`, `Longitude`, `Coordinates`, `GoogleDirectionsUrl`).
-- **Map block** (`mapBlock` + `settingsMapBlock`, in progress: list view done, no interactive map yet): in the ROOT content block grid and the `eventsHome` Block Restrictions rule only.
+- **Map block** (`mapBlock` + `settingsMapBlock`, in progress: list and interactive map done, map style still to do): in the ROOT content block grid and the `eventsHome` Block Restrictions rule only.
   - Content: tagline, title and subtitle, `Locations` ("Places", *Map location items*, min 1) and `ListHeading` ("Places" when empty).
   - Each `MapLocation`: `LocationName`, `Category` (*Dropdown - map location categories*: `main-venue`, `venue`, `food`, `social`, `hotel`, `transport`, `parking`, `other`; the view compares these exact values, an unknown one counts as `other`), `Point`, `Address`, `Description`, `Image`, `Link`.
   - Settings: `ISettingsBlockId`, `ISettingsColour`, `MapHeight` (`medium` / `tall`).
   - The partial (`Models/ContentModels/MapBlock.cs`) adds `Items` (places with a name and a point), `Groups` (places by category in dropdown order, numbered 01, 02… across groups, each with a unique slug from its name, Danish letters spelled out), `ResolvedListHeading` and `IsTall(settings)`.
   - View (`Views/Partials/Blocks/MapBlock.cshtml`, `css/blocks/map-block.css`): the server-rendered list of places, grouped by category, with address, description, image, link and *Get directions* (Google Maps, new tab). It works without JavaScript and is the accessible alternative to the map. Each place is `li#place-{slug}` with `data-place`, `data-category`, `data-lat` and `data-lng` for the map component to pick up.
+  - Map (`<dc-map>`, `components/map/`): wraps the block. Near the viewport it lazy-loads MapLibre (`map-renderer.ts`, its own chunk) with the PMTiles tiles and fits every place, with numbered `<button>` pins and `cooperativeGestures`. Place names in the list become buttons. Selecting a pin or a place highlights both (`is-selected`, pins `aria-pressed`), flies to it (jumps with reduced motion), shows its details in place of the list (beside the map from `--md`, under it on phones), moves focus to the details heading, announces it in `[data-map-status]` and keeps `?place={slug}` with `history.replaceState`. Back (or Escape) brings the list back and returns focus to the pin or name. If WebGL or the tiles fail, the list stays as it is. Pin colours are `--map-pin-*` tokens, overridden for Codegarden in `themes/codegarden.css`.
 
 ### Video Hero
 

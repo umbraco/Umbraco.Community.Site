@@ -27,3 +27,10 @@
         --font-size-h3: 28px;
     }
 }
+
+[data-site="eventsHome"] .dc-map-block {
+    --map-pin-background: var(--color-identity-dark);
+    --map-pin-selected-background: var(--color-identity-orange);
+    --map-pin-selected-color: var(--color-identity-dark);
+    --map-selected-background: rgba(247, 156, 55, 0.18);
+}
