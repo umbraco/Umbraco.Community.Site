@@ -1,0 +1,16 @@
+{
+  "Name": "Map location",
+  "EditorAlias": "UmbracoCommunity.MapLocation",
+  "EditorUiAlias": "UmbracoCommunity.PropertyEditorUi.MapLocation",
+  "Configuration": {},
+  "Parent": "umb://data-type-container/b95afc8bd3804eb3af46f269bc25f20f",
+  "Udi": "umb://data-type/db5d5e35ed944f879c0d71eb8beb8f99",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/b95afc8bd3804eb3af46f269bc25f20f",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0"
+}

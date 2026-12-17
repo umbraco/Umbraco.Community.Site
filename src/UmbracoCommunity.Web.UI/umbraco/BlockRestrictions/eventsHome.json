@@ -36,6 +36,8 @@
     "linkItem",
     "linkWithIcon",
     "linkWithIconAndCaption",
+    "mapBlock",
+    "mapLocation",
     "navigationSection",
     "navigationSectionColumn",
     "persona",

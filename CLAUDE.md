@@ -507,6 +507,11 @@ The **Map location** property editor (schema `UmbracoCommunity.MapLocation`, UI 
 - **Server** (`UmbracoCommunity.Web/Features/Maps/`):
   - `MapLocationPropertyEditor` validates the value and stores it as `{ "lat": …, "lng": … }`, rounded to 6 decimals (`MapLocationValue`).
   - `MapLocationValueConverter` returns a `MapPoint` (`Latitude`, `Longitude`, `Coordinates`, `GoogleDirectionsUrl`).
+- **Map block** (`mapBlock` + `settingsMapBlock`, in progress, no view yet): in the ROOT content block grid and the `eventsHome` Block Restrictions rule only.
+  - Content: tagline, title and subtitle, `Locations` ("Places", *Map location items*, min 1) and `ListHeading` ("Places" when empty).
+  - Each `MapLocation`: `LocationName`, `Category` (*Dropdown - map location categories*: `main-venue`, `venue`, `food`, `social`, `hotel`, `transport`, `parking`, `other`; the view will compare these exact values), `Point`, `Address`, `Description`, `Image`, `Link`.
+  - Settings: `ISettingsBlockId`, `ISettingsColour`, `MapHeight` (`medium` / `tall`).
+  - The partial (`Models/ContentModels/MapBlock.cs`) adds `Items` (places with a name and a point), `ResolvedListHeading` and `IsTall(settings)`.
 
 ### Video Hero
 

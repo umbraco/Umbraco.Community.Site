@@ -1,0 +1,55 @@
+{
+  "Name": "[Settings] Map block",
+  "Alias": "settingsMapBlock",
+  "AllowedTemplates": [],
+  "Icon": "icon-settings",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+  "CompositionContentTypes": [
+    "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+    "umb://document-type/a7706b68c3a3411d9550557f83a5d97d"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "5327b089-7525-41ec-9005-a66c91be8065",
+      "Name": "Settings",
+      "Alias": "settings",
+      "PropertyTypes": [
+        {
+          "Key": "9e2bce63-9945-466e-be96-be29069b5907",
+          "Alias": "mapHeight",
+          "DataType": "umb://data-type/66059b73b72c4919a6b12ab74caa96b1",
+          "ValueType": "System.String",
+          "Description": "Medium if nothing is picked",
+          "Name": "Map height"
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/1657e959dfc34b62899938d68f47488e",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/66059b73b72c4919a6b12ab74caa96b1",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/1eeeb1ee22cb44f690cce5c8785fefb7",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/a7706b68c3a3411d9550557f83a5d97d",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0"
+}

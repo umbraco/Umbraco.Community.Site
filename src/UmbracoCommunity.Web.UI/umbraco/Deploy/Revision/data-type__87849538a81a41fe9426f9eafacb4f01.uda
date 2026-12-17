@@ -1,0 +1,82 @@
+{
+  "Name": "Dropdown - map location categories",
+  "EditorAlias": "Umbraco.Community.Contentment.DataList",
+  "EditorUiAlias": "Umb.Contentment.PropertyEditorUi.DataList",
+  "Configuration": {
+    "dataSource": [
+      {
+        "key": "Umbraco.Community.Contentment.DataEditors.UserDefinedDataListSource, Umbraco.Community.Contentment",
+        "value": {
+          "items": [
+            {
+              "name": "Main venue",
+              "value": "main-venue",
+              "icon": "icon-home",
+              "description": ""
+            },
+            {
+              "name": "Venue",
+              "value": "venue",
+              "icon": "icon-store",
+              "description": ""
+            },
+            {
+              "name": "Food \u0026 drinks",
+              "value": "food",
+              "icon": "icon-coffee",
+              "description": ""
+            },
+            {
+              "name": "Social",
+              "value": "social",
+              "icon": "icon-users",
+              "description": ""
+            },
+            {
+              "name": "Hotel",
+              "value": "hotel",
+              "icon": "icon-hotel",
+              "description": ""
+            },
+            {
+              "name": "Transport",
+              "value": "transport",
+              "icon": "icon-train",
+              "description": ""
+            },
+            {
+              "name": "Parking",
+              "value": "parking",
+              "icon": "icon-car",
+              "description": ""
+            },
+            {
+              "name": "Other",
+              "value": "other",
+              "icon": "icon-map-marker",
+              "description": ""
+            }
+          ]
+        }
+      }
+    ],
+    "listEditor": [
+      {
+        "key": "Umbraco.Community.Contentment.DataEditors.DropdownListDataListEditor, Umbraco.Community.Contentment",
+        "value": {
+          "allowEmpty": true
+        }
+      }
+    ]
+  },
+  "Parent": "umb://data-type-container/93184e7d425144b9969a4eb1a9bc6bd4",
+  "Udi": "umb://data-type/87849538a81a41fe9426f9eafacb4f01",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/93184e7d425144b9969a4eb1a9bc6bd4",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0"
+}

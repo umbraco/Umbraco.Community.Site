@@ -1,0 +1,14 @@
+{
+  "Name": "Text string (max 60)",
+  "EditorAlias": "Umbraco.TextBox",
+  "EditorUiAlias": "Umb.PropertyEditorUi.TextBox",
+  "DatabaseType": "Nvarchar",
+  "Configuration": {
+    "maxChars": 60,
+    "inputType": "text"
+  },
+  "Udi": "umb://data-type/7406480ebb304bb1b2e42f302e6ce4e1",
+  "Dependencies": [],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0"
+}

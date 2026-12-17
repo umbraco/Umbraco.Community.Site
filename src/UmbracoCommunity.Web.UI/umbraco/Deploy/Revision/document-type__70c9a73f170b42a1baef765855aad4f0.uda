@@ -1,0 +1,70 @@
+{
+  "Name": "Map block",
+  "Alias": "mapBlock",
+  "AllowedTemplates": [],
+  "Icon": "icon-map-location",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+  "CompositionContentTypes": [
+    "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+    "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8"
+  ],
+  "PropertyGroups": [
+    {
+      "Key": "ad783575-bd80-4b5d-a184-d3bf182f9909",
+      "Name": "Content",
+      "Type": 1,
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "bd8424f9-e3b2-440b-ac42-079aeedbcab2",
+          "Alias": "locations",
+          "DataType": "umb://data-type/ee726ec8db5d4224b8d0668eccb1f5d8",
+          "ValueType": "Umbraco.Cms.Core.Models.Blocks.BlockListModel",
+          "Description": "The places to pin on the map, in the order they are listed",
+          "Mandatory": true,
+          "Name": "Places"
+        },
+        {
+          "Key": "e3f17a75-aa4e-4382-be4a-4bb577e639c6",
+          "Alias": "listHeading",
+          "DataType": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+          "ValueType": "System.String",
+          "Description": "Optional. Heading above the list of places, \u0022Places\u0022 if empty",
+          "Name": "List heading",
+          "SortOrder": 1
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/70c9a73f170b42a1baef765855aad4f0",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0cc0eba1996042c9bf9b60e150b429ae",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/ee726ec8db5d4224b8d0668eccb1f5d8",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/42530661a2d1497c8a86e070dad6b97f",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/535ffb6ef9e643fd8a59eb0aa09488f8",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0"
+}

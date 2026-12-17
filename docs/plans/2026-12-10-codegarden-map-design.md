@@ -44,7 +44,7 @@ Instead, add our own property editor to the Extensions project, like the YouTube
 - The editor loads lazily: 1.5 MB (360 kB gzipped) plus the 521 kB worker
 - The Extensions Vite build now has `base: "./"`, so the worker URL resolves under `App_Plugins`
 - Tests: 20 Vitest tests for parsing (`npm test` in `Extensions/Client`) and 17 xUnit tests for `MapLocationValue`
-- Paste, click, drag, clear and the outside-area warning were checked by mounting the element in the backoffice. The *Map location* data type doesn't exist yet; it's created with the content model (step 4)
+- Paste, click, drag, clear and the outside-area warning were checked by mounting the element in the backoffice. The *Map location* data type came with the content model (step 4)
 
 ## 3. Content model
 
@@ -52,29 +52,31 @@ Instead, add our own property editor to the Extensions project, like the YouTube
 
 | Property | Type | Notes |
 |---|---|---|
-| `Locations` | Block List of `MapLocation`, min 1 | Required |
+| `Locations` | *Map location items* (Block List of `MapLocation`, min 1) | Required, shown as "Places" |
 | `ListHeading` | Textstring, optional | Heading over the place list ("Places"); a default when empty |
 
 ### `MapLocation` (element)
 
 | Property | Type | Notes |
 |---|---|---|
-| `LocationName` | Textstring, max 60 | Required |
-| `Category` | Dropdown, fixed list | Venue / Social / Hotel / Food / Parking / Transport; sets pin icon and the list grouping. The view compares these exact values |
-| `Point` | *Map location* | Required |
-| `Address` | Textarea, optional | Shown in the panel |
+| `LocationName` | *Text string (max 60)* | Required, shown as "Name" |
+| `Category` | *Dropdown - map location categories* (Contentment, starts empty) | Required. `main-venue`, `venue`, `food`, `social`, `hotel`, `transport`, `parking`, `other`; sets pin icon and the list grouping. The view compares these exact values |
+| `Point` | *Map location* | Required, shown as "Location" |
+| `Address` | Textarea, optional | One line per row; shown in the panel |
 | `Description` | Rich text (minimal), optional | |
-| `Image` | Media picker, optional | Shown in the panel |
+| `Image` | Image Media Picker, optional | Shown in the panel |
 | `Link` | Multi URL picker, max 1, optional | "Read more" |
 
 ### `SettingsMapBlock`
 
 - `ISettingsBlockId`, `ISettingsColour`
-- `MapHeight`: Medium / Tall (generic radio data type if one fits)
+- `MapHeight`: *Radio button list - medium or tall* (`medium` / `tall`; nothing picked = medium)
 
 The initial view fits all pins (`fitBounds` with padding). No stored zoom level, so adding a far-away hotel just widens the view.
 
-Allowed in the `eventsHome` Block Restrictions rule only, at first.
+Allowed in the ROOT content block grid (Basic blocks group) and the `eventsHome` Block Restrictions rule only, at first.
+
+The content-model partial (`Models/ContentModels/MapBlock.cs`) adds `IdHash`, `Items` (places with a name and a point), `ResolvedListHeading` and `IsTall(settings)`.
 
 ## 4. Front end
 
@@ -147,6 +149,5 @@ CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overr
 ## 7. Open questions
 
 - Is the area fixed (Copenhagen) or should a tile file be pickable per block? Proposed: one file per site for now
-- The prototype has an *Other* category (the tattoo shop) that §3's fixed list lacks: add it, or map such places to an existing one?
 - Who supplies the places list and pictures for 2027?
 - Do we want the illustrated map as a later option, or is the vector map enough?

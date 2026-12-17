@@ -1,0 +1,30 @@
+{
+  "Name": "Map location items",
+  "EditorAlias": "Umbraco.BlockList",
+  "EditorUiAlias": "Umb.PropertyEditorUi.BlockList",
+  "Configuration": {
+    "blocks": [
+      {
+        "contentElementTypeKey": "bcfe72cb-7d0b-4e40-bb1f-84257c33a384",
+        "label": "${ locationName }"
+      }
+    ],
+    "validationLimit": {
+      "min": 1,
+      "max": null
+    }
+  },
+  "Parent": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+  "Udi": "umb://data-type/ee726ec8db5d4224b8d0668eccb1f5d8",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type-container/4088bdcaefa84dde9cfde7281c63b076",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type/bcfe72cb7d0b4e40bb1f84257c33a384"
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
+  "__version": "19.0.0"
+}

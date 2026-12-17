@@ -1,0 +1,125 @@
+{
+  "Name": "Map location",
+  "Alias": "mapLocation",
+  "AllowedTemplates": [],
+  "Icon": "icon-map-marker",
+  "Thumbnail": "folder.png",
+  "Permissions": {
+    "IsElementType": true,
+    "AllowedChildContentTypes": []
+  },
+  "Parent": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+  "CompositionContentTypes": [],
+  "PropertyGroups": [
+    {
+      "Key": "779c23af-81ab-476c-a87b-d8a2667f845d",
+      "Name": "Content",
+      "Alias": "content",
+      "PropertyTypes": [
+        {
+          "Key": "4349cc55-eb6c-422c-8437-81b26b62ace4",
+          "Alias": "locationName",
+          "DataType": "umb://data-type/7406480ebb304bb1b2e42f302e6ce4e1",
+          "ValueType": "System.String",
+          "Description": "Max 60 characters",
+          "Mandatory": true,
+          "Name": "Name"
+        },
+        {
+          "Key": "4b6f5692-6a9f-48b8-9513-9c48d76c117c",
+          "Alias": "category",
+          "DataType": "umb://data-type/87849538a81a41fe9426f9eafacb4f01",
+          "ValueType": "System.String",
+          "Description": "Sets the pin icon and where it is listed",
+          "Mandatory": true,
+          "Name": "Category",
+          "SortOrder": 1
+        },
+        {
+          "Key": "6754d844-dd6f-4448-bc24-5f7b5e02bd5e",
+          "Alias": "link",
+          "DataType": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+          "ValueType": "Umbraco.Cms.Core.Models.Link",
+          "Description": "Optional. E.g. the place\u0027s own website",
+          "Name": "Link",
+          "SortOrder": 6
+        },
+        {
+          "Key": "a1f442bc-f979-487e-91ec-a40f7c0b20b1",
+          "Alias": "point",
+          "DataType": "umb://data-type/db5d5e35ed944f879c0d71eb8beb8f99",
+          "ValueType": "UmbracoCommunity.Web.Features.Maps.MapPoint",
+          "Description": "Paste a Google Maps link or coordinates, or click the map",
+          "Mandatory": true,
+          "Name": "Location",
+          "SortOrder": 2
+        },
+        {
+          "Key": "ba6f9620-68cd-407c-a532-19a6aa5dfaac",
+          "Alias": "image",
+          "DataType": "umb://data-type/ad9f0cf2bda245d59ea1a63cfc873fd3",
+          "ValueType": "Umbraco.Cms.Core.Models.MediaWithCrops",
+          "Description": "Optional",
+          "Name": "Image",
+          "SortOrder": 5
+        },
+        {
+          "Key": "ec039b2a-2ac7-4bdc-9061-390d303ab471",
+          "Alias": "description",
+          "DataType": "umb://data-type/ca90c9500aff4e72b976a30b1ac57dad",
+          "ValueType": "Umbraco.Cms.Core.Strings.IHtmlEncodedString",
+          "Description": "Optional. A sentence or two",
+          "Name": "Description",
+          "SortOrder": 4
+        },
+        {
+          "Key": "feec0b14-c525-4cac-a01e-100b8b10007f",
+          "Alias": "address",
+          "DataType": "umb://data-type/c6bac0dd4ab945b18e30e4b619ee5da3",
+          "ValueType": "System.String",
+          "Description": "Optional. One line per row",
+          "Name": "Address",
+          "SortOrder": 3
+        }
+      ]
+    }
+  ],
+  "PropertyTypes": [],
+  "Udi": "umb://document-type/bcfe72cb7d0b4e40bb1f84257c33a384",
+  "Dependencies": [
+    {
+      "Udi": "umb://data-type/0bdffabfddf745c5a93bc0c66930f43d",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/7406480ebb304bb1b2e42f302e6ce4e1",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/87849538a81a41fe9426f9eafacb4f01",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/ad9f0cf2bda245d59ea1a63cfc873fd3",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/c6bac0dd4ab945b18e30e4b619ee5da3",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/ca90c9500aff4e72b976a30b1ac57dad",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://data-type/db5d5e35ed944f879c0d71eb8beb8f99",
+      "Ordering": true
+    },
+    {
+      "Udi": "umb://document-type-container/586b3f1c92dc4cf6afdeb06ad40ad1e8",
+      "Ordering": true
+    }
+  ],
+  "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.ContentType.DocumentTypeArtifact",
+  "__version": "19.0.0"
+}

@@ -344,6 +344,14 @@
         "settingsElementTypeKey": "b91a0322-2ac5-48d2-8b11-f2e1abe5028b",
         "editorSize": "large",
         "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
+      },
+      {
+        "contentElementTypeKey": "70c9a73f-170b-42a1-baef-765855aad4f0",
+        "allowAtRoot": true,
+        "allowInAreas": true,
+        "settingsElementTypeKey": "1657e959-dfc3-4b62-8999-38d68f47488e",
+        "editorSize": "large",
+        "groupKey": "0fb3559d-50a3-4e9d-befd-fee52c418208"
       }
     ],
     "useLiveEditing": true,
@@ -392,6 +400,9 @@
     },
     {
       "Udi": "umb://document-type/13bb51026cde45ad8b4d716f6899b3e8"
+    },
+    {
+      "Udi": "umb://document-type/1657e959dfc34b62899938d68f47488e"
     },
     {
       "Udi": "umb://document-type/192ec43aea4a42f7a09d48abf9c2e09f"
@@ -449,6 +460,9 @@
     },
     {
       "Udi": "umb://document-type/6f689d5b3cd64b0387f2720f626cf50a"
+    },
+    {
+      "Udi": "umb://document-type/70c9a73f170b42a1baef765855aad4f0"
     },
     {
       "Udi": "umb://document-type/76b1f843a56b4e60b2165460b730ea5c"
@@ -563,5 +577,5 @@
     }
   ],
   "__type": "Umbraco.Deploy.Infrastructure,Umbraco.Deploy.Infrastructure.Artifacts.DataTypeArtifact",
-  "__version": "19.0.0-rc1"
+  "__version": "19.0.0"
 }
