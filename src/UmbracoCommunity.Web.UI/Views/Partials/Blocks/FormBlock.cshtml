@@ -1,4 +1,5 @@
 @inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<FormBlock, SettingsFormBlock>>
+@inject UmbracoCommunity.FormsEntryLimit.IEntryLimitService EntryLimitService
 
 @if (!Model.Content.Form.HasValue)
 {
@@ -13,8 +14,18 @@
             @{
                 ViewData.TemplateInfo.HtmlFieldPrefix = "";
                 var isStepped = Model.Settings?.EnableSteppedForm == true;
+                var entryLimit = EntryLimitService.GetStatus(Model.Content.Form.Value);
             }
-            @if (isStepped)
+            @if (entryLimit.IsFull)
+            {
+                <div class="dc-form-full">
+                    @foreach (var paragraph in entryLimit.Message!.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        <p>@paragraph</p>
+                    }
+                </div>
+            }
+            else if (isStepped)
             {
                 <dc-form-steps>
                     <umb-forms-render form-id="@Model.Content.Form.Value" />
