@@ -232,7 +232,7 @@ Located in `Features/Sessionize/`, this feature integrates with the Sessionize p
 - `sessionize-speaker-dialog.element.ts` - Speaker details modal
 
 **Program filter bar & timeline** (#423, colours are placeholders until Marketing approves them):
-- A sticky bar holds the day, In person / Streamed (Sessionize's free-ticket flag), Topics (category tags) and Audience (business/technical) dropdowns, the session count and the timezone chip. Below 1024px the timeline is replaced by a list and the filters move into a Filters sheet that reuses `<dc-program-dropdown>`. Filters are OR within a category and AND across categories.
+- A sticky bar holds the day, In person / Livestreamed (Sessionize's free-ticket flag), Topics (category tags) and Audience (business/technical) dropdowns, the session count and the timezone chip. Below 1024px the timeline is replaced by a list and the filters move into a Filters sheet that reuses `<dc-program-dropdown>`. Filters are OR within a category and AND across categories.
 - The bar is bright blue at rest and when stuck; the header is flat once scrolled on this page only (`css/layout/header.css`), and `main:has(dc-sessionize-program)` clips horizontal overflow (`css/base/base.css`).
 - **Compact hours**: full-height hours (260px) are the 09:00–18:00 Copenhagen block expressed in the selected timezone; every other hour is compact (110px). The offset is taken per event day (not today) so daylight saving is right for June, and the block wraps past midnight, so Sydney and Tokyo get two full-height stretches. Applies to every timezone, with no special case.
 - A session whose end falls at or before its start in the selected timezone is treated as ending the next day (the grid extends past 24:00).
