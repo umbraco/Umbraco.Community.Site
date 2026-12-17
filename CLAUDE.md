@@ -507,11 +507,12 @@ The **Map location** property editor (schema `UmbracoCommunity.MapLocation`, UI 
 - **Server** (`UmbracoCommunity.Web/Features/Maps/`):
   - `MapLocationPropertyEditor` validates the value and stores it as `{ "lat": …, "lng": … }`, rounded to 6 decimals (`MapLocationValue`).
   - `MapLocationValueConverter` returns a `MapPoint` (`Latitude`, `Longitude`, `Coordinates`, `GoogleDirectionsUrl`).
-- **Map block** (`mapBlock` + `settingsMapBlock`, in progress, no view yet): in the ROOT content block grid and the `eventsHome` Block Restrictions rule only.
+- **Map block** (`mapBlock` + `settingsMapBlock`, in progress: list view done, no interactive map yet): in the ROOT content block grid and the `eventsHome` Block Restrictions rule only.
   - Content: tagline, title and subtitle, `Locations` ("Places", *Map location items*, min 1) and `ListHeading` ("Places" when empty).
-  - Each `MapLocation`: `LocationName`, `Category` (*Dropdown - map location categories*: `main-venue`, `venue`, `food`, `social`, `hotel`, `transport`, `parking`, `other`; the view will compare these exact values), `Point`, `Address`, `Description`, `Image`, `Link`.
+  - Each `MapLocation`: `LocationName`, `Category` (*Dropdown - map location categories*: `main-venue`, `venue`, `food`, `social`, `hotel`, `transport`, `parking`, `other`; the view compares these exact values, an unknown one counts as `other`), `Point`, `Address`, `Description`, `Image`, `Link`.
   - Settings: `ISettingsBlockId`, `ISettingsColour`, `MapHeight` (`medium` / `tall`).
-  - The partial (`Models/ContentModels/MapBlock.cs`) adds `Items` (places with a name and a point), `ResolvedListHeading` and `IsTall(settings)`.
+  - The partial (`Models/ContentModels/MapBlock.cs`) adds `Items` (places with a name and a point), `Groups` (places by category in dropdown order, numbered 01, 02… across groups, each with a unique slug from its name, Danish letters spelled out), `ResolvedListHeading` and `IsTall(settings)`.
+  - View (`Views/Partials/Blocks/MapBlock.cshtml`, `css/blocks/map-block.css`): the server-rendered list of places, grouped by category, with address, description, image, link and *Get directions* (Google Maps, new tab). It works without JavaScript and is the accessible alternative to the map. Each place is `li#place-{slug}` with `data-place`, `data-category`, `data-lat` and `data-lng` for the map component to pick up.
 
 ### Video Hero
 

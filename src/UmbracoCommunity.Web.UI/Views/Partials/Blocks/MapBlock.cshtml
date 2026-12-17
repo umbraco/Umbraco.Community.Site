@@ -1,0 +1,80 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<MapBlock, SettingsMapBlock>>
+@using System.Globalization
+
+@{
+    var block = Model.Content;
+    var hasBg = Model.Settings.HasBg();
+    var bgIsDark = hasBg && Model.Settings.IsDark();
+    var groups = block.Groups;
+}
+
+@if (groups.Any())
+{
+    <div class="dc-map-block @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty) @(MapBlock.IsTall(Model.Settings) ? "dc-map-block--tall" : string.Empty)"
+         id="@(string.IsNullOrWhiteSpace(Model.Settings?.BlockId) ? null : Model.Settings.BlockId)" data-map-block="@block.IdHash">
+        @if (hasBg)
+        {
+            <style asp-add-nonce="true">
+                [data-map-block="@block.IdHash"] {
+                    --block-background-color: @Model.Settings!.BackgroundColour!.Color;
+                }
+            </style>
+        }
+
+        <partial name="~/Views/Partials/Components/BlockIntro.cshtml" model="block" />
+
+        <section class="dc-map-places" aria-labelledby="@block.IdHash-places">
+            <h3 class="dc-map-places__heading" id="@block.IdHash-places">@block.ResolvedListHeading</h3>
+            @foreach (var group in groups)
+            {
+                <div class="dc-map-places__group" data-category="@group.Category">
+                    <h4 class="dc-map-places__group-title">@group.Label</h4>
+                    <ol class="dc-map-places__list" role="list">
+                        @foreach (var place in group.Places)
+                        {
+                            await RenderPlace(place, group.Category);
+                        }
+                    </ol>
+                </div>
+            }
+        </section>
+    </div>
+}
+
+@functions {
+    async Task RenderPlace(MapPlace place, string category)
+    {
+        var location = place.Location;
+        var point = location.Point!;
+        var description = location.Description?.ToHtmlString();
+        var link = string.IsNullOrWhiteSpace(location.Link?.Url) ? null : location.Link;
+        var linkText = string.IsNullOrWhiteSpace(link?.Name) ? "Read more" : link!.Name;
+
+        <li class="dc-map-place" id="place-@place.Slug" data-place="@place.Slug" data-category="@category"
+            data-lat="@point.Latitude.ToString(CultureInfo.InvariantCulture)" data-lng="@point.Longitude.ToString(CultureInfo.InvariantCulture)">
+            <span class="dc-map-place__number" aria-hidden="true">@MapBlock.Pad(place.Number)</span>
+            <div class="dc-map-place__body">
+                <h5 class="dc-map-place__name">@location.LocationName</h5>
+                @if (!string.IsNullOrWhiteSpace(location.Address))
+                {
+                    <p class="dc-map-place__address">@location.Address</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(description))
+                {
+                    <div class="dc-map-place__description">@Html.Raw(description)</div>
+                }
+                <p class="dc-map-place__links">
+                    @if (link != null)
+                    {
+                        <a href="@link.Url" target="@link.Target" rel="@(link.Target == "_blank" ? "noopener" : null)">@linkText@if (string.IsNullOrWhiteSpace(link.Name)) {<span class="sr-only"> about @location.LocationName</span>}</a>
+                    }
+                    <a class="dc-map-place__directions" href="@point.GoogleDirectionsUrl" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> to @location.LocationName (opens in a new tab)</span><partial name="~/Views/Partials/Icons/ExternalLink.cshtml" /></a>
+                </p>
+            </div>
+            @if (location.Image != null)
+            {
+                <img class="dc-map-place__image" src="@location.Image.GetCropUrl(width: 320, height: 240)" width="160" height="120" alt="" loading="lazy">
+            }
+        </li>
+    }
+}
