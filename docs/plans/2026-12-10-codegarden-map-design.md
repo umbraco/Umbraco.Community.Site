@@ -115,6 +115,21 @@ CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overr
 - **Licences**: glyphs are OFL; the icons are MIT (derived from Mapzen's tangrams/icons), notice kept in `wwwroot/map/sprites/LICENSE.md`; the style design is CC0. Only the OSM attribution must be visible
 - **Not checked**: a full production build served by the site
 
+### Area and test places (17-12-2026)
+
+- The map is centred on **Copenhagen**: Øksnehallen in Kødbyen, Vesterbro (55.6697, 12.5606). The Odense tiles were for the spike only; re-extract for Copenhagen (venue area + margin, reaching the old town) and rename the file before the block ships
+- Test places come from the *Getting around Codegarden – map prototype* artifact (https://claude.ai/artifact/8nN8pweLhM9DmWtaqhJmN4). The initial view fits the five around the venue; Central Station and the tattoo shop sit further out
+
+| Place | Category | Address | Lat, lng |
+|---|---|---|---|
+| Øksnehallen | Venue (main) | Halmtorvet 11, 1700 København V | 55.6697, 12.5606 |
+| Copenhagen Conference | Venue | Tietgensgade 65, 1704 København V | 55.67069, 12.5636 |
+| Warpigs | Food | Flæsketorvet 25-37, 1711 København V | 55.6676, 12.5608 |
+| Hart Bakery | Food | Høkerboderne 17, 1712 København V | 55.6683, 12.5594 |
+| Ismageriet | Food | Flæsketorvet 45, 1711 København V | 55.6671, 12.5619 |
+| Central Station | Transport ("Start here") | Bernstorffsgade 16, 1577 København V | 55.6727, 12.5647 |
+| Tattoo shop | Other | Klosterstræde 22, 1157 København K | 55.6788, 12.5763 |
+
 ## 6. Breakdown
 
 1. **Spike**: extract tiles for the venue area, render with MapLibre in a scratch page, check size, range requests on Cloud, CSP (worker) and rough styling. Go/no-go for the approach
@@ -131,6 +146,7 @@ CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overr
 
 ## 7. Open questions
 
-- Is the area fixed (Odense) or should a tile file be pickable per block? Proposed: one file per site for now
+- Is the area fixed (Copenhagen) or should a tile file be pickable per block? Proposed: one file per site for now
+- The prototype has an *Other* category (the tattoo shop) that §3's fixed list lacks: add it, or map such places to an existing one?
 - Who supplies the places list and pictures for 2027?
 - Do we want the illustrated map as a later option, or is the vector map enough?
