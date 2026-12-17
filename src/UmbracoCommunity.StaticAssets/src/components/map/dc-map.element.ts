@@ -46,6 +46,7 @@ export class DcMapElement extends HTMLElement {
             name: item.querySelector("[data-place-name]")?.textContent?.trim() ?? "",
             number: item.querySelector("[data-place-number]")?.textContent?.trim() ?? "",
             category: item.dataset.category ?? "other",
+            categoryLabel: item.closest(".dc-map-places__group")?.querySelector("h4")?.textContent?.trim() ?? "",
             lat: Number(item.dataset.lat),
             lng: Number(item.dataset.lng),
         }));
@@ -137,6 +138,7 @@ export class DcMapElement extends HTMLElement {
             marker?.classList.toggle("is-selected", selected);
             marker?.setAttribute("aria-pressed", String(selected));
         }
+        this.#map?.highlight(slug);
     }
 
     #announce(message: string) {

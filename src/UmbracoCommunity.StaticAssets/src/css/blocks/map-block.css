@@ -144,8 +144,28 @@
 }
 
 .dc-map-place__directions svg {
-    margin-left: 0.25rem;
     vertical-align: -0.125em;
+}
+
+.dc-map-place__directions svg:first-child {
+    margin-right: 0.375rem;
+}
+
+.dc-map-place__directions svg:last-child {
+    margin-left: 0.25rem;
+}
+
+.dc-map-place__address {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.375rem;
+
+    svg {
+        flex: none;
+        width: 1em;
+        height: 1em;
+        margin-top: 0.15em;
+    }
 }
 
 .dc-map-place__image {
@@ -308,10 +328,9 @@
 }
 
 .dc-map-marker {
-    --pin-size: 2.25rem;
+    --pin-size: 1.75rem;
     display: flex;
     align-items: center;
-    justify-content: center;
     width: var(--pin-size);
     height: var(--pin-size);
     padding: 0;
@@ -324,40 +343,142 @@
     font-variant-numeric: tabular-nums;
     cursor: pointer;
 
-    &::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border: 2px solid var(--map-pin-ring);
-        border-radius: 50% 50% 50% 0;
-        background-color: var(--map-pin-background);
-        box-shadow: 0 2px 6px rgba(27, 38, 79, 0.35);
-        translate: 0 calc(var(--pin-size) * -0.207);
-        rotate: -45deg;
-    }
-
     &:hover,
     &.is-selected {
         z-index: 1;
         color: var(--map-pin-selected-color);
-
-        &::before {
-            background-color: var(--map-pin-selected-background);
-        }
-    }
-
-    &.is-selected {
-        --pin-size: 2.75rem;
     }
 
     &:focus-visible {
         z-index: 1;
         outline: 3px solid var(--focus-outline-color);
         outline-offset: 2px;
+        border-radius: 50%;
     }
 }
 
 .dc-map-marker__number {
-    position: relative;
-    translate: 0 calc(var(--pin-size) * -0.207);
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--pin-size);
+    height: var(--pin-size);
+    border: 2px solid var(--map-pin-ring);
+    border-radius: 50%;
+    background-color: var(--map-pin-background);
+    box-shadow: 0 2px 6px rgba(27, 38, 79, 0.35);
+}
+
+.dc-map-marker.is-selected .dc-map-marker__number,
+.dc-map-marker:hover .dc-map-marker__number {
+    border-color: var(--map-pin-color-selected-ring, var(--map-pin-selected-color));
+    background-color: var(--map-pin-selected-background);
+}
+
+.dc-map-marker__label {
+    position: absolute;
+    left: calc(100% + 0.375rem);
+    padding: 0.25rem 0.5rem;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgba(27, 38, 79, 0.25);
+    color: var(--color-identity-dark, #1b264f);
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.dc-map-block .maplibregl-map {
+    border: 5px solid #2b3a9a;
+    border-radius: 12px;
+}
+
+
+.dc-map-marker__label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.0625rem;
+
+    small {
+        color: #6b7099;
+        font-size: 0.6875rem;
+        font-weight: var(--font-weight-regular, 400);
+    }
+}
+
+.dc-map-marker.is-flipped .dc-map-marker__label {
+    right: calc(100% + 0.375rem);
+    left: auto;
+}
+
+.dc-map-marker:hover .dc-map-marker__label,
+.dc-map-marker.is-selected .dc-map-marker__label {
+    background: #efedeb;
+}
+
+.is-zoomed-out .dc-map-marker__label {
+    display: none;
+}
+
+.dc-map-edges {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.dc-map-edge {
+    position: absolute;
+    translate: -50% -50%;
+    padding: 0.25rem 0.625rem;
+    border: 0;
+    border-radius: var(--radius-pill, 999px);
+    background: #2b3a9a;
+    box-shadow: 0 2px 6px rgba(27, 38, 79, 0.35);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: var(--font-weight-bold);
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.dc-map-edge__arrow {
+    display: inline-block;
+    rotate: var(--edge-angle);
+}
+
+.dc-map-reset button {
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: var(--radius-pill, 999px);
+    background: #2b3a9a;
+    color: #fff;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: var(--font-weight-bold);
+    cursor: pointer;
+}
+
+.dc-map-marker__label strong {
+    font-family: inherit;
+}
+
+.dc-map-marker__label {
+    text-align: left;
+}
+
+.dc-map-edge {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 14rem;
+}
+
+.dc-map-edge__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }

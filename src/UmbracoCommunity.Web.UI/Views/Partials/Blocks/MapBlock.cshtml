@@ -69,7 +69,7 @@
                 <h5 class="dc-map-place__name" data-place-name>@location.LocationName</h5>
                 @if (!string.IsNullOrWhiteSpace(location.Address))
                 {
-                    <p class="dc-map-place__address">@location.Address</p>
+                    <p class="dc-map-place__address"><partial name="~/Views/Partials/Icons/MapPin.cshtml" />@location.Address</p>
                 }
                 @if (!string.IsNullOrWhiteSpace(description))
                 {
@@ -80,7 +80,7 @@
                     {
                         <a href="@link.Url" target="@link.Target" rel="@(link.Target == "_blank" ? "noopener" : null)">@linkText@if (string.IsNullOrWhiteSpace(link.Name)) {<span class="sr-only"> about @location.LocationName</span>}</a>
                     }
-                    <a class="dc-map-place__directions" href="@point.GoogleDirectionsUrl" target="_blank" rel="noopener noreferrer">Get directions<span class="sr-only"> to @location.LocationName (opens in a new tab)</span><partial name="~/Views/Partials/Icons/ExternalLink.cshtml" /></a>
+                    <a class="dc-map-place__directions" href="@point.GoogleDirectionsUrl" target="_blank" rel="noopener noreferrer"><partial name="~/Views/Partials/Icons/Navigation.cshtml" />Get directions<span class="sr-only"> to @location.LocationName (opens in a new tab)</span><partial name="~/Views/Partials/Icons/ExternalLink.cshtml" /></a>
                 </p>
             </div>
             @if (location.Image != null)

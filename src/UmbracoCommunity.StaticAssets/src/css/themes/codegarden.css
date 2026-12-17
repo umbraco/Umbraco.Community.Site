@@ -34,3 +34,39 @@
     --map-pin-selected-color: var(--color-identity-dark);
     --map-selected-background: rgba(247, 156, 55, 0.18);
 }
+
+[data-site="eventsHome"] .dc-map-marker {
+    &[data-category="main-venue"] {
+        --map-pin-background: var(--color-identity-orange);
+        --map-pin-color: var(--color-identity-dark);
+    }
+
+    &[data-category="venue"] {
+        --map-pin-background: var(--color-identity-blue);
+    }
+
+    &[data-category="food"] {
+        --map-pin-background: var(--color-identity-yellow);
+        --map-pin-color: var(--color-identity-dark);
+    }
+
+    &[data-category="social"] {
+        --map-pin-background: var(--color-identity-pink);
+        --map-pin-color: var(--color-identity-dark);
+    }
+
+    &[data-category="hotel"] {
+        --map-pin-background: var(--color-identity-purple);
+        --map-pin-color: var(--color-identity-dark);
+    }
+
+    &[data-category="transport"],
+    &[data-category="parking"] {
+        --map-pin-background: var(--color-identity-dark);
+    }
+
+    &.is-selected,
+    &:hover {
+        --map-pin-background: var(--map-pin-selected-background);
+    }
+}

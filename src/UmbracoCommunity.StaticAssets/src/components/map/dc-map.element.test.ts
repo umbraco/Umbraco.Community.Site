@@ -79,7 +79,7 @@ describe('dc-map', () => {
         button.setAttribute('aria-label', place.name)
         map.markers.set(place.slug, button)
       }
-      return { marker: (slug: string) => map.markers.get(slug), showPlace: map.showPlace, showAll: vi.fn(), destroy: vi.fn() }
+      return { marker: (slug: string) => map.markers.get(slug), showPlace: map.showPlace, showAll: vi.fn(), highlight: vi.fn(), destroy: vi.fn() }
     })
 
     replaceState = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {})
@@ -98,8 +98,8 @@ describe('dc-map', () => {
     const options = map.renderMap.mock.calls[0][1]
     expect(options.tiles).toBe('/map/test.pmtiles')
     expect(options.places).toEqual([
-      { slug: 'ku-lighthouse', name: 'KU Lighthouse', number: '01', category: 'main-venue', lat: 55.7, lng: 12.6 },
-      { slug: 'nyhavn', name: 'Nyhavn', number: '02', category: 'food', lat: 55.68, lng: 12.59 },
+      { slug: 'ku-lighthouse', name: 'KU Lighthouse', number: '01', category: 'main-venue', categoryLabel: '', lat: 55.7, lng: 12.6 },
+      { slug: 'nyhavn', name: 'Nyhavn', number: '02', category: 'food', categoryLabel: '', lat: 55.68, lng: 12.59 },
     ])
   })
 
