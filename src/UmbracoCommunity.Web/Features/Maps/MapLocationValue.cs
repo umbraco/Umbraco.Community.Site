@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace UmbracoCommunity.Web.Features.Maps;
 
@@ -14,8 +15,10 @@ public sealed class MapLocationValue
 
     public double? Lng { get; set; }
 
+    [JsonIgnore]
     public bool IsEmpty => Lat is null && Lng is null;
 
+    [JsonIgnore]
     public bool IsValid => Lat is >= -90 and <= 90 && Lng is >= -180 and <= 180;
 
     /// <summary>Rounded to <see cref="Decimals"/> places (about 10 cm), which is all a pin needs.</summary>

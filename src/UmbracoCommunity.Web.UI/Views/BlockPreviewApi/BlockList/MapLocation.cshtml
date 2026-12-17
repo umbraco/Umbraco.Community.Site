@@ -1,0 +1,36 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockListItem<MapLocation>>
+
+@{
+    var place = Model.Content;
+    var point = place.Point;
+}
+
+<div class="dc-list-item-preview">
+    <div class="dc-list-item-preview__header">
+        @if (place.Image != null)
+        {
+            <img class="dc-list-item-preview__logo" src="@place.Image.GetCropUrl(height: 48)" alt="">
+        }
+        <p class="dc-list-item-preview__title">@place.LocationName</p>
+        @if (place.CategoryLabel != null)
+        {
+            <span class="dc-list-item-preview__tag">@place.CategoryLabel</span>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(place.Address))
+    {
+        <p class="dc-list-item-preview__text">@place.Address</p>
+    }
+    <ul class="dc-list-item-preview__meta">
+        @if (point != null)
+        {
+            <li>@point.Coordinates</li>
+        }
+        else
+        {
+            <li class="is-warning">No location</li>
+        }
+        @if (!place.Description.IsEmptyHtmlString()) { <li>Description</li> }
+        @if (!string.IsNullOrWhiteSpace(place.Link?.Url)) { <li>Link</li> }
+    </ul>
+</div>

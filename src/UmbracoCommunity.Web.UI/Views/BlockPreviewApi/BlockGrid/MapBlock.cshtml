@@ -1,0 +1,50 @@
+@inherits Umbraco.Cms.Web.Common.Views.UmbracoViewPage<Umbraco.Cms.Core.Models.Blocks.BlockGridItem<MapBlock, SettingsMapBlock>>
+
+@{
+    var places = Model.Content.Locations?.Select(b => b.Content).OfType<MapLocation>().ToList() ?? [];
+    var missingPoints = places.Count(p => p.Point is null);
+    bool hasBg = Model.Settings?.HasBg() ?? false;
+    bool bgIsDark = hasBg && (Model.Settings?.IsDark() ?? false);
+}
+
+<div class="dc-map-preview @(hasBg ? "has-bg" : string.Empty) @(bgIsDark ? "bg-dark" : string.Empty)" style="@(hasBg ? $"--block-background-color: {Model.Settings?.BackgroundColour?.Color}" : null)">
+    @if (!string.IsNullOrWhiteSpace(Model.Content.Tagline))
+    {
+        <p class="dc-map-preview__tagline">@Model.Content.Tagline</p>
+    }
+    @if (!string.IsNullOrEmpty(Model.Content.Title))
+    {
+        <h2 class="block-title">@Model.Content.Title</h2>
+    }
+    @if (!Model.Content.Subtitle.IsEmptyHtmlString())
+    {
+        <div class="block-subtitle">@Html.Raw(Model.Content.Subtitle?.ToHtmlString())</div>
+    }
+
+    @if (places.Any())
+    {
+        <p class="dc-map-preview__heading">@Model.Content.ResolvedListHeading</p>
+        <ol class="dc-map-preview__places">
+            @foreach (var place in places)
+            {
+                <li class="@(place.Point is null ? "is-warning" : null)">
+                    <span class="dc-map-preview__name">@(string.IsNullOrWhiteSpace(place.LocationName) ? "Untitled place" : place.LocationName)</span>
+                    <span class="dc-map-preview__category">@(place.CategoryLabel ?? "No category")@(place.Point is null ? " · no location" : null)</span>
+                </li>
+            }
+        </ol>
+    }
+    else
+    {
+        <p class="dc-map-preview__empty">Map: add some places</p>
+    }
+
+    <ul class="dc-map-preview__meta">
+        <li>@places.Count @(places.Count == 1 ? "place" : "places")</li>
+        <li>@(MapBlock.IsTall(Model.Settings) ? "Tall" : "Medium") map</li>
+        @if (missingPoints > 0)
+        {
+            <li class="is-warning">@missingPoints without a location</li>
+        }
+    </ul>
+</div>

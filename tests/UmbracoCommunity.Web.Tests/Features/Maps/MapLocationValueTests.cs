@@ -46,6 +46,12 @@ public class MapLocationValueTests
         Assert.Equal(10.388346, value.Lng);
     }
 
+    [Fact]
+    public void Writes_only_lat_and_lng()
+    {
+        Assert.Equal("""{"lat":55.6697,"lng":12.5606}""", new MapLocationValue { Lat = 55.6697, Lng = 12.5606 }.ToJson());
+    }
+
     [Theory]
     [InlineData("""{"lat":55.3959,"lng":10.3883}""")]
     [InlineData("""{"lat":-90,"lng":180}""")]
