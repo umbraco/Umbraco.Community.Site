@@ -495,6 +495,19 @@ All YouTube input goes through the **YouTube video picker** data type (schema `U
 
 **Rendering**: `Views/Partials/Blocks/YouTubeVideoBlock.cshtml` renders `<dc-video-picker-youtube>` (the legacy block uses it too), which loads nothing from YouTube until the poster is played. Browsers (Chrome included) often ignore `autoplay=1` in an embed, leaving a second click on YouTube's own play button, so on click the component calls `playYouTube()` (`youtube-player.ts`, also used by the Video showcase), which loads YouTube's IFrame Player API once per page (`youtube-api.ts`), creates the player on youtube-nocookie and calls `playVideo()` on ready. Only if YouTube reports `onAutoplayBlocked` (sound refused) and the video still isn't playing 750 ms later (YouTube can report a block for its own autoplay attempt even when playback then goes ahead with sound) does it mute and play, and then it shows a "Turn sound on" button over the player (`.dc-youtube-unmute`, `css/elements/youtube-unmute.css`), which unmutes through the API and removes itself; it also goes if the visitor unmutes with YouTube's own control. If the API can't load it falls back to a plain `autoplay=1` iframe. The poster is cropped to the block's Format (16:9 or 4:3).
 
+### Map location picker
+
+The **Map location** property editor (schema `UmbracoCommunity.MapLocation`, UI `UmbracoCommunity.PropertyEditorUi.MapLocation`) picks one point on the map. It's built for the Codegarden map block (`docs/plans/2026-12-10-codegarden-map-design.md`) but is generic.
+
+- **Editor** (`Extensions/Client/src/property-editors/map-location/`):
+  - Paste a Google Maps link or coordinates (`parse-location.ts`, Vitest tests, `npm test`), or click the map, or drag the pin. Nothing is fetched from Google.
+  - Short `maps.app.goo.gl` links get a message asking for the full address.
+  - The map is MapLibre + our own PMTiles (`/map/odense.pmtiles`, see `tools/map-tiles/`), framed by the tile file's own bounds; a point outside them is kept with a warning.
+  - MapLibre's CSS is injected into the shadow root (`?inline`). The worker URL relies on `base: "./"` in the Extensions `vite.config.ts`.
+- **Server** (`UmbracoCommunity.Web/Features/Maps/`):
+  - `MapLocationPropertyEditor` validates the value and stores it as `{ "lat": …, "lng": … }`, rounded to 6 decimals (`MapLocationValue`).
+  - `MapLocationValueConverter` returns a `MapPoint` (`Latitude`, `Longitude`, `Coordinates`, `GoogleDirectionsUrl`).
+
 ### Video Hero
 
 A full-width banner block (`heroBannerWithVideo`) that sits behind the site header and plays a muted, looping background video. It's allowed in the ROOT banner block grid and in the `home` / `eventsHome` Block Restrictions rules.

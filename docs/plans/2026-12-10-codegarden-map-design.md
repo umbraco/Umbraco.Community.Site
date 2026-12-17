@@ -35,6 +35,17 @@ Instead, add our own property editor to the Extensions project, like the YouTube
 - Value converter → `MapPoint` (record with `Latitude`, `Longitude`, `GoogleDirectionsUrl`)
 - Data type: *Map location* (generic name, reusable outside Codegarden)
 
+**Built (17-12-2026)**, step 3:
+
+- Links prefer the place pin (`!3d…!4d…`), then `q`, `query`, `ll`, `destination` and `center`, then the viewport `@lat,lng`
+- Short links (`maps.app.goo.gl`) can't be read without fetching them, so they get a message asking for the full address
+- The map starts on the PMTiles file's own centre and bounds, so it follows whatever area the tiles cover. A point outside it is kept, with a warning
+- The MapLibre CSS goes into the element's shadow root (`?inline`)
+- The editor loads lazily: 1.5 MB (360 kB gzipped) plus the 521 kB worker
+- The Extensions Vite build now has `base: "./"`, so the worker URL resolves under `App_Plugins`
+- Tests: 20 Vitest tests for parsing (`npm test` in `Extensions/Client`) and 17 xUnit tests for `MapLocationValue`
+- Paste, click, drag, clear and the outside-area warning were checked by mounting the element in the backoffice. The *Map location* data type doesn't exist yet; it's created with the content model (step 4)
+
 ## 3. Content model
 
 ### `MapBlock` (content, composes `IContentBlockTagline` + `IContentBlockIntro`)
