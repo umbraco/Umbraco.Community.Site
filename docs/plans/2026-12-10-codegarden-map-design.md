@@ -101,7 +101,8 @@ CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overr
 - **Range requests** work locally: `206`, `Accept-Ranges`, ETag. `.pmtiles` and `.pbf` need content types (`Features/Maps/RegisterMaps.cs`, a `PostConfigure<StaticFileOptions>`, as Umbraco calls `UseStaticFiles` itself). **Still to check on Umbraco Cloud and its CDN** after the first deploy
 - **Vite**: `optimizeDeps.include` for the three packages (dev 504s otherwise); `worker.format: "es"` and an `experimental.renderBuiltUrl` that makes the worker URL relative, because built files are served from `/assets/`, not the root
 - **Libraries**: maplibre-gl 6.22, pmtiles 4.5, @protomaps/basemaps 5.7 (all BSD-3-Clause), style `namedFlavor("light")`, English labels. OSM attribution shows in the compact attribution control
-- **Not checked**: the sprite icons' licence (glyphs are OFL); a full production build served by the site
+- **Licences**: glyphs are OFL; the icons are MIT (derived from Mapzen's tangrams/icons), notice kept in `wwwroot/map/sprites/LICENSE.md`; the style design is CC0. Only the OSM attribution must be visible
+- **Not checked**: a full production build served by the site
 
 ## 6. Breakdown
 

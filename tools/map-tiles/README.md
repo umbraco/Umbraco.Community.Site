@@ -6,7 +6,7 @@ The map block serves everything from `src/UmbracoCommunity.Web.UI/wwwroot/map/`:
 | --- | --- |
 | `odense.pmtiles` | Vector tiles for the Odense area (OpenStreetMap data, ODbL) |
 | `fonts/` | Noto Sans glyphs (OFL, licence in `fonts/OFL.txt`) |
-| `sprites/` | Protomaps `light` map icons |
+| `sprites/` | Protomaps `light` map icons, derived from Mapzen's [tangrams/icons](https://github.com/tangrams/icons) (MIT, licence in `sprites/LICENSE.md`) |
 
 ## Re-extracting the tiles
 
