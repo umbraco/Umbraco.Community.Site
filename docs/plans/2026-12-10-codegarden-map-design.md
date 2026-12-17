@@ -119,7 +119,7 @@ CSS in `css/blocks/map-block.css`, Codegarden pin and map colours as token overr
 
 ### Area and test places (17-12-2026)
 
-- The map is centred on **Copenhagen**: Øksnehallen in Kødbyen, Vesterbro (55.6697, 12.5606). The Odense tiles were for the spike only; re-extract for Copenhagen (venue area + margin, reaching the old town) and rename the file before the block ships
+- The map is centred on **Copenhagen**: Øksnehallen in Kødbyen, Vesterbro (55.6697, 12.5606). The Odense tiles were for the spike only. Now `copenhagen.pmtiles`: `12.53,55.655,12.60,55.69` at max zoom 15 is 4.4 MB (86 tiles), from Kødbyen to the old town
 - Test places come from the *Getting around Codegarden – map prototype* artifact (https://claude.ai/artifact/8nN8pweLhM9DmWtaqhJmN4). The initial view fits the five around the venue; Central Station and the tattoo shop sit further out
 
 | Place | Category | Address | Lat, lng |

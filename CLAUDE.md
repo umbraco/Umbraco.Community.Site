@@ -502,7 +502,7 @@ The **Map location** property editor (schema `UmbracoCommunity.MapLocation`, UI 
 - **Editor** (`Extensions/Client/src/property-editors/map-location/`):
   - Paste a Google Maps link or coordinates (`parse-location.ts`, Vitest tests, `npm test`), or click the map, or drag the pin. Nothing is fetched from Google.
   - Short `maps.app.goo.gl` links get a message asking for the full address.
-  - The map is MapLibre + our own PMTiles (`/map/odense.pmtiles`, see `tools/map-tiles/`), framed by the tile file's own bounds; a point outside them is kept with a warning.
+  - The map is MapLibre + our own PMTiles (`/map/copenhagen.pmtiles`, see `tools/map-tiles/`), framed by the tile file's own bounds; a point outside them is kept with a warning.
   - MapLibre's CSS is injected into the shadow root (`?inline`). The worker URL relies on `base: "./"` in the Extensions `vite.config.ts`.
 - **Server** (`UmbracoCommunity.Web/Features/Maps/`):
   - `MapLocationPropertyEditor` validates the value and stores it as `{ "lat": …, "lng": … }`, rounded to 6 decimals (`MapLocationValue`).

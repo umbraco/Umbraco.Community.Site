@@ -6,7 +6,7 @@ import type { MapLocation } from "./parse-location.js";
 
 export { default as mapStyles } from "maplibre-gl/dist/maplibre-gl.css?inline";
 
-export const TILES_PATH = "/map/odense.pmtiles";
+export const TILES_PATH = "/map/copenhagen.pmtiles";
 
 export interface MapArea {
   center: MapLocation;
