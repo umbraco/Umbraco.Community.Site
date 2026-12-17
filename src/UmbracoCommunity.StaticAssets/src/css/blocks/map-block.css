@@ -188,9 +188,9 @@
     --map-ink: #1b2a6b;
     --map-navy: #2b3a9a;
     --map-pink: #f3c3bd;
-    --map-focus: #f38db3;
+    --map-focus: var(--focus-outline-color);
     --map-muted: #5b6280;
-    --map-subtle: #6b6f80;
+    --map-subtle: #5f6375;
     --map-line: #e6e1dc;
     --map-hover: #efedeb;
     --map-land: #fdeee9;
@@ -262,6 +262,11 @@
     a {
         color: var(--map-ink);
         font-weight: var(--font-weight-bold);
+
+        &:focus-visible {
+            outline: 3px solid var(--map-focus);
+            outline-offset: 2px;
+        }
     }
 
     @media (--md) {
@@ -270,6 +275,7 @@
 }
 
 .dc-map-block.bg-dark .dc-map-footer {
+    --map-focus: var(--color-white);
     color: var(--color-white);
 
     a {
@@ -713,7 +719,7 @@
     }
 
     .maplibregl-cooperative-gesture-screen {
-        background: rgba(27, 42, 107, 0.6);
+        background: rgba(27, 42, 107, 0.75);
         color: var(--color-white);
         font-size: 1.125rem;
         font-weight: var(--font-weight-bold);

@@ -63,9 +63,10 @@ export class DcMapElement extends HTMLElement {
                 places,
                 onMarkerClick: (slug) => this.#toggle(slug, this.#map?.marker(slug)),
                 onBack: () => {
-                    this.deselect({ focus: false });
-                    this.#map?.showAll(!reducedMotion());
-                    canvas.querySelector<HTMLElement>(".maplibregl-canvas")?.focus();
+                    const home = this.#home;
+                    const marker = this.#map?.marker(home.slug);
+                    this.select(home.slug, marker);
+                    if (isWide()) marker?.focus();
                 },
             });
         } catch (error) {
@@ -115,7 +116,7 @@ export class DcMapElement extends HTMLElement {
             button.dataset.mapSelect = slug;
             button.setAttribute("aria-expanded", "false");
             button.setAttribute("aria-controls", more.id);
-            button.innerHTML = `<span class="dc-map-place__ring" aria-hidden="true"></span><span class="dc-map-place__name"></span><span class="dc-map-place__meta"></span>`;
+            button.innerHTML = `<span class="dc-map-place__ring" aria-hidden="true"></span><span class="dc-map-place__name"></span><span class="sr-only">, </span><span class="dc-map-place__meta"></span>`;
             button.querySelector(".dc-map-place__ring")!.textContent = place.number;
             button.querySelector(".dc-map-place__name")!.textContent = place.name;
             const meta = button.querySelector(".dc-map-place__meta")!;
@@ -212,6 +213,8 @@ export class DcMapElement extends HTMLElement {
         }
         this.#map?.highlight(slug);
         this.querySelector<HTMLAnchorElement>("[data-map-google]")?.replaceWith(googleLink(slug ? this.#places.get(slug) : undefined, this.#home));
+        const note = this.querySelector("[data-map-distance-note]");
+        if (note) note.textContent = distanceNote(slug ? this.#places.get(slug) : undefined);
     }
 
     get #home() {
@@ -248,11 +251,14 @@ export function walkingMinutes(from: MapPlace, to: MapPlace) {
     return Math.max(1, Math.round((meters * 1.3) / 80));
 }
 
+let cardCount = 0;
+
 function createCard(onClose: () => void) {
     const card = document.createElement("section");
     card.className = "dc-map-card";
     card.hidden = true;
-    card.innerHTML = `<button type="button" class="dc-map-card__close" aria-label="Close">×</button><h3 tabindex="-1"></h3><p class="dc-map-card__type"></p><div class="dc-map-card__body"></div>`;
+    card.setAttribute("aria-labelledby", "dc-map-card-title-" + ++cardCount);
+    card.innerHTML = `<button type="button" class="dc-map-card__close" aria-label="Close details">×</button><h3 id="dc-map-card-title-${cardCount}" tabindex="-1"></h3><p class="dc-map-card__type"></p><div class="dc-map-card__body"></div>`;
     card.querySelector("button")!.addEventListener("click", onClose);
     return card;
 }
@@ -275,9 +281,14 @@ function createFooter(home: MapPlace) {
     const footer = document.createElement("div");
     footer.className = "dc-map-footer";
     const note = document.createElement("p");
-    note.textContent = "Distances are in a straight line from the middle of the map.";
+    note.dataset.mapDistanceNote = "";
+    note.textContent = distanceNote(undefined);
     footer.append(note, googleLink(undefined, home));
     return footer;
+}
+
+export function distanceNote(place: MapPlace | undefined) {
+    return `Distances are in a straight line from ${place ? place.name : "the middle of the map"}.`;
 }
 
 function setPlaceParam(slug: string | undefined) {

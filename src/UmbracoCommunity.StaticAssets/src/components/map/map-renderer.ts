@@ -32,6 +32,7 @@ export interface MapHandle {
 
 const FIT_PADDING = { top: 72, right: 56, bottom: 40, left: 56 };
 const PLACE_ZOOM = 16;
+const SELECT_ZOOM = 16.5;
 let setUpDone = false;
 
 const FLAVOR: Flavor = {
@@ -108,7 +109,7 @@ function polygonsOf(geometry: GeoJSON.Geometry): Ring[][] {
     return [];
 }
 
-const MAX_BUILDING_DISTANCE = 30;
+const MAX_BUILDING_DISTANCE = 12;
 
 function distanceToSegment(lng: number, lat: number, a: number[], b: number[]): number {
     const k = Math.cos((lat * Math.PI) / 180);
@@ -118,7 +119,7 @@ function distanceToSegment(lng: number, lat: number, a: number[], b: number[]): 
     return Math.hypot(px - (ax + t * (bx - ax)), py - (ay + t * (by - ay))) * 111320;
 }
 
-/** The building holding the point, else the nearest one within about 30 m; independent of zoom. */
+/** The building holding the point, else the nearest one within about 12 m; independent of zoom. */
 function buildingAt(map: maplibregl.Map, lng: number, lat: number): GeoJSON.Geometry | undefined {
     const layer = map.getLayer("buildings") as { source: string; sourceLayer?: string } | undefined;
     if (!layer) return undefined;
@@ -168,7 +169,7 @@ interface EdgePoint {
 }
 
 /** Pills on the map edge pointing to places out of view; pills close together are grouped as "Name +N". */
-function createEdgeArrows(container: HTMLElement, places: MapPlace[], map: maplibregl.Map, onSelect: (slug: string) => void, onFit: (slugs: MapPlace[]) => void) {
+function createEdgeArrows(container: HTMLElement, places: MapPlace[], map: maplibregl.Map, from: () => MapPlace | undefined, onSelect: (slug: string) => void, onFit: (slugs: MapPlace[]) => void) {
     const layer = document.createElement("div");
     layer.className = "dc-map-edges";
     container.append(layer);
@@ -193,9 +194,11 @@ function createEdgeArrows(container: HTMLElement, places: MapPlace[], map: mapli
             const height = container.clientHeight;
             const cx = width / 2;
             const cy = height / 2;
-            const centre = map.getCenter();
+            const origin = from();
+            const centre = origin ? new maplibregl.LngLat(origin.lng, origin.lat) : map.getCenter();
             const points: EdgePoint[] = [];
             for (const place of places) {
+                if (place === origin) continue;
                 const point = map.project([place.lng, place.lat]);
                 if (point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height) continue;
                 const dx = point.x - cx;
@@ -312,13 +315,13 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
         let atHome = true;
         const back = createBackButton(`Back to ${home.name}`, options.onBack);
         container.append(back);
-        const updateBack = () => (back.hidden = !selected && atHome);
+        const updateBack = () => (back.hidden = selected === home.slug || (!selected && atHome));
         const leaveHome = () => {
             atHome = false;
             updateBack();
         };
         const move = (target: maplibregl.FitBoundsOptions & maplibregl.EaseToOptions) => ({ ...target, duration: reducedMotion() ? 0 : MOVE_DURATION, easing: easeInOutCubic });
-        const arrows = createEdgeArrows(container, options.places, map, options.onMarkerClick, (group) => {
+        const arrows = createEdgeArrows(container, options.places, map, () => (selected ? bySlug.get(selected) : undefined), options.onMarkerClick, (group) => {
             const groupBounds = new maplibregl.LngLatBounds();
             group.forEach((place) => groupBounds.extend([place.lng, place.lat]));
             leaveHome();
@@ -326,9 +329,12 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
         });
         const flip = () => {
             const width = container.clientWidth;
+            const height = container.clientHeight;
             markers.forEach((element, slug) => {
                 const place = bySlug.get(slug)!;
-                element.classList.toggle("is-flipped", map.project([place.lng, place.lat]).x > width - LABEL_FLIP_MARGIN);
+                const point = map.project([place.lng, place.lat]);
+                element.classList.toggle("is-flipped", point.x > width - LABEL_FLIP_MARGIN);
+                element.tabIndex = point.x >= 0 && point.x <= width && point.y >= 0 && point.y <= height ? 0 : -1;
             });
         };
         const refresh = () => {
@@ -353,6 +359,7 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
                     selected = slug;
                     container.classList.toggle("has-selection", !!slug);
                     updateBack();
+                    arrows.update();
                 },
                 showPlace(slug, animate) {
                     const place = bySlug.get(slug);
@@ -363,9 +370,9 @@ export function renderMap(container: HTMLElement, options: MapRenderOptions): Pr
                     const visibleHeight = container.clientHeight - covered;
                     const inView =
                         point.x > REVEAL_MARGIN && point.x < container.clientWidth - REVEAL_MARGIN && point.y > REVEAL_MARGIN && point.y < visibleHeight - REVEAL_MARGIN;
-                    if (inView && map.getZoom() >= LABEL_MIN_ZOOM) return;
+                    if (inView && map.getZoom() >= SELECT_ZOOM) return;
                     leaveHome();
-                    const zoom = Math.max(map.getZoom(), PLACE_ZOOM - 1);
+                    const zoom = Math.max(map.getZoom(), SELECT_ZOOM);
                     const shift = covered / 2 / 2 ** (zoom - map.getZoom());
                     const center = map.unproject([point.x, point.y + shift]);
                     const target = { center: [center.lng, center.lat] as [number, number], zoom };

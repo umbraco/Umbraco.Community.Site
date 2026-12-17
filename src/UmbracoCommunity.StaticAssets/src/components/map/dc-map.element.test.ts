@@ -152,12 +152,13 @@ describe('dc-map', () => {
     expect(document.activeElement).toBe(marker)
   })
 
-  it('goes back home from the back button', async () => {
+  it('selects the main venue from the back button', async () => {
     const element = await render(container)
     element.querySelector<HTMLButtonElement>('[data-map-select="nyhavn"]')!.click()
     map.onBack!()
     expect(element.querySelector('li[data-place="nyhavn"]')!.classList.contains('is-selected')).toBe(false)
-    expect(map.showAll).toHaveBeenCalled()
+    expect(element.querySelector('li[data-place="ku-lighthouse"]')!.classList.contains('is-selected')).toBe(true)
+    expect(map.showPlace).toHaveBeenLastCalledWith('ku-lighthouse', expect.any(Boolean))
   })
 
   it('opens the place from the url without moving focus or animating', async () => {
