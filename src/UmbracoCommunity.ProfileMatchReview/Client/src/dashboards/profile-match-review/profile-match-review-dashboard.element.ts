@@ -7,13 +7,16 @@ import type { ProfileMatchResponse as ProfileMatch, ProfileMatchState as MatchSt
 import { apiErrorMessage, apiErrorStatus } from "./api-error.js";
 import "./profile-activity-review-panel.element.js";
 import "./deleted-accounts-panel.element.js";
+import "./blocked-accounts-panel.element.js";
 
 const PAGE_SIZE = 25;
 // The tab that shows the activity members added by hand instead of a match list.
 const ACTIVITY_TAB = "Activity";
 // The tab that lists members who deleted their account, to remove from the external platform by hand.
 const DELETED_ACCOUNTS_TAB = "DeletedAccounts";
-type PanelTab = typeof ACTIVITY_TAB | typeof DELETED_ACCOUNTS_TAB;
+// The tab where moderators block spam or abusive accounts, and unblock them.
+const BLOCKED_ACCOUNTS_TAB = "BlockedAccounts";
+type PanelTab = typeof ACTIVITY_TAB | typeof DELETED_ACCOUNTS_TAB | typeof BLOCKED_ACCOUNTS_TAB;
 type Tab = MatchState | PanelTab;
 const TABS: Array<{ state: Tab; label: string }> = [
   { state: "Held", label: "Held" },
@@ -21,9 +24,11 @@ const TABS: Array<{ state: Tab; label: string }> = [
   { state: "Rejected", label: "Rejected" },
   { state: ACTIVITY_TAB, label: "Added activity" },
   { state: DELETED_ACCOUNTS_TAB, label: "Deleted accounts" },
+  { state: BLOCKED_ACCOUNTS_TAB, label: "Blocked accounts" },
 ];
 
-const isPanelTab = (tab: Tab): tab is PanelTab => tab === ACTIVITY_TAB || tab === DELETED_ACCOUNTS_TAB;
+const isPanelTab = (tab: Tab): tab is PanelTab =>
+  tab === ACTIVITY_TAB || tab === DELETED_ACCOUNTS_TAB || tab === BLOCKED_ACCOUNTS_TAB;
 
 @customElement("profile-match-review-dashboard")
 export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitElement) {
@@ -197,7 +202,9 @@ export class ProfileMatchReviewDashboardElement extends UmbElementMixin(LitEleme
         ? html`<profile-activity-review-panel></profile-activity-review-panel>`
         : this.activeState === DELETED_ACCOUNTS_TAB
           ? html`<profile-deleted-accounts-panel></profile-deleted-accounts-panel>`
-          : this.#renderMatches()}
+          : this.activeState === BLOCKED_ACCOUNTS_TAB
+            ? html`<profile-blocked-accounts-panel></profile-blocked-accounts-panel>`
+            : this.#renderMatches()}
     `;
   }
 

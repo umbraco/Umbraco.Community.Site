@@ -102,4 +102,7 @@ public static class SignUpErrors
 
     /// <summary>GitHub sign-in isn't set up on this site.</summary>
     public const string Unavailable = "unavailable";
+
+    /// <summary>A moderator blocked this GitHub account (see <see cref="Profiles.Blocking.IBlockedAccounts"/>).</summary>
+    public const string Blocked = "blocked";
 }

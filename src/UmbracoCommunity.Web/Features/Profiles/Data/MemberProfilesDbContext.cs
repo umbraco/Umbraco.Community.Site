@@ -20,6 +20,7 @@ public class MemberProfilesDbContext : DbContext
     public DbSet<ProfileTimelinePreviewEntity> ProfileTimelinePreviews { get; set; } = null!;
     public DbSet<SocialPostJudgmentEntity> SocialPostJudgments { get; set; } = null!;
     public DbSet<DeletedAccountEntity> DeletedAccounts { get; set; } = null!;
+    public DbSet<BlockedAccountEntity> BlockedAccounts { get; set; } = null!;
     public DbSet<ProfileFeedItemEntity> ProfileFeedItems { get; set; } = null!;
     public DbSet<SeasonCardEntity> SeasonCards { get; set; } = null!;
 
@@ -126,6 +127,22 @@ public class MemberProfilesDbContext : DbContext
             entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(DeletedAccountEntity.MaxGitHubHandleLength);
             entity.Property(e => e.PlatformProfileId).HasMaxLength(DeletedAccountEntity.MaxPlatformProfileIdLength);
 
+            entity.HasIndex(e => e.GitHubHandle);
+        });
+
+        modelBuilder.Entity<BlockedAccountEntity>(entity =>
+        {
+            entity.ToTable("BlockedAccounts");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.GitHubUserId).HasMaxLength(BlockedAccountEntity.MaxGitHubUserIdLength);
+            entity.Property(e => e.GitHubHandle).IsRequired().HasMaxLength(BlockedAccountEntity.MaxGitHubHandleLength);
+            entity.Property(e => e.Reason).HasMaxLength(BlockedAccountEntity.MaxReasonLength);
+            entity.Property(e => e.BlockedBy).HasMaxLength(BlockedAccountEntity.MaxBlockedByLength);
+
+            // One block per GitHub account; handle-only blocks (no id) don't take part. Bracket quoting works on both
+            // SQL Server and SQLite.
+            entity.HasIndex(e => e.GitHubUserId).IsUnique().HasFilter("[GitHubUserId] IS NOT NULL");
             entity.HasIndex(e => e.GitHubHandle);
         });
 

@@ -17,6 +17,39 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
+            modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.BlockedAccountEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd();
+
+                    b.Property<string>("BlockedBy")
+                        .HasMaxLength(200);
+
+                    b.Property<DateTime>("BlockedUtc");
+
+                    b.Property<string>("GitHubHandle")
+                        .IsRequired()
+                        .HasMaxLength(100);
+
+                    b.Property<string>("GitHubUserId")
+                        .HasMaxLength(50);
+
+                    b.Property<Guid?>("MemberKey");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GitHubHandle");
+
+                    b.HasIndex("GitHubUserId")
+                        .IsUnique()
+                        .HasFilter("[GitHubUserId] IS NOT NULL");
+
+                    b.ToTable("BlockedAccounts", (string)null);
+                });
+
             modelBuilder.Entity("UmbracoCommunity.Web.Features.Profiles.Data.Entities.DeletedAccountEntity", b =>
                 {
                     b.Property<int>("Id")

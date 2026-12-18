@@ -43,6 +43,7 @@ public sealed partial class SeasonCardService
 
     private readonly SeasonCardStore _store;
     private readonly MemberProfileStore _profileStore;
+    private readonly Profiles.Blocking.IBlockedAccounts? _blockedAccounts;
     private readonly ISeasonCardProfileSource _profileSource;
     private readonly ISeasonCardGenerator _generator;
     private readonly ISeasonCardAnimalGroupPicker _animalGroups;
@@ -60,8 +61,10 @@ public sealed partial class SeasonCardService
         AppCaches appCaches,
         IOptionsMonitor<SeasonCardOptions> options,
         TimeProvider timeProvider,
-        ILogger<SeasonCardService> logger)
+        ILogger<SeasonCardService> logger,
+        Profiles.Blocking.IBlockedAccounts? blockedAccounts = null)
     {
+        _blockedAccounts = blockedAccounts;
         _store = store;
         _profileStore = profileStore;
         _profileSource = profileSource;
@@ -290,7 +293,11 @@ public sealed partial class SeasonCardService
         }
 
         var member = await _profileStore.GetByMemberKeyAsync(card.MemberKey, cancellationToken);
-        return member != null && MemberProfileDataProvider.IsShownToVisitors(member) ? card.Svg : null;
+        return member != null
+            && MemberProfileDataProvider.IsShownToVisitors(member)
+            && (_blockedAccounts == null || !await _blockedAccounts.IsBlockedMemberAsync(member.MemberKey, member.GitHubHandle, cancellationToken))
+            ? card.Svg
+            : null;
     }
 
     /// <summary>True for something shaped like a share id (<see cref="NewShareId"/>): 22 URL-safe base64 characters.</summary>
