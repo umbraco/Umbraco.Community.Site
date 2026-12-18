@@ -29,6 +29,20 @@ export type ActivityEntryResponse = {
 
 export type ActivityEntryState = 'Pending' | 'Verified' | 'Rejected' | 'Withdrawn';
 
+export type BlockAccountRequest = {
+    handle: null | string;
+    reason: null | string;
+};
+
+export type BlockedAccountResponse = {
+    id: number;
+    handle: string;
+    gitHubUserId: null | string;
+    reason: null | string;
+    blockedUtc: string;
+    blockedBy: null | string;
+};
+
 export type CommunityStatsCardResponse = {
     number: number;
     animalName: string;
@@ -247,6 +261,103 @@ export type PostActivityByIdVerifyResponses = {
 };
 
 export type PostActivityByIdVerifyResponse = PostActivityByIdVerifyResponses[keyof PostActivityByIdVerifyResponses];
+
+export type GetBlockedAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts';
+};
+
+export type GetBlockedAccountsErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type GetBlockedAccountsError = GetBlockedAccountsErrors[keyof GetBlockedAccountsErrors];
+
+export type GetBlockedAccountsResponses = {
+    /**
+     * OK
+     */
+    200: Array<BlockedAccountResponse>;
+};
+
+export type GetBlockedAccountsResponse = GetBlockedAccountsResponses[keyof GetBlockedAccountsResponses];
+
+export type PostBlockedAccountsData = {
+    body: BlockAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts';
+};
+
+export type PostBlockedAccountsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+};
+
+export type PostBlockedAccountsError = PostBlockedAccountsErrors[keyof PostBlockedAccountsErrors];
+
+export type PostBlockedAccountsResponses = {
+    /**
+     * OK
+     */
+    200: BlockedAccountResponse;
+};
+
+export type PostBlockedAccountsResponse = PostBlockedAccountsResponses[keyof PostBlockedAccountsResponses];
+
+export type DeleteBlockedAccountsByIdData = {
+    body?: never;
+    path: {
+        id: number;
+    };
+    query?: never;
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts/{id}';
+};
+
+export type DeleteBlockedAccountsByIdErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteBlockedAccountsByIdError = DeleteBlockedAccountsByIdErrors[keyof DeleteBlockedAccountsByIdErrors];
+
+export type DeleteBlockedAccountsByIdResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteBlockedAccountsByIdResponse = DeleteBlockedAccountsByIdResponses[keyof DeleteBlockedAccountsByIdResponses];
 
 export type GetCommunityStatsData = {
     body?: never;

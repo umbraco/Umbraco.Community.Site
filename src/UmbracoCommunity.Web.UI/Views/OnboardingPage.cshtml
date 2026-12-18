@@ -10,6 +10,7 @@
     // Umbraco's own sign-in callback renders this page with its errors when GitHub sign-in failed there.
     var providerErrors = ViewData.GetExternalSignInProviderErrors()?.Errors?.ToList() ?? [];
     var signUpError = Model.SignUpError
+        ?? (providerErrors.Any(e => e == new BlockedAccountSignInException().Message) ? SignUpErrors.Blocked : null)
         ?? (providerErrors.Any(e => e == new SignUpWithoutConsentException().Message) ? SignUpErrors.NoProfile : null);
 
     string? signUpMessage = signUpError switch
@@ -18,7 +19,10 @@
         SignUpErrors.NoProfile => "We couldn't find a profile for this GitHub account. Tick the box to agree to the privacy policy and create one.",
         _ => null,
     };
-    string? signInMessage = signUpError == SignUpErrors.Unavailable
+    // A blocked account gets a neutral message at the top, not the sign-up prompt.
+    string? signInMessage = signUpError == SignUpErrors.Blocked
+        ? "This account can't sign in. If you think this is a mistake, contact us."
+        : signUpError == SignUpErrors.Unavailable
         ? "Signing in with GitHub isn't available right now. Please try again later."
         : signUpMessage == null && providerErrors.Count > 0
             ? "Signing in with GitHub didn't work. Please try again."

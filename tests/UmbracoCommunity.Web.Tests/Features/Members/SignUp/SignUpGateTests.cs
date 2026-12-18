@@ -12,6 +12,8 @@ using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Web.Common.Security;
 using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Members.SignUp;
+using UmbracoCommunity.Web.Features.Profiles.Blocking;
+using UmbracoCommunity.Web.Features.Profiles.Data.Entities;
 using Xunit;
 
 namespace UmbracoCommunity.Web.Tests.Features.Members.SignUp;
@@ -203,6 +205,98 @@ public class SignUpGateTests
             MemberIdentityUser.CreateNew(Email, Email, "communityMember", true, "octocat"), LoginInfo());
 
         Assert.ThrowsAny<SignUpWithoutConsentException>(act);
+    }
+
+    private SignUpGate GateBlocking(params BlockedAccountEntity[] blocks) =>
+        new(_memberManager.Object, _cookie, NullLogger<SignUpGate>.Instance, new FakeBlockedAccounts(BlockedAccountSet.From(blocks)));
+
+    [Fact]
+    public async Task A_blocked_github_account_is_refused_even_as_an_existing_member()
+    {
+        SetUpExistingMemberByLogin();
+        var gate = GateBlocking(new BlockedAccountEntity { GitHubUserId = GitHubUserId, GitHubHandle = "an-old-handle" });
+        var httpContext = CreateHttpContext(withConsent: true);
+        var properties = new AuthenticationProperties { RedirectUri = "/onboarding/?ufprt=encrypted" };
+        properties.Items[SignUpGate.FormPageItem] = "/onboarding/";
+        var context = TicketReceived(httpContext, properties);
+
+        var refused = await gate.HandleTicketReceivedAsync(context);
+
+        Assert.True(refused);
+        Assert.True(context.Result!.Handled, "a blocked account must not be signed in or created");
+        Assert.Equal("/onboarding/?signup=blocked#create-profile", httpContext.Response.Headers.Location.ToString());
+        _memberManager.Verify(m => m.FindByLoginAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_blocked_handle_is_refused_without_case()
+    {
+        var gate = GateBlocking(new BlockedAccountEntity { GitHubHandle = "OctoCat" });
+
+        Assert.True(await gate.IsBlockedAsync(GitHubPrincipal()));
+    }
+
+    [Fact]
+    public async Task An_account_that_isnt_blocked_carries_on()
+    {
+        SetUpExistingMemberByLogin();
+        var gate = GateBlocking(new BlockedAccountEntity { GitHubUserId = "1", GitHubHandle = "someone-else" });
+        var context = TicketReceived(CreateHttpContext(), new AuthenticationProperties { RedirectUri = "/onboarding/?ufprt=x" });
+
+        Assert.False(await gate.HandleTicketReceivedAsync(context));
+        Assert.Null(context.Result);
+    }
+
+    [Fact]
+    public async Task An_unreadable_block_list_lets_the_sign_in_carry_on()
+    {
+        var gate = new SignUpGate(_memberManager.Object, _cookie, NullLogger<SignUpGate>.Instance, new FakeBlockedAccounts(null));
+
+        Assert.False(await gate.IsBlockedAsync(GitHubPrincipal()));
+    }
+
+    [Fact]
+    public void Umbracos_own_callbacks_refuse_a_blocked_account_too()
+    {
+        var options = new MemberExternalLoginProviderOptions();
+        GitHubExternalLoginProviderOptions.Configure(options);
+        SignUpGate.RefuseBlockedAccounts(options, new FakeBlockedAccounts(BlockedAccountSet.From(
+            [new BlockedAccountEntity { GitHubUserId = GitHubUserId, GitHubHandle = "an-old-handle" }])));
+
+        Assert.ThrowsAny<BlockedAccountSignInException>(() => options.AutoLinkOptions!.OnAutoLinking!(
+            MemberIdentityUser.CreateNew(Email, Email, "communityMember", true, "octocat"), LoginInfo()));
+        Assert.False(options.AutoLinkOptions!.OnExternalLogin!(new MemberIdentityUser(42), LoginInfo()));
+    }
+
+    [Fact]
+    public void Umbracos_own_callbacks_still_sign_in_an_account_that_isnt_blocked()
+    {
+        var options = new MemberExternalLoginProviderOptions();
+        GitHubExternalLoginProviderOptions.Configure(options);
+        SignUpGate.RefuseBlockedAccounts(options, new FakeBlockedAccounts(BlockedAccountSet.Empty));
+        var member = new MemberIdentityUser(42);
+
+        Assert.True(options.AutoLinkOptions!.OnExternalLogin!(member, LoginInfo()));
+        Assert.Equal("octocat", member.UserName);
+    }
+
+    /// <summary>A fixed block list; null makes every read fail.</summary>
+    private sealed class FakeBlockedAccounts(BlockedAccountSet? set) : IBlockedAccounts
+    {
+        public BlockedAccountSet? Cached => set;
+
+        public Task<BlockedAccountSet> GetAsync(CancellationToken cancellationToken = default) =>
+            set != null ? Task.FromResult(set) : Task.FromException<BlockedAccountSet>(new InvalidOperationException("db down"));
+
+        public async Task<bool> IsBlockedAsync(string? gitHubUserId, string? handle, CancellationToken cancellationToken = default) =>
+            (await GetAsync(cancellationToken)).Matches(gitHubUserId, handle);
+
+        public async Task<bool> IsBlockedMemberAsync(Guid memberKey, string? handle = null, CancellationToken cancellationToken = default) =>
+            (await GetAsync(cancellationToken)).Matches(handle: handle, memberKey: memberKey);
+
+        public void Changed()
+        {
+        }
     }
 
     private static MemberExternalLoginProviderOptions OptionsWithAutoLinking(out StrongBox<int> calls)

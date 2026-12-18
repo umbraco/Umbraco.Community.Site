@@ -73,7 +73,9 @@ public class OnboardingPageController : RenderController
 
     /// <summary>A known <see cref="SignUpErrors"/> value, or null.</summary>
     internal static string? SignUpError(string? value) =>
-        value is SignUpErrors.ConsentRequired or SignUpErrors.NoProfile or SignUpErrors.Unavailable ? value : null;
+        value is SignUpErrors.ConsentRequired or SignUpErrors.NoProfile or SignUpErrors.Unavailable or SignUpErrors.Blocked
+            ? value
+            : null;
 
     /// <summary>The privacy policy lives at <c>privacy-policy/</c> under the tenant's root.</summary>
     public static string PrivacyPolicyUrl(string? rootUrl)

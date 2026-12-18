@@ -34,15 +34,18 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
     private readonly FeedSubmissionImageProxyService _imageProxy;
     private readonly ForumBadgeService? _forumBadges;
     private readonly MemberAreaAccess? _memberAreaAccess;
+    private readonly Blocking.IBlockedAccounts? _blockedAccounts;
 
     public MemberProfileDataProvider(
         MemberProfileStore store,
         ProfileAvatarUrlResolver avatarUrlResolver,
         FeedSubmissionImageProxyService imageProxy,
         ForumBadgeService? forumBadges = null,
-        MemberAreaAccess? memberAreaAccess = null)
+        MemberAreaAccess? memberAreaAccess = null,
+        Blocking.IBlockedAccounts? blockedAccounts = null)
     {
         _memberAreaAccess = memberAreaAccess;
+        _blockedAccounts = blockedAccounts;
         _store = store;
         _avatarUrlResolver = avatarUrlResolver;
         _imageProxy = imageProxy;
@@ -62,7 +65,9 @@ public sealed class MemberProfileDataProvider : IProfileDataProvider
         if (entity == null
             || entity.OnboardingStatus != OnboardingStatus.Completed
             || (!IsShownToVisitors(entity) && !includeHidden)
-            || (_memberAreaAccess != null && !await _memberAreaAccess.IsOpenForMemberAsync(entity.GitHubHandle)))
+            || (_memberAreaAccess != null && !await _memberAreaAccess.IsOpenForMemberAsync(entity.GitHubHandle))
+            // A blocked account has no profile for anyone, its owner included (see Blocking.IBlockedAccounts).
+            || (_blockedAccounts != null && await _blockedAccounts.IsBlockedMemberAsync(entity.MemberKey, entity.GitHubHandle, cancellationToken)))
         {
             return null;
         }
