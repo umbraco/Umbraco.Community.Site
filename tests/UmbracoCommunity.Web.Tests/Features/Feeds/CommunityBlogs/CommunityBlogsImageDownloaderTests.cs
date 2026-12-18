@@ -87,6 +87,58 @@ public class CommunityBlogsImageDownloaderTests : IDisposable
         Assert.Null(result.Posts.Single().CoverImageUrl);
     }
 
+    private static readonly byte[] JpegBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46];
+
+    [Fact]
+    public async Task Jpeg_without_content_type_is_recognised_from_its_bytes()
+    {
+        // skrift.io (behind Cloudflare) serves a real JPEG with no Content-Type to non-browser clients.
+        var d = Create(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(JpegBytes) }));
+
+        var result = await d.LocalizeAsync(DataWith(Post("1", null, "https://skrift.example/owain.jpg")), CancellationToken.None);
+
+        var avatar = result.Posts.Single().AuthorAvatarUrl;
+        Assert.StartsWith("/community-blog-images/", avatar);
+        Assert.EndsWith(".jpg", avatar);
+    }
+
+    [Fact]
+    public async Task Unrecognised_bytes_without_content_type_become_null()
+    {
+        var d = Create(new StubHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("<html>"u8.ToArray()) }));
+
+        var result = await d.LocalizeAsync(DataWith(Post("1", "https://x/cover", null)), CancellationToken.None);
+
+        Assert.Null(result.Posts.Single().CoverImageUrl);
+    }
+
+    [Theory]
+    [InlineData(null, ".jpg")]
+    [InlineData("", ".jpg")]
+    [InlineData("application/octet-stream", ".jpg")]
+    [InlineData("image/png", ".png")] // a supported header wins over the bytes
+    [InlineData("text/html", null)] // a non-image label is never second-guessed
+    public void Extension_comes_from_header_or_sniffed_bytes(string? contentType, string? expected)
+    {
+        Assert.Equal(expected, CommunityBlogsImageDownloader.ExtensionFor(contentType, JpegBytes));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0 }, ".png")]
+    [InlineData(new byte[] { 0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0 }, ".gif")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50 }, ".webp")]
+    [InlineData(new byte[] { 0x49, 0x49, 0x2A, 0x00, 0 }, ".tiff")]
+    [InlineData(new byte[] { 0x4D, 0x4D, 0x00, 0x2A, 0 }, ".tiff")]
+    [InlineData(new byte[] { 0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x41, 0x56, 0x45 }, null)] // RIFF audio
+    [InlineData(new byte[] { 0xFF, 0xD8 }, null)]
+    [InlineData(new byte[0], null)]
+    public void Sniffs_supported_image_signatures(byte[] bytes, string? expected)
+    {
+        Assert.Equal(expected, CommunityBlogsImageDownloader.SniffExtension(bytes));
+    }
+
     [Fact]
     public async Task Download_failure_becomes_null_and_does_not_throw()
     {

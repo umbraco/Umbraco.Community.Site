@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { DeleteDeletedAccountsByIdData, DeleteDeletedAccountsByIdErrors, DeleteDeletedAccountsByIdResponses, GetAccessData, GetAccessErrors, GetAccessResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetCommunityStatsData, GetCommunityStatsErrors, GetCommunityStatsResponses, GetDeletedAccountsData, GetDeletedAccountsErrors, GetDeletedAccountsResponses, GetMatchesData, GetMatchesErrors, GetMatchesResponses, PostActivityByIdRejectData, PostActivityByIdRejectErrors, PostActivityByIdRejectResponses, PostActivityByIdVerifyData, PostActivityByIdVerifyErrors, PostActivityByIdVerifyResponses, PostMatchesByIdLinkData, PostMatchesByIdLinkErrors, PostMatchesByIdLinkResponses, PostMatchesByIdRejectData, PostMatchesByIdRejectErrors, PostMatchesByIdRejectResponses } from './types.gen';
+import type { DeleteBlockedAccountsByIdData, DeleteBlockedAccountsByIdErrors, DeleteBlockedAccountsByIdResponses, DeleteDeletedAccountsByIdData, DeleteDeletedAccountsByIdErrors, DeleteDeletedAccountsByIdResponses, GetAccessData, GetAccessErrors, GetAccessResponses, GetActivityData, GetActivityErrors, GetActivityResponses, GetBlockedAccountsData, GetBlockedAccountsErrors, GetBlockedAccountsResponses, GetCommunityStatsData, GetCommunityStatsErrors, GetCommunityStatsResponses, GetDeletedAccountsData, GetDeletedAccountsErrors, GetDeletedAccountsResponses, GetMatchesData, GetMatchesErrors, GetMatchesResponses, PostActivityByIdRejectData, PostActivityByIdRejectErrors, PostActivityByIdRejectResponses, PostActivityByIdVerifyData, PostActivityByIdVerifyErrors, PostActivityByIdVerifyResponses, PostBlockedAccountsData, PostBlockedAccountsErrors, PostBlockedAccountsResponses, PostMatchesByIdLinkData, PostMatchesByIdLinkErrors, PostMatchesByIdLinkResponses, PostMatchesByIdRejectData, PostMatchesByIdRejectErrors, PostMatchesByIdRejectResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -43,6 +43,28 @@ export const postActivityByIdReject = <ThrowOnError extends boolean = true>(opti
 export const postActivityByIdVerify = <ThrowOnError extends boolean = true>(options: Options<PostActivityByIdVerifyData, ThrowOnError>): RequestResult<PostActivityByIdVerifyResponses, PostActivityByIdVerifyErrors, ThrowOnError> => (options.client ?? client).post<PostActivityByIdVerifyResponses, PostActivityByIdVerifyErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/umbraco/profilematchreview/api/v1/activity/{id}/verify',
+    ...options
+});
+
+export const getBlockedAccounts = <ThrowOnError extends boolean = true>(options?: Options<GetBlockedAccountsData, ThrowOnError>): RequestResult<GetBlockedAccountsResponses, GetBlockedAccountsErrors, ThrowOnError> => (options?.client ?? client).get<GetBlockedAccountsResponses, GetBlockedAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts',
+    ...options
+});
+
+export const postBlockedAccounts = <ThrowOnError extends boolean = true>(options: Options<PostBlockedAccountsData, ThrowOnError>): RequestResult<PostBlockedAccountsResponses, PostBlockedAccountsErrors, ThrowOnError> => (options.client ?? client).post<PostBlockedAccountsResponses, PostBlockedAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const deleteBlockedAccountsById = <ThrowOnError extends boolean = true>(options: Options<DeleteBlockedAccountsByIdData, ThrowOnError>): RequestResult<DeleteBlockedAccountsByIdResponses, DeleteBlockedAccountsByIdErrors, ThrowOnError> => (options.client ?? client).delete<DeleteBlockedAccountsByIdResponses, DeleteBlockedAccountsByIdErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/umbraco/profilematchreview/api/v1/blocked-accounts/{id}',
     ...options
 });
 

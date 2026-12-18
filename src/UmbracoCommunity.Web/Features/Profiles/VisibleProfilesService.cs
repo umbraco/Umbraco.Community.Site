@@ -1,4 +1,5 @@
 using UmbracoCommunity.Web.Features.Members;
+using UmbracoCommunity.Web.Features.Profiles.Blocking;
 using UmbracoCommunity.Web.Features.Profiles.Data;
 
 namespace UmbracoCommunity.Web.Features.Profiles;
@@ -14,12 +15,13 @@ namespace UmbracoCommunity.Web.Features.Profiles;
 /// <item>it finished onboarding and the member chose to show it (<see cref="MemberProfileStore.ListVisibleAsync"/>; a deleted
 /// account has no row, so it is never listed), and</item>
 /// <item>the member area is open to the member (<see cref="MemberAreaAccess"/>): with sign-in off on the tenant, only Early
-/// access members' profiles, as the others are 404s.</item>
+/// access members' profiles, as the others are 404s, and</item>
+/// <item>a moderator hasn't blocked the account (<see cref="IBlockedAccounts"/>, by member key or handle).</item>
 /// </list>
 /// Results are ordered by name. Nothing here counts activity: a profile is a portfolio, not a scoreboard. (The directory
 /// re-orders them by when each member was last active, never by how much.)
 /// </remarks>
-public sealed class VisibleProfilesService(MemberProfileStore store, MemberAreaAccess memberAreaAccess)
+public sealed class VisibleProfilesService(MemberProfileStore store, MemberAreaAccess memberAreaAccess, IBlockedAccounts? blockedAccounts = null)
 {
     /// <summary>
     /// The visible profiles of <paramref name="tenant"/>, by name. With <paramref name="search"/>, only those whose name,
@@ -58,6 +60,11 @@ public sealed class VisibleProfilesService(MemberProfileStore store, MemberAreaA
 
     private async Task<IReadOnlyList<VisibleProfile>> OpenOnlyAsync(ProfileTenant tenant, IReadOnlyList<VisibleProfile> profiles)
     {
+        if (blockedAccounts != null && await blockedAccounts.GetAsync() is { IsEmpty: false } blocked)
+        {
+            profiles = [.. profiles.Where(p => !blocked.Matches(handle: p.Handle, memberKey: p.MemberKey))];
+        }
+
         if (tenant.SignInEnabled)
         {
             return profiles;

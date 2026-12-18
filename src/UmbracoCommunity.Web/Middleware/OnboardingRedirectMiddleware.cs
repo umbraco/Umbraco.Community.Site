@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Web;
+using Umbraco.Cms.Web.Common.Security;
 using Umbraco.Extensions;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Members;
 using UmbracoCommunity.Web.Features.Profiles;
+using UmbracoCommunity.Web.Features.Profiles.Blocking;
 using UmbracoCommunity.Web.Models.PublishedModels;
 
 namespace UmbracoCommunity.Web.Middleware;
@@ -26,6 +29,10 @@ namespace UmbracoCommunity.Web.Middleware;
 /// <para>
 /// A member who may not use the member area yet (<see cref="MemberAreaAccess"/>: sign-in switched off on the tenant and
 /// not in Early access) stays signed in but isn't set up or redirected; the account page tells them it isn't open yet.
+/// </para>
+/// <para>
+/// A member whose account a moderator blocked (<see cref="IBlockedAccounts"/>) is signed out on their next page request
+/// and sent to the same address again, now signed out. (The profile APIs refuse them through <see cref="RequireMemberAreaAttribute"/>.)
 /// </para>
 /// </remarks>
 public class OnboardingRedirectMiddleware
@@ -59,11 +66,18 @@ public class OnboardingRedirectMiddleware
         HttpContext context,
         IMemberManager memberManager,
         MemberAreaAccess memberAreaAccess,
-        ProfileAutoOnboardingService autoOnboarding)
+        ProfileAutoOnboardingService autoOnboarding,
+        IBlockedAccounts blockedAccounts,
+        IMemberSignInManager signInManager)
     {
         if (!ShouldCheck(context) || !memberManager.IsLoggedIn())
         {
             await _next(context);
+            return;
+        }
+
+        if (await SignOutIfBlockedAsync(context, memberManager, blockedAccounts, signInManager))
+        {
             return;
         }
 
@@ -110,6 +124,32 @@ public class OnboardingRedirectMiddleware
         }
 
         context.Response.Redirect(accountPage.Url(), permanent: false);
+    }
+
+    private async Task<bool> SignOutIfBlockedAsync(
+        HttpContext context,
+        IMemberManager memberManager,
+        IBlockedAccounts blockedAccounts,
+        IMemberSignInManager signInManager)
+    {
+        try
+        {
+            var member = await memberManager.GetCurrentMemberAsync();
+            if (member == null || !await blockedAccounts.IsBlockedMemberAsync(member.Key, member.UserName, context.RequestAborted))
+            {
+                return false;
+            }
+
+            await signInManager.SignOutAsync();
+            _logger.LogInformation("Signed out a blocked member");
+            context.Response.Redirect(UriHelper.BuildRelative(context.Request.PathBase, context.Request.Path, context.Request.QueryString), permanent: false);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !context.RequestAborted.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not check whether the signed-in member is blocked; continuing");
+            return false;
+        }
     }
 
     private static bool ShouldCheck(HttpContext context)

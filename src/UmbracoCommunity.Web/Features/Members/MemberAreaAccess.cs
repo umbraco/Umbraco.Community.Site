@@ -6,6 +6,7 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Security;
 using UmbracoCommunity.Web.Extensions;
 using UmbracoCommunity.Web.Features.Profiles;
+using UmbracoCommunity.Web.Features.Profiles.Blocking;
 
 namespace UmbracoCommunity.Web.Features.Members;
 
@@ -101,8 +102,9 @@ public sealed class MemberAreaAccess
 }
 
 /// <summary>
-/// Refuses the action with 403 when a signed-in member may not use the member area (see <see cref="MemberAreaAccess"/>).
-/// Anonymous requests pass through, so each action's own "not signed in" answer is unchanged.
+/// Refuses the action with 403 when a signed-in member may not use the member area (see <see cref="MemberAreaAccess"/>),
+/// or when a moderator blocked their account (<see cref="IBlockedAccounts"/>), so a blocked member can't show their
+/// profile again. Anonymous requests pass through, so each action's own "not signed in" answer is unchanged.
 /// </summary>
 public sealed class RequireMemberAreaAttribute : TypeFilterAttribute
 {
@@ -114,15 +116,30 @@ public sealed class RequireMemberAreaAttribute : TypeFilterAttribute
     {
         private readonly IMemberManager _memberManager;
         private readonly MemberAreaAccess _access;
+        private readonly IBlockedAccounts _blockedAccounts;
 
-        public RequireMemberAreaFilter(IMemberManager memberManager, MemberAreaAccess access)
+        public RequireMemberAreaFilter(IMemberManager memberManager, MemberAreaAccess access, IBlockedAccounts blockedAccounts)
         {
             _memberManager = memberManager;
             _access = access;
+            _blockedAccounts = blockedAccounts;
         }
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
+            if (_memberManager.IsLoggedIn()
+                && await _memberManager.GetCurrentMemberAsync() is { } member
+                && await _blockedAccounts.IsBlockedMemberAsync(member.Key, member.UserName, context.HttpContext.RequestAborted))
+            {
+                context.Result = new ObjectResult(new ProblemDetails
+                {
+                    Status = 403,
+                    Title = "This account can't use community profiles.",
+                })
+                { StatusCode = 403 };
+                return;
+            }
+
             if (_memberManager.IsLoggedIn() && !await _access.IsOpenOnAnyTenantAsync())
             {
                 context.Result = new ObjectResult(new ProblemDetails

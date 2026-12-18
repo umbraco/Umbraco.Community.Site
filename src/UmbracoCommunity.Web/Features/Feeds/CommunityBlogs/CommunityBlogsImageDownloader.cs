@@ -128,8 +128,12 @@ public sealed class CommunityBlogsImageDownloader
 
             var (bytes, contentType) = download.Value;
 
-            if (contentType is null || !ExtByContentType.TryGetValue(contentType, out var ext))
+            var ext = ExtensionFor(contentType, bytes);
+            if (ext is null)
             {
+                _logger.LogDebug(
+                    "Skipped community blog image {Url}: content type {ContentType} is not a supported image.",
+                    url, contentType ?? "(none)");
                 return null;
             }
 
@@ -148,6 +152,62 @@ public sealed class CommunityBlogsImageDownloader
             _logger.LogWarning(ex, "Failed to download community blog image {Url}.", url);
             return null;
         }
+    }
+
+    /// <summary>
+    /// The file extension for a downloaded image: from its Content-Type when that names a supported image,
+    /// otherwise, only when the header is missing or generic (some hosts, e.g. skrift.io behind Cloudflare,
+    /// send a real JPEG with no Content-Type to non-browser clients), from the file's first bytes. A response
+    /// labelled as something else (e.g. text/html) is never taken for an image.
+    /// </summary>
+    internal static string? ExtensionFor(string? contentType, ReadOnlySpan<byte> bytes)
+    {
+        if (!string.IsNullOrWhiteSpace(contentType))
+        {
+            if (ExtByContentType.TryGetValue(contentType, out var ext))
+            {
+                return ext;
+            }
+
+            if (!contentType.Equals("application/octet-stream", StringComparison.OrdinalIgnoreCase)
+                && !contentType.Equals("binary/octet-stream", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return SniffExtension(bytes);
+    }
+
+    /// <summary>Recognises the supported image formats by their signature bytes.</summary>
+    internal static string? SniffExtension(ReadOnlySpan<byte> b)
+    {
+        if (b.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF]))
+        {
+            return ".jpg";
+        }
+
+        if (b.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+        {
+            return ".png";
+        }
+
+        if (b.StartsWith("GIF87a"u8) || b.StartsWith("GIF89a"u8))
+        {
+            return ".gif";
+        }
+
+        if (b.Length >= 12 && b.StartsWith("RIFF"u8) && b.Slice(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return ".webp";
+        }
+
+        if (b.StartsWith((ReadOnlySpan<byte>)[0x49, 0x49, 0x2A, 0x00]) || b.StartsWith((ReadOnlySpan<byte>)[0x4D, 0x4D, 0x00, 0x2A]))
+        {
+            return ".tiff";
+        }
+
+        return null;
     }
 
     /// <summary>

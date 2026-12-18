@@ -11,6 +11,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Web.Common.Security;
 using UmbracoCommunity.Web.Features.Members.SignUp;
+using UmbracoCommunity.Web.Features.Profiles.Blocking;
 
 namespace UmbracoCommunity.Web.Features.Members;
 
@@ -39,7 +40,9 @@ public class RegisterGitHubAuth : IComposer
             .PostConfigure<IHttpContextAccessor, PrivacyConsentCookie>((options, httpContextAccessor, consentCookie) =>
                 SignUpGate.RequireConsentForNewMembers(
                     options,
-                    () => httpContextAccessor.HttpContext is { } httpContext && consentCookie.Read(httpContext.Request) != null));
+                    () => httpContextAccessor.HttpContext is { } httpContext && consentCookie.Read(httpContext.Request) != null))
+            // Blocked accounts are refused in OnTicketReceived too (SignUpGate); this is the safety net.
+            .PostConfigure<IBlockedAccounts>(SignUpGate.RefuseBlockedAccounts);
 
         builder.AddMemberExternalLogins(logins =>
         {

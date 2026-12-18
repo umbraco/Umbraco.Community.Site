@@ -136,6 +136,11 @@ public sealed class RegisterMemberProfiles : IComposer
         builder.Services.AddScoped<DeletedAccountStore>();
         builder.Services.AddScoped<AccountDeletionService>();
 
+        // Accounts moderators blocked: a small cached list, read by sign-in, the member area and every profile listing.
+        builder.Services.AddScoped<BlockedAccountStore>();
+        builder.Services.AddSingleton<Blocking.IBlockedAccounts, Blocking.BlockedAccounts>();
+        builder.Services.AddScoped<Blocking.BlockedAccountService>();
+
         // Fetches member-supplied link pages: no automatic redirects (the service follows them, re-checking each
         // hop) and connections restricted to public addresses. Requests carry our verified-bot identity (user agent
         // and Web Bot Auth signature), so sites behind Cloudflare don't turn the Azure address away.
