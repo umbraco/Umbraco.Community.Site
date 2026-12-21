@@ -143,13 +143,15 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
       ${this.#renderHqNotice(stats)}
       ${this.#renderTiles(summary, stats.seasonYear)}
       <div class="grid">
-        <uui-box headline="Profile growth" class="wide">${this.#renderGrowth(members)}</uui-box>
+        <div class="wide growth-and-members">
+          <uui-box headline="Profile growth">${this.#renderGrowth(members)}</uui-box>
+          <uui-box headline="Members" class="members">${this.#renderTable(members, stats)}</uui-box>
+        </div>
         <uui-box headline="Members by number of Wrapped cards">${this.#renderCardBuckets(members, stats.seasonYear)}</uui-box>
         <uui-box headline="Who has a profile">${this.#renderProfileGroups(stats.members)}</uui-box>
         <uui-box headline="Members making their first Wrapped card" class="wide">${this.#renderFirstCards(members)}</uui-box>
-        <uui-box headline="Wrapped animals" class="wide">${this.#renderAnimals(animals, stats)}</uui-box>
         <uui-box headline="Kinds of Wrapped animals" class="wide">${this.#renderAnimalTypes(animals, stats)}</uui-box>
-        <uui-box headline="Members" class="wide">${this.#renderTable(members, stats)}</uui-box>
+        <uui-box headline="Wrapped animals" class="wide">${this.#renderAnimals(animals, stats)}</uui-box>
       </div>
       <p class="note">To count someone as HQ, add them to the Umbraco HQ member group on their Groups tab.</p>
     `;
@@ -333,7 +335,7 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
       </div>
       <p class="caption">
         Cards made in the ${stats.seasonYear} season by the members "Who to count" selects. Click a column to sort; sort
-        Cards low to high to find the rare ones. The Members table below links to each card.
+        Cards low to high to find the rare ones. The Members table links to each card.
       </p>
     `;
   }
@@ -343,7 +345,7 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     const types = animalTypeCounts(animals);
     const max = Math.max(...types.map((t) => t.cards));
     return html`
-      <div class="table-scroll" tabindex="0" role="region" aria-label="Kinds of Wrapped animals">
+      <div class="table-frame">
         <table>
           <thead>
             <tr>
@@ -493,6 +495,20 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     .grid .wide {
       grid-column: 1 / -1;
     }
+    /* The growth chart only needs part of the width; the members table sits beside it on wide screens. */
+    .growth-and-members {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--uui-size-space-4, 12px);
+    }
+    @media (min-width: 1200px) {
+      .growth-and-members {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      }
+      .members .table-scroll {
+        max-height: 24rem;
+      }
+    }
     @media (max-width: 900px) {
       .grid {
         grid-template-columns: minmax(0, 1fr);
@@ -511,6 +527,11 @@ export class CommunityStatsDashboardElement extends UmbElementMixin(LitElement) 
     .table-scroll {
       max-height: 32rem;
       overflow: auto;
+      border: 1px solid var(--uui-color-border, #d8d7d9);
+      border-radius: var(--uui-border-radius, 3px);
+    }
+    .table-frame {
+      overflow-x: auto;
       border: 1px solid var(--uui-color-border, #d8d7d9);
       border-radius: var(--uui-border-radius, 3px);
     }

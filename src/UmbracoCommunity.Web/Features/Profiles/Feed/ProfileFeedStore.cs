@@ -57,26 +57,26 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
 
     /// <summary>
     /// Up to <paramref name="take"/> feed items (<see cref="ProfileFeedItem.InFeed"/>), newest first (by date, then by row), dated no later than <paramref name="nowUtc"/>
-    /// and before <paramref name="beforeUtc"/> when given, of members whose profile is finished and shown (the database part
-    /// of <see cref="VisibleProfilesService"/>; the caller still checks the rest). <paramref name="after"/> continues after
-    /// the last item of the previous call. Only sections in <paramref name="onlySections"/>, when it has any.
+    /// and before <paramref name="beforeUtc"/> when given, of members whose profile is finished, shown, listed in the
+    /// directory and not of Umbraco HQ (the database part of what <see cref="ProfileFeedService"/> checks; it still checks
+    /// the rest). Only sections in <paramref name="onlySections"/>, when it has any. One query, served by the
+    /// <c>InFeed, DateUtc, Id</c> index.
     /// </summary>
     public async Task<IReadOnlyList<ProfileFeedRow>> ListAsync(
         DateTime nowUtc,
         DateTime? beforeUtc,
-        ProfileFeedRow? after,
         int take,
         CancellationToken ct = default,
         IReadOnlyCollection<string>? onlySections = null)
     {
         await using var context = await contextFactory.CreateDbContextAsync(ct);
         var shownMembers = context.MemberProfiles
-            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed)
+            .Where(p => p.IsProfileVisible && p.OnboardingStatus == OnboardingStatus.Completed && p.IsListedInDirectory && !p.IsTeammate)
             .Select(p => p.MemberKey);
 
         var query = context.ProfileFeedItems
             .AsNoTracking()
-            .Where(f => f.InFeed && shownMembers.Contains(f.MemberKey) && f.DateUtc <= nowUtc);
+            .Where(f => f.InFeed && f.DateUtc <= nowUtc && shownMembers.Contains(f.MemberKey));
 
         if (beforeUtc is { } before)
         {
@@ -87,13 +87,6 @@ public class ProfileFeedStore(IDbContextFactory<MemberProfilesDbContext> context
         {
             var only = onlySections.ToList();
             query = query.Where(f => only.Contains(f.Group));
-        }
-
-        if (after != null)
-        {
-            var date = after.Item.DateUtc;
-            var id = after.Id;
-            query = query.Where(f => f.DateUtc < date || (f.DateUtc == date && f.Id < id));
         }
 
         var rows = await query

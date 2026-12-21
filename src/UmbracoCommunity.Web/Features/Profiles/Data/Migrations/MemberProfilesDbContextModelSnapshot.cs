@@ -404,6 +404,8 @@ namespace UmbracoCommunity.Web.Features.Profiles.Data.Migrations
 
                     b.HasIndex("DateUtc", "Id");
 
+                    b.HasIndex("InFeed", "DateUtc", "Id");
+
                     b.HasIndex("MemberKey", "ActivityId")
                         .IsUnique();
 
