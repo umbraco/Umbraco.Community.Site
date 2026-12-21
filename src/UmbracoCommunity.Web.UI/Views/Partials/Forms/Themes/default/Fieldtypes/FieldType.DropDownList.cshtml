@@ -1,0 +1,27 @@
+@model Umbraco.Forms.Web.Models.FieldViewModel
+@using Umbraco.Forms.Web
+@{
+    var selectPrompt = Model.GetSettingValue<string>("SelectPrompt", string.Empty);
+    var allowMultiple = Model.GetSettingValue<bool>("AllowMultipleSelections", false);
+    var autocomplete = Model.GetSettingValue<string>("AutocompleteAttribute", string.Empty);
+}
+@* Unlike the Forms default, a required field without a select prompt has no empty first option. *@
+<select class="@Html.GetFormFieldClass(Model.FieldTypeName)"
+        name="@Model.Name"
+        id="@Model.Id"
+        data-umb="@Model.Id"
+        autocomplete="@(string.IsNullOrWhiteSpace(autocomplete) ? null : autocomplete)"
+        multiple="@(allowMultiple ? "multiple" : null)"
+        data-val="@(Model.Mandatory ? "true" : null)"
+        data-val-required="@(Model.Mandatory ? Model.RequiredErrorMessage : null)"
+        aria-required="@(Model.Mandatory ? "true" : null)"
+        aria-describedby="@(Model.Id)_validation">
+    @if (!allowMultiple && (!Model.Mandatory || !string.IsNullOrWhiteSpace(selectPrompt)))
+    {
+        <option value="">@selectPrompt</option>
+    }
+    @foreach (var preValue in Model.PreValues)
+    {
+        <option value="@preValue.Value" selected="@Model.ContainsValue(preValue.Value)">@preValue.Caption</option>
+    }
+</select>

@@ -106,6 +106,12 @@
     --focus-outline-offset: 2px;
     --focus-outline-color: var(--color-identity-blue);
     --focus-outline: var(--focus-outline-width) solid var(--focus-outline-color);
+
+    --form-field-radius: var(--border-radius);
+    --form-field-padding-inline: 10px;
+    --form-field-border-color: var(--color-light-grey);
+    --form-field-border-color-hover: var(--color-dark-grey);
+    --form-select-appearance: none;
 }
 
 @media (--sm) {
