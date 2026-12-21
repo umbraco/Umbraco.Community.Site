@@ -163,6 +163,9 @@ public class MemberProfilesDbContext : DbContext
             entity.HasIndex(e => new { e.MemberKey, e.ActivityId }).IsUnique();
             entity.HasIndex(e => new { e.DateUtc, e.Id });
             entity.HasIndex(e => new { e.MemberKey, e.Group, e.DateUtc });
+
+            // The Community activity block reads the newest feed items: without this, every read sorted the whole table.
+            entity.HasIndex(e => new { e.InFeed, e.DateUtc, e.Id });
         });
 
         modelBuilder.Entity<SeasonCardEntity>(entity =>

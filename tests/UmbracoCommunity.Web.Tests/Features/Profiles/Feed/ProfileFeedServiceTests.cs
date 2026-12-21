@@ -45,7 +45,7 @@ public class ProfileFeedServiceTests : IDisposable
 
     public void Dispose() => _database.Dispose();
 
-    private ProfileFeedService CreateService()
+    private ProfileFeedService CreateService(ProfileFeedRowCache? rowCache = null)
     {
         var memberManager = new Mock<IMemberManager>();
         memberManager
@@ -67,7 +67,8 @@ public class ProfileFeedServiceTests : IDisposable
             _feedStore,
             suppressed.Object,
             new ProfileAvatarUrlResolver(Mock.Of<IPublishedContentQuery>(), Mock.Of<IPublishedUrlProvider>(), Mock.Of<IImageUrlGenerator>()),
-            new FixedTime(Now));
+            new FixedTime(Now),
+            rowCache);
     }
 
     private async Task<Guid> AddProfileAsync(string handle, bool visible = true)
@@ -147,6 +148,33 @@ public class ProfileFeedServiceTests : IDisposable
         await _store.DeleteAsync(deleted);
 
         Assert.Equal(new[] { "a" }, await ShownIdsAsync());
+    }
+
+    [Fact]
+    public async Task Cached_rows_are_reused_but_hiding_still_takes_effect_at_once()
+    {
+        var ada = await AddProfileAsync("ada");
+        var bo = await AddProfileAsync("bo");
+        await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)));
+        await SyncAsync(bo, Item(bo, "pr-2", Now.AddHours(-2)));
+        var cache = new ProfileFeedRowCache(new FixedTime(Now), NullLogger<ProfileFeedRowCache>.Instance);
+
+        async Task<IReadOnlyList<string>> Shown() =>
+            (await CreateService(cache).GetPageAsync(Community, null, ProfileFeed.MaxPageSize))
+                .Entries.SelectMany(e => e.Items).Select(i => i.ActivityId).ToList();
+
+        Assert.Equal(new[] { "pr-1", "pr-2" }, await Shown());
+
+        // A new item waits for the cached rows to go stale...
+        await SyncAsync(ada, Item(ada, "pr-1", Now.AddHours(-1)), Item(ada, "pr-3", Now.AddMinutes(-5)));
+        Assert.Equal(new[] { "pr-1", "pr-2" }, await Shown());
+
+        // ...but hiding a profile or an item doesn't.
+        await _store.SetProfileVisibleAsync(bo, false);
+        Assert.Equal(new[] { "pr-1" }, await Shown());
+
+        cache.Clear();
+        Assert.Equal(new[] { "pr-3", "pr-1" }, await Shown());
     }
 
     [Fact]
