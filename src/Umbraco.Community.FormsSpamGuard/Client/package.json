@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@types/node": "^24.10.1",
+    "@types/node": "^24.19.5",
     "@umbraco-cms/backoffice": "^19.0.0",
     "jsdom": "^27.3.0",
     "lit": "^3.3.0",
