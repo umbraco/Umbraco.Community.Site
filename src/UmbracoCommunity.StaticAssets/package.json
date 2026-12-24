@@ -36,7 +36,7 @@
     "@vitest/coverage-v8": "^4.0.15",
     "@vitest/ui": "^4.0.15",
     "cross-env": "^7.0.3",
-    "glob": "^15.0.3",
+    "glob": "^15.0.9",
     "jsdom": "^27.3.0",
     "postcss": "^8.5.35",
     "postcss-calc": "^10.1.1",
